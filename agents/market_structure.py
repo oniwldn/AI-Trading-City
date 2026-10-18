@@ -1,26 +1,42 @@
-# NQ AI Trading System
-# Market Structure Engine V5
-#
-# Simulation only.
-# Detects confirmed structure, developing structure,
-# BOS and directional bias.
+"""
+AI TRADING CITY
+MARKET STRUCTURE ENGINE V6.3 - LIVE MT5
 
-import sys
-from pathlib import Path
+Purpose:
+    Analyse live 4H, 1H and 5M market structure and feed the
+    Trend Alignment Gate.
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-DATA_FOLDER = PROJECT_ROOT / "data"
+Data source:
+    Pepperstone MT5 demo
+    Symbol: NAS100.a
 
-sys.path.insert(0, str(DATA_FOLDER))
+Hard trading condition:
+    4H + 1H + 5M must all agree before trade permission
+    can be granted.
 
-from market_data import get_market_snapshot
+Safety:
+    Analysis only.
+    No broker orders are placed by this module.
+"""
+
+
+from data.mt5_market_data import get_market_snapshot
+
+from agents.trend_alignment import (
+    check_trend_alignment,
+    trade_permission,
+)
+
+
+MARKET = "NAS100"
 
 
 # ============================================================
 # SWING DETECTION
 # ============================================================
 
-def find_swing_highs(candles):
+def detect_swing_highs(candles):
+
     swing_highs = []
 
     for i in range(1, len(candles) - 1):
@@ -33,16 +49,17 @@ def find_swing_highs(candles):
             current_high >= previous_high
             and current_high >= next_high
         ):
+
             swing_highs.append({
                 "index": i,
-                "candle": i + 1,
-                "price": current_high
+                "price": current_high,
             })
 
     return swing_highs
 
 
-def find_swing_lows(candles):
+def detect_swing_lows(candles):
+
     swing_lows = []
 
     for i in range(1, len(candles) - 1):
@@ -55,10 +72,10 @@ def find_swing_lows(candles):
             current_low <= previous_low
             and current_low <= next_low
         ):
+
             swing_lows.append({
                 "index": i,
-                "candle": i + 1,
-                "price": current_low
+                "price": current_low,
             })
 
     return swing_lows
@@ -73,13 +90,13 @@ def classify_high_structure(swing_highs):
     if len(swing_highs) < 2:
         return "INSUFFICIENT_DATA"
 
-    previous = swing_highs[-2]["price"]
-    latest = swing_highs[-1]["price"]
+    previous_high = swing_highs[-2]["price"]
+    latest_high = swing_highs[-1]["price"]
 
-    if latest > previous:
+    if latest_high > previous_high:
         return "HIGHER_HIGH"
 
-    if latest < previous:
+    if latest_high < previous_high:
         return "LOWER_HIGH"
 
     return "EQUAL_HIGH"
@@ -90,13 +107,13 @@ def classify_low_structure(swing_lows):
     if len(swing_lows) < 2:
         return "INSUFFICIENT_DATA"
 
-    previous = swing_lows[-2]["price"]
-    latest = swing_lows[-1]["price"]
+    previous_low = swing_lows[-2]["price"]
+    latest_low = swing_lows[-1]["price"]
 
-    if latest > previous:
+    if latest_low > previous_low:
         return "HIGHER_LOW"
 
-    if latest < previous:
+    if latest_low < previous_low:
         return "LOWER_LOW"
 
     return "EQUAL_LOW"
@@ -109,83 +126,109 @@ def classify_low_structure(swing_lows):
 def detect_developing_structure(
     candles,
     swing_highs,
-    swing_lows
+    swing_lows,
 ):
 
-    current_price = candles[-1]["close"]
+    developing = []
 
-    developing_high = None
-    developing_low = None
+    if not candles:
+        return developing
 
-    # --------------------------------------------------------
-    # DEVELOPING HIGH
-    # --------------------------------------------------------
+    latest = candles[-1]
+
+    latest_high = latest["high"]
+    latest_low = latest["low"]
 
     if swing_highs:
 
-        latest_high = swing_highs[-1]["price"]
+        last_confirmed_high = swing_highs[-1]["price"]
 
-        if current_price > latest_high:
+        if latest_high > last_confirmed_high:
 
-            developing_high = {
+            developing.append({
                 "type": "DEVELOPING_HIGHER_HIGH",
-                "price": current_price
-            }
+                "price": latest_high,
+            })
 
-    # --------------------------------------------------------
-    # DEVELOPING LOW
-    # --------------------------------------------------------
+        elif latest_high < last_confirmed_high:
+
+            developing.append({
+                "type": "DEVELOPING_LOWER_HIGH",
+                "price": latest_high,
+            })
 
     if swing_lows:
 
-        latest_low = swing_lows[-1]["price"]
+        last_confirmed_low = swing_lows[-1]["price"]
 
-        if current_price > latest_low:
+        if latest_low > last_confirmed_low:
 
-            developing_low = {
+            developing.append({
                 "type": "DEVELOPING_HIGHER_LOW",
-                "price": current_price
-            }
+                "price": latest_low,
+            })
 
-    return {
-        "developing_high": developing_high,
-        "developing_low": developing_low
-    }
+        elif latest_low < last_confirmed_low:
+
+            developing.append({
+                "type": "DEVELOPING_LOWER_LOW",
+                "price": latest_low,
+            })
+
+    return developing
 
 
 # ============================================================
-# BOS
+# BREAK OF STRUCTURE
 # ============================================================
 
-def detect_bos(candles, swing_highs, swing_lows):
+def detect_bos(
+    candles,
+    swing_highs,
+    swing_lows,
+):
 
-    current_price = candles[-1]["close"]
+    if not candles:
+
+        return {
+            "type": "NONE",
+            "level": None,
+        }
+
+    current_close = candles[-1]["close"]
+
+    latest_swing_high = None
+    latest_swing_low = None
 
     if swing_highs:
-
-        latest_high = swing_highs[-1]
-
-        if current_price > latest_high["price"]:
-
-            return {
-                "type": "BULLISH_BOS",
-                "level": latest_high["price"]
-            }
+        latest_swing_high = swing_highs[-1]["price"]
 
     if swing_lows:
+        latest_swing_low = swing_lows[-1]["price"]
 
-        latest_low = swing_lows[-1]
+    if (
+        latest_swing_high is not None
+        and current_close > latest_swing_high
+    ):
 
-        if current_price < latest_low["price"]:
+        return {
+            "type": "BULLISH_BOS",
+            "level": latest_swing_high,
+        }
 
-            return {
-                "type": "BEARISH_BOS",
-                "level": latest_low["price"]
-            }
+    if (
+        latest_swing_low is not None
+        and current_close < latest_swing_low
+    ):
+
+        return {
+            "type": "BEARISH_BOS",
+            "level": latest_swing_low,
+        }
 
     return {
-        "type": "NO_BOS",
-        "level": None
+        "type": "NONE",
+        "level": None,
     }
 
 
@@ -197,82 +240,116 @@ def determine_directional_bias(
     high_structure,
     low_structure,
     bos,
-    developing
+    developing,
 ):
-
-    # --------------------------------------------------------
-    # CONFIRMED BULLISH
-    # --------------------------------------------------------
 
     if (
         high_structure == "HIGHER_HIGH"
         and low_structure == "HIGHER_LOW"
     ):
-        return "BULLISH", "HIGH"
 
-    # --------------------------------------------------------
-    # CONFIRMED BEARISH
-    # --------------------------------------------------------
+        return {
+            "bias": "BULLISH",
+            "confidence": "HIGH",
+        }
 
     if (
         high_structure == "LOWER_HIGH"
         and low_structure == "LOWER_LOW"
     ):
-        return "BEARISH", "HIGH"
 
-    # --------------------------------------------------------
-    # BULLISH BOS
-    # --------------------------------------------------------
+        return {
+            "bias": "BEARISH",
+            "confidence": "HIGH",
+        }
 
     if bos["type"] == "BULLISH_BOS":
 
-        if (
-            developing["developing_high"]
-            or developing["developing_low"]
-        ):
-            return "BULLISH", "MEDIUM"
-
-        return "BULLISH", "LOW"
-
-    # --------------------------------------------------------
-    # BEARISH BOS
-    # --------------------------------------------------------
+        return {
+            "bias": "BULLISH",
+            "confidence": "MEDIUM" if developing else "LOW",
+        }
 
     if bos["type"] == "BEARISH_BOS":
 
-        return "BEARISH", "MEDIUM"
-
-    return "NEUTRAL", "LOW"
-
-
-# ============================================================
-# ZONE
-# ============================================================
-
-def identify_zone(candles):
-
-    latest = candles[-1]
-
-    if latest["close"] > latest["open"]:
-
         return {
-            "type": "DEMAND",
-            "low": latest["low"],
-            "high": latest["high"]
+            "bias": "BEARISH",
+            "confidence": "MEDIUM" if developing else "LOW",
         }
 
-    if latest["close"] < latest["open"]:
+    if high_structure == "HIGHER_HIGH":
 
         return {
-            "type": "SUPPLY",
-            "low": latest["low"],
-            "high": latest["high"]
+            "bias": "BULLISH",
+            "confidence": "LOW",
+        }
+
+    if low_structure == "HIGHER_LOW":
+
+        return {
+            "bias": "BULLISH",
+            "confidence": "LOW",
+        }
+
+    if high_structure == "LOWER_HIGH":
+
+        return {
+            "bias": "BEARISH",
+            "confidence": "LOW",
+        }
+
+    if low_structure == "LOWER_LOW":
+
+        return {
+            "bias": "BEARISH",
+            "confidence": "LOW",
         }
 
     return {
-        "type": "NEUTRAL",
-        "low": latest["low"],
-        "high": latest["high"]
+        "bias": "NEUTRAL",
+        "confidence": "LOW",
+    }
+
+
+# ============================================================
+# ZONE IDENTIFICATION
+# ============================================================
+
+def identify_zone(candles, bias):
+
+    if not candles:
+
+        return {
+            "type": "NONE",
+            "low": None,
+            "high": None,
+        }
+
+    latest = candles[-1]
+
+    candle_low = latest["low"]
+    candle_high = latest["high"]
+
+    if bias == "BULLISH":
+
+        return {
+            "type": "DEMAND",
+            "low": candle_low,
+            "high": candle_high,
+        }
+
+    if bias == "BEARISH":
+
+        return {
+            "type": "SUPPLY",
+            "low": candle_low,
+            "high": candle_high,
+        }
+
+    return {
+        "type": "NONE",
+        "low": None,
+        "high": None,
     }
 
 
@@ -282,8 +359,9 @@ def identify_zone(candles):
 
 def analyze_timeframe(candles):
 
-    swing_highs = find_swing_highs(candles)
-    swing_lows = find_swing_lows(candles)
+    swing_highs = detect_swing_highs(candles)
+
+    swing_lows = detect_swing_lows(candles)
 
     high_structure = classify_high_structure(
         swing_highs
@@ -293,23 +371,28 @@ def analyze_timeframe(candles):
         swing_lows
     )
 
-    bos = detect_bos(
-        candles,
-        swing_highs,
-        swing_lows
-    )
-
     developing = detect_developing_structure(
         candles,
         swing_highs,
-        swing_lows
+        swing_lows,
     )
 
-    bias, confidence = determine_directional_bias(
+    bos = detect_bos(
+        candles,
+        swing_highs,
+        swing_lows,
+    )
+
+    directional_bias = determine_directional_bias(
         high_structure,
         low_structure,
         bos,
-        developing
+        developing,
+    )
+
+    zone = identify_zone(
+        candles,
+        directional_bias["bias"],
     )
 
     return {
@@ -317,153 +400,243 @@ def analyze_timeframe(candles):
         "low_structure": low_structure,
         "bos": bos,
         "developing": developing,
-        "bias": bias,
-        "confidence": confidence,
+        "bias": directional_bias["bias"],
+        "confidence": directional_bias["confidence"],
         "swing_highs": swing_highs,
         "swing_lows": swing_lows,
-        "zone": identify_zone(candles)
+        "zone": zone,
     }
 
 
 # ============================================================
-# FULL MARKET ANALYSIS
+# TREND ALIGNMENT GATE
+# ============================================================
+
+def analyze_trend_alignment(results):
+
+    trend_4h = results["4H"]["bias"]
+    trend_1h = results["1H"]["bias"]
+    trend_5m = results["5M"]["bias"]
+
+    alignment = check_trend_alignment(
+        trend_4h,
+        trend_1h,
+        trend_5m,
+    )
+
+    permission = trade_permission(
+        trend_4h,
+        trend_1h,
+        trend_5m,
+    )
+
+    return {
+        "4H": trend_4h,
+        "1H": trend_1h,
+        "5M": trend_5m,
+        "alignment": alignment,
+        "permission": permission,
+    }
+
+
+# ============================================================
+# COMPLETE MARKET ANALYSIS
 # ============================================================
 
 def analyze_market(snapshot):
 
-    results = {}
+    four_hour = analyze_timeframe(
+        snapshot["4H"]
+    )
 
-    for timeframe in ["4H", "1H", "5M"]:
+    one_hour = analyze_timeframe(
+        snapshot["1H"]
+    )
 
-        results[timeframe] = analyze_timeframe(
-            snapshot[timeframe]
-        )
-
-    higher_bias = results["4H"]["bias"]
-    structure_bias = results["1H"]["bias"]
+    five_minute = analyze_timeframe(
+        snapshot["5M"]
+    )
 
     # --------------------------------------------------------
-    # OVERALL BIAS
+    # LIVE CURRENT PRICE
+    #
+    # The MT5 data engine provides the live bid/ask separately.
+    # Use the live BID as the current market reference price.
     # --------------------------------------------------------
 
-    if (
-        higher_bias == "BULLISH"
-        and structure_bias == "BULLISH"
-    ):
+    current_price = snapshot["current_price"]["bid"]
+
+    results = {
+        "market": snapshot["market"],
+        "symbol": snapshot.get("symbol", "NAS100.a"),
+        "source": snapshot.get(
+            "source",
+            "Pepperstone MT5"
+        ),
+
+        "current_price": current_price,
+
+        "current_bid": snapshot["current_price"]["bid"],
+        "current_ask": snapshot["current_price"]["ask"],
+        "spread": snapshot["current_price"]["spread"],
+
+        "timestamp_utc": snapshot.get(
+            "timestamp_utc"
+        ),
+
+        "4H": four_hour,
+        "1H": one_hour,
+        "5M": five_minute,
+    }
+
+    biases = [
+        four_hour["bias"],
+        one_hour["bias"],
+        five_minute["bias"],
+    ]
+
+    if biases.count("BULLISH") >= 2:
 
         overall_bias = "BULLISH"
 
-    elif (
-        higher_bias == "BEARISH"
-        and structure_bias == "BEARISH"
-    ):
+    elif biases.count("BEARISH") >= 2:
 
         overall_bias = "BEARISH"
 
     else:
 
-        overall_bias = "MIXED"
+        overall_bias = "NEUTRAL"
 
-    return {
-        "market": snapshot["market"],
-        "current_price": snapshot["5M"][-1]["close"],
-        "timeframes": results,
-        "overall_bias": overall_bias
-    }
+    results["overall_bias"] = overall_bias
+
+    # --------------------------------------------------------
+    # HARD TREND ALIGNMENT GATE
+    #
+    # ALL THREE TIMEFRAMES MUST AGREE.
+    #
+    # 4H bullish + 1H bullish + 5M bullish = LONG permission
+    # 4H bearish + 1H bearish + 5M bearish = SHORT permission
+    # Anything else = NO TRADE
+    # --------------------------------------------------------
+
+    trend_alignment = analyze_trend_alignment(
+        results
+    )
+
+    results["trend_alignment"] = trend_alignment
+
+    return results
 
 
 # ============================================================
-# REPORT
+# PRINT REPORT
 # ============================================================
 
-def print_report(analysis):
+def print_report(results):
 
-    print("==========================================")
-    print("      NAS100 MARKET STRUCTURE V5")
-    print("==========================================")
+    print()
+    print("=" * 52)
+    print("       NAS100 MARKET STRUCTURE V6.3")
+    print("             LIVE MT5 FEED")
+    print("=" * 52)
 
     print(
-        f"Market: {analysis['market']}"
+        f"Market: {results['market']}"
     )
 
     print(
-        f"Current Price: "
-        f"{analysis['current_price']}"
+        f"Symbol: {results['symbol']}"
+    )
+
+    print(
+        f"Source: {results['source']}"
+    )
+
+    print(
+        f"Current Price: {results['current_price']}"
+    )
+
+    print(
+        f"Bid: {results['current_bid']}"
+    )
+
+    print(
+        f"Ask: {results['current_ask']}"
+    )
+
+    print(
+        f"Spread: {results['spread']}"
+    )
+
+    print(
+        f"Data Timestamp UTC: "
+        f"{results['timestamp_utc']}"
     )
 
     for timeframe in ["4H", "1H", "5M"]:
 
-        result = analysis["timeframes"][timeframe]
+        data = results[timeframe]
 
+        print()
         print(
-            f"\n=== {timeframe} STRUCTURE ==="
+            f"=== {timeframe} STRUCTURE ==="
         )
 
         print(
             f"High Structure: "
-            f"{result['high_structure']}"
+            f"{data['high_structure']}"
         )
 
         print(
             f"Low Structure: "
-            f"{result['low_structure']}"
+            f"{data['low_structure']}"
         )
 
         print(
             f"BOS: "
-            f"{result['bos']['type']}"
+            f"{data['bos']['type']}"
         )
 
-        if result["bos"]["level"] is not None:
-
-            print(
-                f"BOS Level: "
-                f"{result['bos']['level']}"
-            )
+        print(
+            f"BOS Level: "
+            f"{data['bos']['level']}"
+        )
 
         print(
             f"Directional Bias: "
-            f"{result['bias']}"
+            f"{data['bias']}"
         )
 
         print(
             f"Confidence: "
-            f"{result['confidence']}"
+            f"{data['confidence']}"
         )
 
-        print("\nDeveloping Structure:")
+        print()
+        print("Developing Structure:")
 
-        developing = result["developing"]
+        if data["developing"]:
 
-        if developing["developing_high"]:
-
-            print(
-                f"  {developing['developing_high']['type']} "
-                f"@ {developing['developing_high']['price']}"
-            )
-
-        if developing["developing_low"]:
-
-            print(
-                f"  {developing['developing_low']['type']} "
-                f"@ {developing['developing_low']['price']}"
-            )
-
-        if (
-            not developing["developing_high"]
-            and not developing["developing_low"]
-        ):
-
-            print("  None")
-
-        print("\nSwing Highs:")
-
-        if result["swing_highs"]:
-
-            for swing in result["swing_highs"]:
+            for item in data["developing"]:
 
                 print(
-                    f"  Candle {swing['candle']}: "
+                    f"  {item['type']} "
+                    f"@ {item['price']}"
+                )
+
+        else:
+
+            print("  None detected")
+
+        print()
+        print("Swing Highs:")
+
+        if data["swing_highs"]:
+
+            for swing in data["swing_highs"]:
+
+                print(
+                    f"  Candle {swing['index']}: "
                     f"{swing['price']}"
                 )
 
@@ -471,14 +644,15 @@ def print_report(analysis):
 
             print("  None detected")
 
-        print("\nSwing Lows:")
+        print()
+        print("Swing Lows:")
 
-        if result["swing_lows"]:
+        if data["swing_lows"]:
 
-            for swing in result["swing_lows"]:
+            for swing in data["swing_lows"]:
 
                 print(
-                    f"  Candle {swing['candle']}: "
+                    f"  Candle {swing['index']}: "
                     f"{swing['price']}"
                 )
 
@@ -486,32 +660,118 @@ def print_report(analysis):
 
             print("  None detected")
 
-        zone = result["zone"]
+        print()
+        print("Zone:")
 
-        print("\nZone:")
+        zone = data["zone"]
 
-        print(
-            f"  {zone['type']} "
-            f"{zone['low']} - {zone['high']}"
-        )
+        if zone["type"] != "NONE":
 
-    print("\n=== OVERALL MARKET BIAS ===")
+            print(
+                f"  {zone['type']} "
+                f"{zone['low']} - {zone['high']}"
+            )
+
+        else:
+
+            print("  NONE")
+
+    print()
+    print("=== OVERALL MARKET BIAS ===")
+    print(results["overall_bias"])
+
+    # ========================================================
+    # TREND ALIGNMENT
+    # ========================================================
+
+    alignment = results["trend_alignment"]
+
+    print()
+    print("=" * 52)
+    print("       TREND ALIGNMENT GATE")
+    print("=" * 52)
 
     print(
-        analysis["overall_bias"]
+        f"4H TREND: "
+        f"{alignment['4H']}"
     )
 
-    print("==========================================")
+    print(
+        f"1H TREND: "
+        f"{alignment['1H']}"
+    )
+
+    print(
+        f"5M TREND: "
+        f"{alignment['5M']}"
+    )
+
+    if alignment["alignment"]["aligned"]:
+
+        alignment_status = "PASS"
+
+    else:
+
+        alignment_status = "FAILED"
+
+    print(
+        f"ALIGNMENT: "
+        f"{alignment_status}"
+    )
+
+    print(
+        f"DIRECTION: "
+        f"{alignment['alignment']['direction']}"
+    )
+
+    print(
+        f"TRADE PERMISSION: "
+        f"{alignment['permission']}"
+    )
+
+    print()
+
+    # ========================================================
+    # HARD GATE
+    # ========================================================
+
+    if alignment["permission"] == "TRADE_ALLOWED":
+
+        print(
+            "HARD GATE: "
+            "TRADE CONDITIONS MAY PROCEED"
+        )
+
+    else:
+
+        print(
+            "HARD GATE: "
+            "NO TRADE"
+        )
+
+    print("=" * 52)
 
 
 # ============================================================
-# TEST
+# STANDALONE TEST
 # ============================================================
 
 if __name__ == "__main__":
 
     snapshot = get_market_snapshot()
 
-    analysis = analyze_market(snapshot)
+    if snapshot is None:
 
-    print_report(analysis)
+        print()
+        print("FAILED TO GET LIVE MT5 MARKET DATA")
+        print("Market Structure analysis aborted.")
+
+    else:
+
+        results = analyze_market(
+            snapshot
+        )
+
+        print_report(
+            results
+        )

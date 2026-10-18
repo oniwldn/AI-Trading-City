@@ -1,0 +1,463 @@
+"""
+AI Trading City
+Final Decision Engine V1
+
+Connects:
+
+Market Data
+    ↓
+Trend Alignment Gate
+    ↓
+Setup Engine
+    ↓
+Entry Validator
+    ↓
+Risk Vault
+    ↓
+Final Trade Decision
+
+Simulation only.
+No broker orders.
+No live trading.
+"""
+
+from data.market_data import get_market_snapshot
+from agents.setup_engine import build_setup
+from agents.entry_validator import validate_entry
+from risk.trade_validator import validate_trade
+
+
+# ============================================================
+# CONFIGURATION
+# ============================================================
+
+ACCOUNT_BALANCE = 100000
+RISK_PERCENT = 1
+RISK_REWARD = 3
+
+
+# ============================================================
+# FINAL DECISION ENGINE
+# ============================================================
+
+def evaluate_final_decision(snapshot):
+    """
+    Run the complete AI Trading City trade-validation chain.
+
+    Every gate must pass before a trade can be approved.
+
+    HARD RULE:
+    4H + 1H + 5M trends must all agree.
+    """
+
+    # ========================================================
+    # STEP 1 — SETUP ENGINE
+    # ========================================================
+
+    setup = build_setup(snapshot)
+
+    trend_alignment = setup.get("trend_alignment", {})
+    trade_permission = setup.get("trade_permission")
+
+    trend_aligned = setup.get("trend_aligned", False)
+    trend_direction = setup.get("trend_direction")
+
+    # --------------------------------------------------------
+    # Extract individual timeframe trends
+    # --------------------------------------------------------
+
+    trend_4h = trend_alignment.get("trend_4h")
+    trend_1h = trend_alignment.get("trend_1h")
+    trend_5m = trend_alignment.get("trend_5m")
+
+    # ========================================================
+    # HARD TREND GATE
+    # ========================================================
+
+    if (
+        not trend_aligned
+        or trade_permission != "TRADE_ALLOWED"
+        or trend_direction not in ("LONG", "SHORT")
+    ):
+
+        return {
+            "final_decision": "NO_TRADE",
+            "reason": "Trend Alignment Gate failed.",
+
+            "trend_gate": {
+                "passed": False,
+                "4H": trend_4h,
+                "1H": trend_1h,
+                "5M": trend_5m,
+                "direction": trend_direction,
+                "permission": trade_permission,
+            },
+
+            "setup": setup,
+            "entry": None,
+            "risk": None,
+        }
+
+    # ========================================================
+    # STEP 2 — SETUP VALIDATION
+    # ========================================================
+
+    setup_status = setup.get("status")
+    setup_quality = setup.get("setup_quality")
+    setup_type = setup.get("setup_type")
+
+    valid_setup_statuses = (
+        "POTENTIAL_LONG_ENTRY",
+        "POTENTIAL_SHORT_ENTRY",
+    )
+
+    if setup_status not in valid_setup_statuses:
+
+        return {
+            "final_decision": "NO_TRADE",
+            "reason": (
+                "Setup Engine did not produce an "
+                "entry-ready setup."
+            ),
+
+            "trend_gate": {
+                "passed": True,
+                "4H": trend_4h,
+                "1H": trend_1h,
+                "5M": trend_5m,
+                "direction": trend_direction,
+                "permission": trade_permission,
+            },
+
+            "setup": setup,
+            "entry": None,
+            "risk": None,
+        }
+
+    # ========================================================
+    # STEP 3 — ENTRY VALIDATOR
+    # ========================================================
+
+    entry = validate_entry(snapshot)
+
+    entry_status = entry.get("validation_status")
+
+    if entry_status != "ENTRY_VALIDATED":
+
+        return {
+            "final_decision": "NO_TRADE",
+            "reason": (
+                "Entry Validator rejected the proposed trade."
+            ),
+
+            "trend_gate": {
+                "passed": True,
+                "4H": trend_4h,
+                "1H": trend_1h,
+                "5M": trend_5m,
+                "direction": trend_direction,
+                "permission": trade_permission,
+            },
+
+            "setup": setup,
+            "entry": entry,
+            "risk": None,
+        }
+
+    # ========================================================
+    # STEP 4 — EXTRACT TRADE PLAN
+    # ========================================================
+
+    entry_price = entry.get("entry_price")
+    stop_price = entry.get("stop_price")
+    target_price = entry.get("target_price")
+
+    if entry_price is None or stop_price is None:
+
+        return {
+            "final_decision": "NO_TRADE",
+            "reason": (
+                "Entry Validator did not produce "
+                "a valid entry and stop."
+            ),
+
+            "trend_gate": {
+                "passed": True,
+                "4H": trend_4h,
+                "1H": trend_1h,
+                "5M": trend_5m,
+                "direction": trend_direction,
+                "permission": trade_permission,
+            },
+
+            "setup": setup,
+            "entry": entry,
+            "risk": None,
+        }
+
+    # ========================================================
+    # STEP 5 — RISK VAULT
+    # ========================================================
+
+    risk = validate_trade(
+        ACCOUNT_BALANCE,
+        RISK_PERCENT,
+        entry_price,
+        stop_price,
+        RISK_REWARD,
+    )
+
+    if not risk.get("valid", False):
+
+        return {
+            "final_decision": "NO_TRADE",
+            "reason": (
+                "Risk Vault rejected the proposed trade."
+            ),
+
+            "trend_gate": {
+                "passed": True,
+                "4H": trend_4h,
+                "1H": trend_1h,
+                "5M": trend_5m,
+                "direction": trend_direction,
+                "permission": trade_permission,
+            },
+
+            "setup": setup,
+            "entry": entry,
+            "risk": risk,
+        }
+
+    # ========================================================
+    # STEP 6 — FINAL APPROVAL
+    # ========================================================
+
+    return {
+        "final_decision": "TRADE_APPROVED",
+
+        "reason": (
+            "All mandatory trade conditions passed. "
+            "Manual trade required."
+        ),
+
+        "trend_gate": {
+            "passed": True,
+            "4H": trend_4h,
+            "1H": trend_1h,
+            "5M": trend_5m,
+            "direction": trend_direction,
+            "permission": trade_permission,
+        },
+
+        "setup": setup,
+
+        "entry": entry,
+
+        "risk": risk,
+
+        "trade_plan": {
+            "market": setup.get("market"),
+            "direction": trend_direction,
+            "setup_type": setup_type,
+            "setup_quality": setup_quality,
+            "entry": entry_price,
+            "stop": stop_price,
+            "target": target_price,
+            "risk_distance": entry.get("risk_distance"),
+            "risk_reward": entry.get("risk_reward"),
+            "risk_amount": risk.get("risk_amount"),
+            "actual_risk": risk.get("actual_risk"),
+            "position_size": risk.get("position_size"),
+        },
+
+        "manual_trade_required": True,
+    }
+
+
+# ============================================================
+# REPORT
+# ============================================================
+
+def print_final_decision(result):
+    """Print the complete final decision report."""
+
+    print()
+    print("=" * 70)
+    print("              AI TRADING CITY")
+    print("              FINAL DECISION V1")
+    print("=" * 70)
+
+    print()
+
+    # --------------------------------------------------------
+    # FINAL DECISION
+    # --------------------------------------------------------
+
+    decision = result.get("final_decision")
+
+    print("FINAL VERDICT")
+    print("-" * 70)
+
+    if decision == "TRADE_APPROVED":
+        print("🟢 TRADE APPROVED")
+    else:
+        print("🔴 NO TRADE")
+
+    print()
+    print(f"Reason: {result.get('reason')}")
+
+    # --------------------------------------------------------
+    # TREND ALIGNMENT
+    # --------------------------------------------------------
+
+    trend = result.get("trend_gate", {})
+
+    print()
+    print("=" * 70)
+    print("TREND ALIGNMENT GATE")
+    print("=" * 70)
+
+    print(f"4H: {trend.get('4H')}")
+    print(f"1H: {trend.get('1H')}")
+    print(f"5M: {trend.get('5M')}")
+    print(f"Direction: {trend.get('direction')}")
+    print(f"Permission: {trend.get('permission')}")
+    print(f"Gate Passed: {trend.get('passed')}")
+
+    # --------------------------------------------------------
+    # SETUP
+    # --------------------------------------------------------
+
+    setup = result.get("setup") or {}
+
+    print()
+    print("=" * 70)
+    print("SETUP ENGINE")
+    print("=" * 70)
+
+    print(f"Setup Type: {setup.get('setup_type')}")
+    print(f"Setup Quality: {setup.get('setup_quality')}")
+    print(f"Setup Status: {setup.get('status')}")
+
+    # --------------------------------------------------------
+    # ENTRY
+    # --------------------------------------------------------
+
+    entry = result.get("entry")
+
+    print()
+    print("=" * 70)
+    print("ENTRY VALIDATOR")
+    print("=" * 70)
+
+    if entry:
+
+        print(f"Validation: {entry.get('validation_status')}")
+        print(f"Entry: {entry.get('entry_price')}")
+        print(f"Stop: {entry.get('stop_price')}")
+        print(f"Target: {entry.get('target_price')}")
+        print(f"Risk Distance: {entry.get('risk_distance')}")
+        print(f"Risk / Reward: {entry.get('risk_reward')}")
+        print(f"Stop Source: {entry.get('structural_stop_source')}")
+
+    else:
+
+        print("Entry validation was not reached.")
+
+    # --------------------------------------------------------
+    # RISK VAULT
+    # --------------------------------------------------------
+
+    risk = result.get("risk")
+
+    print()
+    print("=" * 70)
+    print("RISK VAULT")
+    print("=" * 70)
+
+    if risk:
+
+        print(f"Validation: {'PASSED' if risk.get('valid') else 'REJECTED'}")
+        print(
+            f"Risk Allowed: "
+            f"${risk.get('risk_amount', 0):,.2f}"
+        )
+        print(
+            f"Actual Risk: "
+            f"${risk.get('actual_risk', 0):,.2f}"
+        )
+        print(
+            f"Position Size: "
+            f"{risk.get('position_size', 0):.2f} lots"
+        )
+        print(
+            f"Stop Distance: "
+            f"{risk.get('stop_distance', 0)} points"
+        )
+        print(
+            f"Risk Target: "
+            f"{risk.get('target_price')}"
+        )
+
+    else:
+
+        print("Risk validation was not reached.")
+
+    # --------------------------------------------------------
+    # TRADE PLAN
+    # --------------------------------------------------------
+
+    trade_plan = result.get("trade_plan")
+
+    if trade_plan:
+
+        print()
+        print("=" * 70)
+        print("FINAL TRADE PLAN")
+        print("=" * 70)
+
+        print(f"Market: {trade_plan.get('market')}")
+        print(f"Direction: {trade_plan.get('direction')}")
+        print(f"Setup: {trade_plan.get('setup_type')}")
+        print(f"Quality: {trade_plan.get('setup_quality')}")
+        print(f"Entry: {trade_plan.get('entry')}")
+        print(f"Stop: {trade_plan.get('stop')}")
+        print(f"Target: {trade_plan.get('target')}")
+        print(
+            f"Risk Distance: "
+            f"{trade_plan.get('risk_distance')} points"
+        )
+        print(f"Risk / Reward: {trade_plan.get('risk_reward')}")
+        print(
+            f"Risk Allowed: "
+            f"${trade_plan.get('risk_amount', 0):,.2f}"
+        )
+        print(
+            f"Actual Risk: "
+            f"${trade_plan.get('actual_risk', 0):,.2f}"
+        )
+        print(
+            f"Position Size: "
+            f"{trade_plan.get('position_size', 0):.2f} lots"
+        )
+
+        print()
+        print("⚠️ MANUAL TRADE REQUIRED")
+        print("The system does NOT execute trades automatically.")
+
+    print()
+    print("=" * 70)
+
+
+# ============================================================
+# STANDALONE TEST
+# ============================================================
+
+if __name__ == "__main__":
+
+    snapshot = get_market_snapshot()
+
+    result = evaluate_final_decision(snapshot)
+
+    print_final_decision(result)

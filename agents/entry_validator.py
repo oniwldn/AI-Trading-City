@@ -1,433 +1,567 @@
-# NQ AI Trading System
-# Entry Validator V2
-#
-# Determines whether a setup is ready for entry.
-#
-# Entry paths:
-# - Liquidity sweep
-# - Zone displacement
-# - Zone confirmation
-# - Optional FVG retest
-#
-# Simulation only.
-# Does NOT place trades.
+"""
+AI Trading City
+Entry Validator V3
 
+Purpose:
+- Validate whether the setup is actually ready for entry.
+- Select a deterministic entry price.
+- Build structural stop candidates.
+- Select a conservative structural stop.
+- Calculate 3R target.
+- Provide a clear trade plan for the risk engine.
 
-import sys
-from pathlib import Path
+IMPORTANT:
+- Simulation only.
+- No broker orders.
+- No live trading.
+"""
 
-
-# ============================================================
-# PATHS
-# ============================================================
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-AGENTS_FOLDER = PROJECT_ROOT / "agents"
-DATA_FOLDER = PROJECT_ROOT / "data"
-
-sys.path.insert(0, str(AGENTS_FOLDER))
-sys.path.insert(0, str(DATA_FOLDER))
+from data.market_data import get_market_snapshot
+from agents.setup_engine import build_setup
 
 
 # ============================================================
-# IMPORTS
-# ============================================================
-
-from market_data import get_market_snapshot
-from setup_engine import build_setup
-
-
-# ============================================================
-# SETTINGS
+# CONFIGURATION
 # ============================================================
 
 RISK_REWARD = 3
 
 
 # ============================================================
-# ENTRY VALIDATOR
+# HELPERS
+# ============================================================
+
+def safe_float(value):
+    """Convert a value to float safely."""
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def add_candidate(candidates, name, price):
+    """Add a valid stop candidate to the candidate list."""
+    price = safe_float(price)
+
+    if price is not None:
+        candidates.append({
+            "name": name,
+            "price": price
+        })
+
+
+def select_long_stop(entry_price, candidates):
+    """
+    Select the most conservative valid structural stop for a long.
+
+    For a long trade, every valid stop must be BELOW entry.
+
+    The lowest valid structural level is selected because it gives
+    the trade the most room before structural invalidation.
+    """
+
+    valid = [
+        candidate
+        for candidate in candidates
+        if candidate["price"] < entry_price
+    ]
+
+    if not valid:
+        return None
+
+    selected = min(valid, key=lambda candidate: candidate["price"])
+
+    return selected
+
+
+def select_short_stop(entry_price, candidates):
+    """
+    Select the most conservative valid structural stop for a short.
+
+    For a short trade, every valid stop must be ABOVE entry.
+
+    The highest valid structural level is selected because it gives
+    the trade the most room before structural invalidation.
+    """
+
+    valid = [
+        candidate
+        for candidate in candidates
+        if candidate["price"] > entry_price
+    ]
+
+    if not valid:
+        return None
+
+    selected = max(valid, key=lambda candidate: candidate["price"])
+
+    return selected
+
+
+# ============================================================
+# ENTRY VALIDATION
 # ============================================================
 
 def validate_entry(snapshot):
+    """
+    Validate the current setup and construct a simulated trade plan.
+
+    Entry paths:
+
+    1. LIQUIDITY_SWEEP
+       - Entry after confirmed sweep/reaction.
+       - Stop uses the sweep extreme and relevant HTF structure.
+
+    2. FVG_RETEST
+       - Entry at confirmed FVG retest rejection close.
+       - Stop uses FVG structural invalidation and HTF structure.
+
+    3. ZONE_DISPLACEMENT
+       - Entry after displacement from the active zone.
+       - Stop uses active zone structural invalidation.
+
+    4. ZONE_CONFIRMATION
+       - Entry after confirmation from the active zone.
+       - Stop uses active zone structural invalidation.
+
+    FVG retest remains OPTIONAL.
+    """
 
     setup = build_setup(snapshot)
 
-    current_price = setup["current_price"]
-    direction = setup["direction"]
-    status = setup["status"]
-    setup_type = setup["setup_type"]
-
-    sweep = setup["liquidity_sweep"]
-    displacement = setup["displacement"]
-    fvg = setup["fvg"]
-    retest = setup["fvg_retest"]
-
-    active_zone = setup["active_zone"]
-
-    entry_price = None
-    stop_price = None
-    target_price = None
-
-    validation_status = "NOT_READY"
-    reason = "Entry conditions not satisfied."
-
-    # ========================================================
-    # NO DIRECTION
-    # ========================================================
-
-    if direction == "NONE":
-
-        reason = "No aligned trading direction."
-
-    # ========================================================
-    # WAITING FOR ZONE
-    # ========================================================
-
-    elif status == "WAITING_FOR_ZONE":
-
-        reason = "Price is not currently interacting with a valid HTF zone."
-
-    # ========================================================
-    # INSUFFICIENT CONFIRMATION
-    # ========================================================
-
-    elif status == "INSUFFICIENT_CONFIRMATION":
-
-        reason = "Price is at the HTF zone, but there is not enough confirmation."
-
-    # ========================================================
-    # SETUP NOT READY
-    # ========================================================
-
-    elif status != "POTENTIAL_LONG_ENTRY" and status != "POTENTIAL_SHORT_ENTRY":
-
-        reason = "Setup is not ready for entry validation."
-
-    # ========================================================
-    # VALID LONG SETUP
-    # ========================================================
-
-    elif direction == "LONG":
-
-        entry_price = current_price
-
-        # ----------------------------------------------------
-        # OPTIONAL FVG RETEST ENTRY
-        #
-        # If a valid retest exists, use the rejection close
-        # as the entry.
-        # ----------------------------------------------------
-
-        if (
-            setup_type == "FVG_RETEST"
-            and retest is not None
-            and retest["rejection"]
-        ):
-
-            entry_price = retest["close"]
-
-            stop_price = fvg["lower_bound"]
-
-            reason = (
-                "Bullish FVG retest confirmed. "
-                "Using retest rejection as entry."
-            )
-
-        # ----------------------------------------------------
-        # LIQUIDITY SWEEP ENTRY
-        #
-        # Entry occurs after the sweep/reaction has already
-        # confirmed direction.
-        #
-        # Stop goes below the sweep low.
-        # ----------------------------------------------------
-
-        elif (
-            setup_type == "LIQUIDITY_SWEEP"
-            and sweep is not None
-        ):
-
-            entry_price = current_price
-
-            stop_price = sweep["sweep_price"]
-
-            reason = (
-                "Bullish liquidity sweep and reaction confirmed. "
-                "Using current price as simulated entry."
-            )
-
-        # ----------------------------------------------------
-        # ZONE DISPLACEMENT ENTRY
-        #
-        # Strong displacement from the active HTF zone.
-        # Stop is placed below the demand zone.
-        # ----------------------------------------------------
-
-        elif (
-            setup_type == "ZONE_DISPLACEMENT"
-            and active_zone is not None
-        ):
-
-            entry_price = current_price
-
-            stop_price = active_zone["zone"]["low"]
-
-            reason = (
-                "Bullish displacement confirmed from HTF demand. "
-                "Using current price as simulated entry."
-            )
-
-        # ----------------------------------------------------
-        # GENERAL ZONE CONFIRMATION
-        # ----------------------------------------------------
-
-        elif active_zone is not None:
-
-            entry_price = current_price
-
-            stop_price = active_zone["zone"]["low"]
-
-            reason = (
-                "Bullish zone reaction confirmed. "
-                "Using current price as simulated entry."
-            )
-
-        else:
-
-            entry_price = None
-            stop_price = None
-
-            reason = "No valid bullish entry structure found."
-
-        # ----------------------------------------------------
-        # VALIDATE LONG RISK
-        # ----------------------------------------------------
-
-        if entry_price is not None and stop_price is not None:
-
-            risk_distance = entry_price - stop_price
-
-            if risk_distance > 0:
-
-                target_price = (
-                    entry_price
-                    + (risk_distance * RISK_REWARD)
-                )
-
-                validation_status = "ENTRY_VALIDATED"
-
-            else:
-
-                validation_status = "NOT_READY"
-
-                reason = (
-                    "Invalid long structure: "
-                    "stop is not below entry."
-                )
-
-    # ========================================================
-    # VALID SHORT SETUP
-    # ========================================================
-
-    elif direction == "SHORT":
-
-        entry_price = current_price
-
-        # ----------------------------------------------------
-        # OPTIONAL FVG RETEST ENTRY
-        # ----------------------------------------------------
-
-        if (
-            setup_type == "FVG_RETEST"
-            and retest is not None
-            and retest["rejection"]
-        ):
-
-            entry_price = retest["close"]
-
-            stop_price = fvg["upper_bound"]
-
-            reason = (
-                "Bearish FVG retest confirmed. "
-                "Using retest rejection as entry."
-            )
-
-        # ----------------------------------------------------
-        # LIQUIDITY SWEEP ENTRY
-        # ----------------------------------------------------
-
-        elif (
-            setup_type == "LIQUIDITY_SWEEP"
-            and sweep is not None
-        ):
-
-            entry_price = current_price
-
-            stop_price = sweep["sweep_price"]
-
-            reason = (
-                "Bearish liquidity sweep and reaction confirmed. "
-                "Using current price as simulated entry."
-            )
-
-        # ----------------------------------------------------
-        # ZONE DISPLACEMENT ENTRY
-        # ----------------------------------------------------
-
-        elif (
-            setup_type == "ZONE_DISPLACEMENT"
-            and active_zone is not None
-        ):
-
-            entry_price = current_price
-
-            stop_price = active_zone["zone"]["high"]
-
-            reason = (
-                "Bearish displacement confirmed from HTF supply. "
-                "Using current price as simulated entry."
-            )
-
-        # ----------------------------------------------------
-        # GENERAL ZONE CONFIRMATION
-        # ----------------------------------------------------
-
-        elif active_zone is not None:
-
-            entry_price = current_price
-
-            stop_price = active_zone["zone"]["high"]
-
-            reason = (
-                "Bearish zone reaction confirmed. "
-                "Using current price as simulated entry."
-            )
-
-        else:
-
-            entry_price = None
-            stop_price = None
-
-            reason = "No valid bearish entry structure found."
-
-        # ----------------------------------------------------
-        # VALIDATE SHORT RISK
-        # ----------------------------------------------------
-
-        if entry_price is not None and stop_price is not None:
-
-            risk_distance = stop_price - entry_price
-
-            if risk_distance > 0:
-
-                target_price = (
-                    entry_price
-                    - (risk_distance * RISK_REWARD)
-                )
-
-                validation_status = "ENTRY_VALIDATED"
-
-            else:
-
-                validation_status = "NOT_READY"
-
-                reason = (
-                    "Invalid short structure: "
-                    "stop is not above entry."
-                )
-
-    # ========================================================
-    # RETURN RESULT
-    # ========================================================
-
-    return {
-
-        "market": setup["market"],
-
+    # --------------------------------------------------------
+    # Basic setup information
+    # --------------------------------------------------------
+
+    market = setup.get("market")
+    current_price = safe_float(setup.get("current_price"))
+
+    direction = setup.get("direction")
+    setup_type = setup.get("setup_type")
+    setup_quality = setup.get("setup_quality")
+    setup_status = setup.get("status")
+
+    sweep = setup.get("liquidity_sweep")
+    displacement = setup.get("displacement")
+    fvg = setup.get("fvg")
+    fvg_retest = setup.get("fvg_retest")
+    active_zone = setup.get("active_zone")
+
+    # --------------------------------------------------------
+    # Base result
+    # --------------------------------------------------------
+
+    result = {
+        "market": market,
         "current_price": current_price,
-
         "direction": direction,
-
         "setup_type": setup_type,
+        "setup_quality": setup_quality,
+        "setup_status": setup_status,
 
-        "setup_quality": setup["setup_quality"],
+        "entry_price": None,
+        "stop_price": None,
+        "target_price": None,
 
-        "setup_status": status,
+        "risk_distance": None,
+        "risk_reward": None,
 
-        "entry_price": entry_price,
+        "validation_status": "NOT_VALIDATED",
+        "reason": "",
 
-        "stop_price": stop_price,
-
-        "target_price": target_price,
-
-        "risk_distance": (
-            abs(entry_price - stop_price)
-            if entry_price is not None
-            and stop_price is not None
-            else None
-        ),
-
-        "risk_reward": RISK_REWARD,
-
-        "validation_status": validation_status,
-
-        "reason": reason
+        # V3 additions
+        "entry_reference": None,
+        "stop_reference": None,
+        "stop_candidates": [],
+        "structural_stop_price": None,
+        "structural_stop_source": None,
     }
+
+    # ========================================================
+    # BASIC VALIDATION
+    # ========================================================
+
+    if direction not in ("LONG", "SHORT"):
+        result["reason"] = "No aligned trade direction was produced by the setup engine."
+        return result
+
+    if current_price is None:
+        result["reason"] = "Current market price is unavailable."
+        return result
+
+    if setup_status == "WAITING_FOR_ZONE":
+        result["reason"] = "Price is not interacting with a valid higher-timeframe zone."
+        return result
+
+    if setup_status == "INSUFFICIENT_CONFIRMATION":
+        result["reason"] = "The setup does not have enough confirmation."
+        return result
+
+    if setup_status != "POTENTIAL_LONG_ENTRY" and setup_status != "POTENTIAL_SHORT_ENTRY":
+        result["reason"] = "Setup is not currently in an entry-ready state."
+        return result
+
+    # ========================================================
+    # LONG SETUP
+    # ========================================================
+
+    if direction == "LONG":
+
+        entry_price = current_price
+        entry_reference = "Current market price after confirmation"
+
+        stop_candidates = []
+
+        # ----------------------------------------------------
+        # Liquidity sweep structural level
+        # ----------------------------------------------------
+
+        if isinstance(sweep, dict):
+
+            sweep_price = sweep.get("sweep_price")
+
+            add_candidate(
+                stop_candidates,
+                "Liquidity sweep low",
+                sweep_price
+            )
+
+        # ----------------------------------------------------
+        # FVG structural level
+        # ----------------------------------------------------
+
+        if isinstance(fvg, dict):
+
+            fvg_lower = fvg.get("lower_bound")
+
+            add_candidate(
+                stop_candidates,
+                "Bullish FVG lower boundary",
+                fvg_lower
+            )
+
+        # ----------------------------------------------------
+        # FVG retest structural level
+        # ----------------------------------------------------
+
+        if isinstance(fvg_retest, dict):
+
+            retest_fvg_lower = fvg_retest.get("fvg_lower")
+
+            add_candidate(
+                stop_candidates,
+                "Bullish FVG retest lower boundary",
+                retest_fvg_lower
+            )
+
+        # ----------------------------------------------------
+        # Active HTF zone structural level
+        # ----------------------------------------------------
+
+        if isinstance(active_zone, dict):
+
+            zone = active_zone.get("zone")
+
+            if isinstance(zone, dict):
+
+                zone_low = zone.get("low")
+
+                add_candidate(
+                    stop_candidates,
+                    f"Active {active_zone.get('timeframe', 'HTF')} demand low",
+                    zone_low
+                )
+
+        # ----------------------------------------------------
+        # Select conservative structural stop
+        # ----------------------------------------------------
+
+        selected_stop = select_long_stop(
+            entry_price,
+            stop_candidates
+        )
+
+        result["entry_price"] = entry_price
+        result["entry_reference"] = entry_reference
+        result["stop_candidates"] = stop_candidates
+
+        if selected_stop is None:
+
+            result["reason"] = (
+                "No valid structural stop could be placed below "
+                "the simulated long entry."
+            )
+
+            return result
+
+        stop_price = selected_stop["price"]
+
+        result["stop_price"] = stop_price
+        result["structural_stop_price"] = stop_price
+        result["structural_stop_source"] = selected_stop["name"]
+        result["stop_reference"] = selected_stop["name"]
+
+        risk_distance = entry_price - stop_price
+
+        if risk_distance <= 0:
+
+            result["reason"] = (
+                "Long trade has invalid risk distance. "
+                "Stop must be below entry."
+            )
+
+            return result
+
+        target_price = entry_price + (
+            risk_distance * RISK_REWARD
+        )
+
+        result["risk_distance"] = risk_distance
+        result["risk_reward"] = f"1:{RISK_REWARD}"
+        result["target_price"] = target_price
+
+        result["validation_status"] = "ENTRY_VALIDATED"
+
+        if setup_type == "FVG_RETEST":
+            result["reason"] = (
+                "Bullish FVG retest confirmed. "
+                "Entry validated using structural invalidation."
+            )
+
+        elif setup_type == "LIQUIDITY_SWEEP":
+            result["reason"] = (
+                "Bullish liquidity sweep and reaction confirmed. "
+                "Entry validated using the most conservative "
+                "available structural stop."
+            )
+
+        elif setup_type == "ZONE_DISPLACEMENT":
+            result["reason"] = (
+                "Bullish zone displacement confirmed. "
+                "Entry validated using structural zone invalidation."
+            )
+
+        else:
+            result["reason"] = (
+                "Bullish zone confirmation validated using "
+                "structural invalidation."
+            )
+
+        return result
+
+    # ========================================================
+    # SHORT SETUP
+    # ========================================================
+
+    if direction == "SHORT":
+
+        entry_price = current_price
+        entry_reference = "Current market price after confirmation"
+
+        stop_candidates = []
+
+        # ----------------------------------------------------
+        # Liquidity sweep structural level
+        # ----------------------------------------------------
+
+        if isinstance(sweep, dict):
+
+            sweep_price = sweep.get("sweep_price")
+
+            add_candidate(
+                stop_candidates,
+                "Liquidity sweep high",
+                sweep_price
+            )
+
+        # ----------------------------------------------------
+        # FVG structural level
+        # ----------------------------------------------------
+
+        if isinstance(fvg, dict):
+
+            fvg_upper = fvg.get("upper_bound")
+
+            add_candidate(
+                stop_candidates,
+                "Bearish FVG upper boundary",
+                fvg_upper
+            )
+
+        # ----------------------------------------------------
+        # FVG retest structural level
+        # ----------------------------------------------------
+
+        if isinstance(fvg_retest, dict):
+
+            retest_fvg_upper = fvg_retest.get("fvg_upper")
+
+            add_candidate(
+                stop_candidates,
+                "Bearish FVG retest upper boundary",
+                retest_fvg_upper
+            )
+
+        # ----------------------------------------------------
+        # Active HTF zone structural level
+        # ----------------------------------------------------
+
+        if isinstance(active_zone, dict):
+
+            zone = active_zone.get("zone")
+
+            if isinstance(zone, dict):
+
+                zone_high = zone.get("high")
+
+                add_candidate(
+                    stop_candidates,
+                    f"Active {active_zone.get('timeframe', 'HTF')} supply high",
+                    zone_high
+                )
+
+        # ----------------------------------------------------
+        # Select conservative structural stop
+        # ----------------------------------------------------
+
+        selected_stop = select_short_stop(
+            entry_price,
+            stop_candidates
+        )
+
+        result["entry_price"] = entry_price
+        result["entry_reference"] = entry_reference
+        result["stop_candidates"] = stop_candidates
+
+        if selected_stop is None:
+
+            result["reason"] = (
+                "No valid structural stop could be placed above "
+                "the simulated short entry."
+            )
+
+            return result
+
+        stop_price = selected_stop["price"]
+
+        result["stop_price"] = stop_price
+        result["structural_stop_price"] = stop_price
+        result["structural_stop_source"] = selected_stop["name"]
+        result["stop_reference"] = selected_stop["name"]
+
+        risk_distance = stop_price - entry_price
+
+        if risk_distance <= 0:
+
+            result["reason"] = (
+                "Short trade has invalid risk distance. "
+                "Stop must be above entry."
+            )
+
+            return result
+
+        target_price = entry_price - (
+            risk_distance * RISK_REWARD
+        )
+
+        result["risk_distance"] = risk_distance
+        result["risk_reward"] = f"1:{RISK_REWARD}"
+        result["target_price"] = target_price
+
+        result["validation_status"] = "ENTRY_VALIDATED"
+
+        if setup_type == "FVG_RETEST":
+            result["reason"] = (
+                "Bearish FVG retest confirmed. "
+                "Entry validated using structural invalidation."
+            )
+
+        elif setup_type == "LIQUIDITY_SWEEP":
+            result["reason"] = (
+                "Bearish liquidity sweep and reaction confirmed. "
+                "Entry validated using the most conservative "
+                "available structural stop."
+            )
+
+        elif setup_type == "ZONE_DISPLACEMENT":
+            result["reason"] = (
+                "Bearish zone displacement confirmed. "
+                "Entry validated using structural zone invalidation."
+            )
+
+        else:
+            result["reason"] = (
+                "Bearish zone confirmation validated using "
+                "structural invalidation."
+            )
+
+        return result
 
 
 # ============================================================
 # REPORT
 # ============================================================
 
-def print_report(result):
+def print_entry_validation(result):
+    """Print a readable entry validation report."""
 
-    print("==========================================")
-    print("          NAS100 ENTRY VALIDATOR V2")
-    print("==========================================")
+    print("\n" + "=" * 60)
+    print("AI TRADING CITY - ENTRY VALIDATOR V3")
+    print("=" * 60)
 
-    print(f"Market: {result['market']}")
-    print(f"Current Price: {result['current_price']}")
+    print(f"Market: {result.get('market')}")
+    print(f"Current Price: {result.get('current_price')}")
 
-    print("\n=== SETUP ===")
+    print(f"Direction: {result.get('direction')}")
+    print(f"Setup Type: {result.get('setup_type')}")
+    print(f"Setup Quality: {result.get('setup_quality')}")
+    print(f"Setup Status: {result.get('setup_status')}")
 
-    print(f"Direction: {result['direction']}")
-    print(f"Setup Type: {result['setup_type']}")
-    print(f"Setup Quality: {result['setup_quality']}")
-    print(f"Setup Status: {result['setup_status']}")
+    print("-" * 60)
 
-    print("\n=== ENTRY ===")
+    print(f"Entry: {result.get('entry_price')}")
+    print(f"Entry Reference: {result.get('entry_reference')}")
 
-    if result["entry_price"] is not None:
+    print("\nSTOP CANDIDATES:")
 
-        print(f"Entry: {result['entry_price']}")
-        print(f"Stop: {result['stop_price']}")
-        print(f"Target: {result['target_price']}")
-        print(f"Risk Distance: {result['risk_distance']}")
-        print(f"Risk / Reward: 1:{result['risk_reward']}")
+    candidates = result.get("stop_candidates", [])
+
+    if candidates:
+
+        for candidate in candidates:
+
+            print(
+                f"  {candidate['name']}: "
+                f"{candidate['price']}"
+            )
 
     else:
+        print("  None")
 
-        print("Entry: NOT READY")
-        print("Stop: NOT READY")
-        print("Target: NOT READY")
+    print("\nSELECTED STRUCTURAL STOP:")
+    print(f"  Price: {result.get('structural_stop_price')}")
+    print(f"  Source: {result.get('structural_stop_source')}")
 
-    print("\n=== VALIDATION ===")
+    print("-" * 60)
+
+    print(f"Risk Distance: {result.get('risk_distance')}")
+    print(f"Target: {result.get('target_price')}")
+    print(f"Risk / Reward: {result.get('risk_reward')}")
+
+    print("-" * 60)
 
     print(
         f"Validation: "
-        f"{result['validation_status']}"
+        f"{result.get('validation_status')}"
     )
 
-    print(
-        f"Reason: "
-        f"{result['reason']}"
-    )
+    print(f"Reason: {result.get('reason')}")
 
-    print("==========================================")
+    print("=" * 60)
 
 
 # ============================================================
-# TEST
+# STANDALONE TEST
 # ============================================================
 
 if __name__ == "__main__":
@@ -436,4 +570,4 @@ if __name__ == "__main__":
 
     result = validate_entry(snapshot)
 
-    print_report(result)
+    print_entry_validation(result)
