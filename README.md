@@ -21,6 +21,13 @@ QQQ, then to NQ1!, then to US100 CFD — see
 > `data/demo_trades.csv` — see [Demo trading](#demo-trading-paper)
 > below. Cosmetic / visual design of the 3D city is still to be finished.
 
+## Licence
+
+This project is licensed under the MIT License — see [LICENSE](LICENSE).
+You are free to use it, build your own version from it, and change it
+however you want, as long as you keep the copyright and licence notices
+in any copies or substantial portions.
+
 ## How it works
 
 - **Market data** — OANDA v20 practice API, US100 CFD (`data/oanda_us100.py`),
