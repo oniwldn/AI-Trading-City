@@ -2511,8 +2511,6 @@ def render_tower(cfg):
     const eyeGroup=new THREE.Group();eyeGroup.position.set(0,141,0);
     // Face the default Eye-view camera (orbit theta 0.35) head-on.
     eyeGroup.rotation.y=.35;scene.add(eyeGroup);
-    const eyeHalo=glowSprite("rgba(255,60,10,0.6)","rgba(120,15,0,0.25)",64,0.9);
-    eyeHalo.position.set(0,0,0);eyeGroup.add(eyeHalo);
     const eyeRing=new THREE.Mesh(new THREE.TorusGeometry(13,1.8,18,80),new THREE.MeshStandardMaterial({color:0xff5618,emissive:0xff2f05,emissiveIntensity:9}));eyeGroup.add(eyeRing);
     const eyeInnerRing=new THREE.Mesh(new THREE.TorusGeometry(9.5,1.1,14,64),new THREE.MeshStandardMaterial({color:0x2a0601,emissive:0xff3a08,emissiveIntensity:7}));eyeGroup.add(eyeInnerRing);
     const eyeCore=new THREE.Mesh(new THREE.SphereGeometry(6.8,36,18),new THREE.MeshStandardMaterial({color:0x1a0401,emissive:0xff3507,emissiveIntensity:9}));eyeCore.scale.set(1,.62,.32);eyeGroup.add(eyeCore);
@@ -2530,13 +2528,18 @@ def render_tower(cfg):
     pupilEdge.scale.set(1.45,1.06,1);pupilEdge.position.z=3.2;eyeGroup.add(pupilEdge);
     const eyePupil=new THREE.Mesh(new THREE.ShapeGeometry(slitShape,24),new THREE.MeshBasicMaterial({color:0x000000}));
     eyePupil.position.z=3.6;eyeGroup.add(eyePupil);
-    // Flame tongues licking around the rim.
+    // Flame tongues licking around the rim — no halo, the Eye is ringed
+    // by fire instead: 28 tongues, taller and varied, each flickering
+    // at its own speed and amplitude.
     const eyeFlames=[];
-    for(let i=0;i<12;i++){
-     const a=i/12*Math.PI*2+.26;
-     const flame=new THREE.Mesh(new THREE.ConeGeometry(1.5,5.2,8),new THREE.MeshBasicMaterial({color:i%2?0xff6a10:0xffa02a,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));
-     flame.position.set(Math.sin(a)*14.6,Math.cos(a)*14.6,0.4);flame.rotation.z=-a;
-     flame.userData.phase=i*.9;eyeGroup.add(flame);eyeFlames.push(flame);
+    const fireCols=[0xff6a10,0xffa02a,0xff3a05];
+    for(let i=0;i<28;i++){
+     const a=i/28*Math.PI*2+.26;
+     const h=6.2+Math.random()*3.6;
+     const flame=new THREE.Mesh(new THREE.ConeGeometry(1.7,h,8),new THREE.MeshBasicMaterial({color:fireCols[i%3],transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));
+     const rr=14.2+Math.random()*.9;
+     flame.position.set(Math.sin(a)*rr,Math.cos(a)*rr,0.4);flame.rotation.z=-a;
+     flame.userData.phase=i*.9;flame.userData.speed=7+Math.random()*6;flame.userData.amp=.16+Math.random()*.22;eyeGroup.add(flame);eyeFlames.push(flame);
     }
     const eyeLight=new THREE.PointLight(0xff3a0a,70,230,2);eyeLight.position.set(0,141,10);scene.add(eyeLight);
 
@@ -3006,7 +3009,7 @@ def render_tower(cfg):
      eyeRing.rotation.z=Math.sin(t*.4)*.08;
      // The Eye is alive: flames lick around the rim and the slit pupil
      // slowly widens and narrows, like a cat's eye adjusting to the dark.
-     eyeFlames.forEach((f,i)=>{const w=Math.sin(t*7+f.userData.phase);f.scale.set(1+w*.12,1+Math.sin(t*11+f.userData.phase)*.22,1);f.material.opacity=.68+Math.sin(t*9+f.userData.phase)*.17;});
+     eyeFlames.forEach((f,i)=>{const sp=f.userData.speed||9,am=f.userData.amp||.22;const w=Math.sin(t*sp+f.userData.phase);f.scale.set(1+w*.12,1+Math.sin(t*(sp+4)+f.userData.phase)*am,1);f.material.opacity=.68+Math.sin(t*9+f.userData.phase)*.17;});
      eyePupil.scale.x=1+Math.sin(t*.9)*.16;eyePupil.scale.y=1+Math.sin(t*.9)*.04;
      pupilEdge.scale.set(1.45*(1+Math.sin(t*.9)*.16),1.06*(1+Math.sin(t*.9)*.04),1);
      eyeLight.intensity=70+Math.sin(t*2.6)*16;

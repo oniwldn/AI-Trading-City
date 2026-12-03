@@ -239,7 +239,9 @@ seated on top — rebuilt as a proper film Eye: a dark veined sclera, a
 fiery iris with bold radial fibres (yellow-hot at the pupil, deep red
 at the edge, dark limbal ring), a **black vertical slit pupil** with a
 thin molten edge, raised off the face for depth, a molten rim ring and
-twelve flame tongues licking around it, all turned to face the default
+twenty-eight taller flame tongues licking around it — the halo is gone,
+the Eye is ringed by fire instead, each tongue flickering at its own
+speed — all turned to face the default
 Eye-view camera head-on. The slit slowly widens and narrows and the
 flames flicker, so the Eye is alive. Sweeping searchlight beams fall
 around the tower below it. Flanking it, the two **black spiked trading towers**
