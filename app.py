@@ -103,19 +103,40 @@ try:
 except Exception:  # pragma: no cover - pending orders missing
     _pending_orders = None
 
-# Persistent-log state, once per app process (Streamlit re-runs
-# this whole script on every refresh, so the sync must run once,
-# not on every render — a fresh process after a redeploy syncs
-# again, which is exactly when the restore is needed).
+# Persistent-log state (2026-12-04 fix — the dashboard showed
+# phantom trades from a stale local file, e.g. Nasdaq LONGs at
+# ~24,884–25,017 and a gold SHORT at 3,825.35 that never existed
+# in the repo):
+#   * GitHub is the source of truth for the demo logs. The local
+#     files are deleted once per process BEFORE the first sync, so
+#     a failed sync can never resurrect rows written by an earlier
+#     code/feed era and left in the container's working directory.
+#     A failed first sync leaves an EMPTY log plus a visible stale
+#     warning — never a phantom one.
+#   * The sync is re-attempted at most every _SYNC_TTL_SECS (5
+#     min), not just once per process. The old code set
+#     synced=True BEFORE the sync ran and never retried, so one
+#     failed fetch at startup poisoned the process for its life.
+#   * "synced" is True only when the most recent attempt succeeded
+#     for both files ("synced", "up-to-date" or "no-remote" — a
+#     file not in the repo yet is a fresh start, not a failure).
+#     "error" leaves synced False so a later render retries, and
+#     the demo section shows a stale warning with the time of the
+#     last failed attempt.
+_SYNC_TTL_SECS = 300
 _PERSISTENT_LOG_STATE = {
+    "started": False,
     "synced": False,
     "token": None,
     "status": {},
+    "last_attempt": None,
+    "last_attempt_brisbane": None,
 }
+_PERSISTENT_LOG_LOCK = threading.Lock()
 
 
 def _ensure_persistent_demo_logs():
-    """Restore both demo logs from GitHub, once per process.
+    """Restore both demo logs from GitHub, with retries.
 
     Downloads data/demo_trades.csv and data/demo_trades_xauusd.csv
     from the repo (public raw URL — no token needed to READ) and
@@ -127,49 +148,64 @@ def _ensure_persistent_demo_logs():
     (2026-12-03 fix — the old daemon-thread hook failed silently
     and lost the Nasdaq SHORT at 23:01). Without a token the log
     stays local-only and the demo section says so.
-    """
-    if _PERSISTENT_LOG_STATE["synced"] or _github_log is None:
-        return
-    _PERSISTENT_LOG_STATE["synced"] = True
-    try:
-        token = _github_log.get_github_token()
-        _PERSISTENT_LOG_STATE["token"] = token
-        _PERSISTENT_LOG_STATE["status"] = (
-            _github_log.ensure_persistent_logs(PROJECT_ROOT, token=token)
-        )
-        if token:
-            def _persist_hook(log_path, _token=token):
-                # SYNCHRONOUS, verified push (2026-12-03 fix): the
-                # old daemon-thread hook failed silently and lost
-                # the Nasdaq SHORT at 23:01 while gold landed.
-                # A slow network can stall this render briefly,
-                # but only on a trade open/close, and a failed
-                # push is now visible and retried — never silent.
-                try:
-                    return _github_log.push_log_to_github(
-                        log_path,
-                        f"data/{Path(log_path).name}",
-                        token=_token,
-                        message=(
-                            "Demo log update: "
-                            f"{Path(log_path).name}"
-                        ),
-                    )
-                except Exception as exc:
-                    return False, f"persist push raised: {exc}"
 
-            set_persist_hook(_persist_hook)
-            # Pending orders use the same GitHub-backed persistence
-            # as the demo logs: sync down on startup, push back
-            # after every change (add / fill / cancel).
-            if _pending_orders is not None:
+    The sync runs at most every _SYNC_TTL_SECS per process: a
+    failed attempt is retried on a later render, never silently
+    accepted as done. The local files are deleted once per process
+    before the first sync (see the state comment above), so a
+    failed sync yields an empty log plus a stale warning — never
+    rows from a dead process.
+    """
+    if _github_log is None:
+        return
+    with _PERSISTENT_LOG_LOCK:
+        state = _PERSISTENT_LOG_STATE
+        if not state.get("started"):
+            state["started"] = True
+            for _name in _github_log.DEMO_LOG_FILES:
                 try:
-                    _pending_orders.sync_pending_orders_from_github(
-                        PROJECT_ROOT, token=token
+                    (PROJECT_ROOT / "data" / _name).unlink(
+                        missing_ok=True
                     )
                 except Exception:
                     pass
-                if token:
+            try:
+                token = _github_log.get_github_token()
+            except Exception:
+                token = None
+            state["token"] = token
+            if token:
+                def _persist_hook(log_path, _token=token):
+                    # SYNCHRONOUS, verified push (2026-12-03 fix): the
+                    # old daemon-thread hook failed silently and lost
+                    # the Nasdaq SHORT at 23:01 while gold landed.
+                    # A slow network can stall this render briefly,
+                    # but only on a trade open/close, and a failed
+                    # push is now visible and retried — never silent.
+                    try:
+                        return _github_log.push_log_to_github(
+                            log_path,
+                            f"data/{Path(log_path).name}",
+                            token=_token,
+                            message=(
+                                "Demo log update: "
+                                f"{Path(log_path).name}"
+                            ),
+                        )
+                    except Exception as exc:
+                        return False, f"persist push raised: {exc}"
+
+                set_persist_hook(_persist_hook)
+                # Pending orders use the same GitHub-backed persistence
+                # as the demo logs: sync down on startup, push back
+                # after every change (add / fill / cancel).
+                if _pending_orders is not None:
+                    try:
+                        _pending_orders.sync_pending_orders_from_github(
+                            PROJECT_ROOT, token=token
+                        )
+                    except Exception:
+                        pass
                     def _orders_persist_hook(orders_path, _token=token):
                         try:
                             return _pending_orders.push_pending_orders_to_github(
@@ -181,8 +217,55 @@ def _ensure_persistent_demo_logs():
                     _pending_orders.set_pending_orders_persist_hook(
                         _orders_persist_hook
                     )
-    except Exception:
-        pass
+        now_mono = time.monotonic()
+        last_attempt = state.get("last_attempt")
+        if (
+            last_attempt is not None
+            and (now_mono - last_attempt) < _SYNC_TTL_SECS
+        ):
+            return
+        state["last_attempt"] = now_mono
+        try:
+            if BRISBANE_TZ is not None:
+                state["last_attempt_brisbane"] = datetime.now(
+                    BRISBANE_TZ
+                ).strftime("%H:%M")
+            else:
+                state["last_attempt_brisbane"] = datetime.now(
+                    timezone.utc
+                ).strftime("%H:%M UTC")
+        except Exception:
+            state["last_attempt_brisbane"] = None
+        try:
+            state["status"] = _github_log.ensure_persistent_logs(
+                PROJECT_ROOT, token=state.get("token")
+            )
+            state["synced"] = bool(state["status"]) and all(
+                str(_s.get("status") or "")
+                in ("synced", "up-to-date", "no-remote")
+                for _s in state["status"].values()
+            )
+        except Exception:
+            state["synced"] = False
+            state["status"] = {
+                _name: {"status": "error", "rows": 0}
+                for _name in _github_log.DEMO_LOG_FILES
+            }
+
+
+def _price_jump_flagged(current_bid, last_good_bid, threshold=0.02):
+    """True when the bid moved more than `threshold` (2%) from the
+    last good bid. Pure comparison — display only, never a trade
+    input. A genuine >2% move (e.g. NFP night) trips it too, so the
+    flag reads 'looks stale — verify', never 'is stale'."""
+    try:
+        current = float(current_bid)
+        last_good = float(last_good_bid)
+    except (TypeError, ValueError):
+        return False
+    if last_good <= 0:
+        return False
+    return abs(current - last_good) / last_good > threshold
 # Trade chart is optional at import time: build_trade_chart() imports
 # Plotly lazily and returns None when it is missing, so the app never
 # crashes over a chart library. Plotly is a declared dependency
@@ -584,6 +667,27 @@ def render_tower(cfg):
     current_bid = current_price_data.get("bid") if isinstance(current_price_data, dict) else current_price_data
     current_ask = current_price_data.get("ask") if isinstance(current_price_data, dict) else None
     spread = current_price_data.get("spread") if isinstance(current_price_data, dict) else None
+
+    # Price sanity guard (2026-12-04 fix — the Nasdaq tower showed
+    # 25,000.9 / 23,912.6 against a live ~27,609 from a stale
+    # process state): if the bid jumps >2% from the last good bid
+    # seen in this session, flag it in the UI instead of presenting
+    # it as live. Display only — it never blocks a trade, and a
+    # genuine >2% move (NFP night) trips it too.
+    _price_stale = False
+    if isinstance(current_bid, (int, float)):
+        _last_good_key = f"_last_good_bid_{_demo_symbol}"
+        try:
+            _last_good_bid = st.session_state.get(_last_good_key)
+        except Exception:
+            _last_good_bid = None
+        if _price_jump_flagged(current_bid, _last_good_bid):
+            _price_stale = True
+        else:
+            try:
+                st.session_state[_last_good_key] = current_bid
+            except Exception:
+                pass
 
     current_price = setup.get("current_price") or current_bid
     overall_bias = setup.get("overall_bias")
@@ -3472,7 +3576,12 @@ def render_tower(cfg):
         f"Trend gate 4H/1H/15M: **{'PASS' if trend_gate.get('aligned') else 'BLOCKED'}** · "
         f"War Council: **{_glance_verdict}**  \n"
         f"Final decision: **{frontend_trade_state}**  \n"
-        f"Demo paper trades: **{_glance_demo}** (paper only — no real orders)",
+        f"Demo paper trades: **{_glance_demo}** (paper only — no real orders)"
+        + (
+            "  \n⚠️ **PRICE LOOKS STALE** — bid moved >2% since the last check; verify against the live feed before acting."
+            if _price_stale
+            else ""
+        ),
     )
     if st.button("↻ Refresh market data", key=f"refresh_market_data_{cfg['key']}"):
         st.rerun()
@@ -4272,7 +4381,26 @@ def render_tower(cfg):
         # then the log is local-only and a redeploy can still wipe it.
         # A failed push is now shown, not hidden (2026-12-03 fix —
         # the Nasdaq SHORT at 23:01 was lost to a silent push failure).
-        if not _PERSISTENT_LOG_STATE.get("token"):
+        # Demo-log sync status (2026-12-04 fix): GitHub is the
+        # source of truth. If the last sync failed, the table below
+        # is the last known log (or empty after a failed first
+        # sync) — never silently present it as current. The saved
+        # record lives in the GitHub repo.
+        _sync_status = _PERSISTENT_LOG_STATE.get("status", {}).get(
+            cfg["demo_log"], {}
+        )
+        if str(_sync_status.get("status") or "") == "error":
+            _sync_when = (
+                _PERSISTENT_LOG_STATE.get("last_attempt_brisbane")
+                or "?"
+            )
+            st.warning(
+                "⚠️ DEMO LOG STALE — last sync failed "
+                f"{_sync_when} Brisbane — showing last known log. "
+                "The saved record lives in the GitHub repo; the "
+                "table below is NOT verified current."
+            )
+        elif not _PERSISTENT_LOG_STATE.get("token"):
             st.caption(
                 "⚠️ Demo log is local-only until a GitHub token "
                 "(GITHUB_TOKEN) is added in Streamlit Secrets — "
@@ -4388,6 +4516,12 @@ def render_tower(cfg):
             st.metric("SPREAD", f"{spread:,.1f}" if isinstance(spread, (int, float)) else "—")
         with s4:
             st.metric("LOOK-AHEAD", len(look_ahead_scenarios))
+
+        if _price_stale:
+            st.warning(
+                "⚠️ PRICE LOOKS STALE — bid moved >2% since the last "
+                "check; verify against the live feed before acting."
+            )
 
         st.write("**Trend Alignment Gate**")
         st.json(trend_gate)
