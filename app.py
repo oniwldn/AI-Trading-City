@@ -271,42 +271,6 @@ LIVE_TICK_URL = start_live_tick_bridge()
 # run on OANDA only, by Andy's call 2026-12-03.)
 
 
-# ============================================================
-# MANUAL TRADES — ANDY'S OWN TRADING HISTORY
-# ============================================================
-# Andy's manual trades (taken by hand on TradingView/Pepperstone
-# demo, NOT by the city) are logged in data/manual_trades.csv so
-# the city can view his history and adapt to what he looks for in
-# a setup. They are displayed in their own MANUAL TRADES section
-# per tower and are NEVER mixed into the city's DEMO TRADING
-# metrics (totals, win rate, R) — different source, different
-# counts. A missing/unreadable file just renders an empty state.
-# ============================================================
-
-_MANUAL_TRADES_PATH = PROJECT_ROOT / "data" / "manual_trades.csv"
-
-
-def _load_manual_trades(instrument):
-    """Return Andy's manual trades for one instrument (e.g. "US100").
-
-    Reads data/manual_trades.csv; never raises. Rows carry: date,
-    instrument, direction, entry, stop, target, R, pnl, outcome,
-    session, setup_notes, source.
-    """
-    try:
-        if not _MANUAL_TRADES_PATH.exists():
-            return []
-        with _MANUAL_TRADES_PATH.open(newline="", encoding="utf-8") as f:
-            rows = [
-                dict(r)
-                for r in csv.DictReader(f)
-                if (r.get("instrument") or "").strip() == instrument
-            ]
-        return rows
-    except Exception:
-        return []
-
-
 def render_tower(cfg):
     """Render one tower of the combined city (one instrument).
 
@@ -3200,6 +3164,58 @@ def render_tower(cfg):
         index=0,
         key=f"trade_chart_tf_{cfg['key']}",
     )
+    # --- Easy zoom: preset range buttons + Reset. ---
+    # Plotly's drag-zoom is easy to tangle (Andy got stuck zoomed
+    # in on 2026-12-03), so each tower gets plain buttons that set
+    # the visible range server-side via session state — the chart
+    # re-renders at exactly that range, every time. Changing the
+    # timeframe resets the zoom to the full view. The buttons are
+    # in two rows of three so they stack cleanly on a phone.
+    # Scroll-wheel zoom is switched OFF in the chart config below,
+    # so scrolling the page can never zoom the chart by accident;
+    # double-click on the chart still resets it.
+    _zoom_key = f"trade_chart_zoom_{cfg['key']}"
+    _zoom_tf_key = f"trade_chart_zoom_tf_{cfg['key']}"
+    if _zoom_key not in st.session_state:
+        st.session_state[_zoom_key] = "ALL"
+    if st.session_state.get(_zoom_tf_key) != _chart_tf:
+        st.session_state[_zoom_tf_key] = _chart_tf
+        st.session_state[_zoom_key] = "ALL"
+    _zoom_presets = [
+        ("1H", "Last 1 hour"),
+        ("4H", "Last 4 hours"),
+        ("12H", "Last 12 hours"),
+        ("TODAY", "Today"),
+        ("ALL", "All"),
+        ("RESET", "↺ Reset zoom"),
+    ]
+    for _row in range(2):
+        _cols = st.columns(3)
+        for _col, (_preset, _label) in zip(
+            _cols, _zoom_presets[_row * 3:(_row + 1) * 3]
+        ):
+            with _col:
+                if st.button(
+                    _label,
+                    key=f"trade_chart_zoom_btn_{_preset}_{cfg['key']}",
+                    use_container_width=True,
+                ):
+                    st.session_state[_zoom_key] = (
+                        "ALL" if _preset == "RESET" else _preset
+                    )
+    _chart_zoom = st.session_state[_zoom_key]
+    _zoom_caption = {
+        "ALL": "Zoom: All — full chart",
+        "1H": "Zoom: last 1 hour",
+        "4H": "Zoom: last 4 hours",
+        "12H": "Zoom: last 12 hours",
+        "TODAY": "Zoom: today (from midnight Brisbane time)",
+    }[_chart_zoom]
+    st.caption(
+        f"{_zoom_caption} · Drag across the chart to zoom into a "
+        "section, double-click the chart to reset it, or tap "
+        "↺ Reset zoom above. Scrolling the page won't zoom the chart."
+    )
     _chart_fig = None
     if build_trade_chart is not None and not market_closed_mode:
         _chart_fig = build_trade_chart(
@@ -3208,9 +3224,21 @@ def render_tower(cfg):
             f"{cfg['tower_name']} · {_chart_tf} · {cfg['symbol']}",
             accent=cfg.get("lava_accent_hex", "#ffb347"),
             levels=indicators.get("chart_levels") or [],
+            zoom_preset=_chart_zoom,
         )
     if _chart_fig is not None:
-        st.plotly_chart(_chart_fig, use_container_width=True)
+        st.plotly_chart(
+            _chart_fig,
+            use_container_width=True,
+            # scrollZoom off: the wheel scrolls the page, never the
+            # chart — that was the main way the zoom got tangled.
+            # doubleClick "reset" keeps double-click-to-reset working.
+            config={
+                "scrollZoom": False,
+                "doubleClick": "reset",
+                "displaylogo": False,
+            },
+        )
         st.caption(
             "Candles: live OANDA. Dashed lines: demo trades — amber = entry, "
             "red = stop, green = target. Triangles mark entries, dots mark closes. "
@@ -3452,70 +3480,6 @@ def render_tower(cfg):
             )
     else:
         st.info("No demo trades recorded yet — one is recorded automatically when the Final Decision approves a plan.")
-
-
-    # ============================================================
-    # MANUAL TRADES — ANDY'S OWN TRADING HISTORY
-    # ============================================================
-    # Andy's manual trades, logged by hand in
-    # data/manual_trades.csv. Labelled MANUAL everywhere and kept
-    # fully separate from the city's DEMO TRADING counts above —
-    # the city never takes these trades and they never change its
-    # win rate or R totals. They exist so the city can view his
-    # history and adapt to what he looks for in a setup.
-    # ============================================================
-
-    st.markdown("### 🧑‍🚀 MANUAL TRADES · ANDY'S OWN TRADING HISTORY")
-
-    st.caption(
-        "Trades Andy took himself (TradingView / Pepperstone demo), "
-        "logged by hand so the city can learn from his setups. "
-        "MANUAL only — never counted in the DEMO TRADING metrics above."
-    )
-
-    _manual_trades = _load_manual_trades(cfg["market"])
-    _manual_wins = sum(1 for t in _manual_trades if (t.get("outcome") or "").strip().upper() == "WIN")
-    _manual_losses = sum(1 for t in _manual_trades if (t.get("outcome") or "").strip().upper() == "LOSS")
-    _manual_total_r = 0.0
-    for t in _manual_trades:
-        try:
-            _manual_total_r += float(t.get("R") or 0)
-        except (TypeError, ValueError):
-            pass
-
-    _m_col1, _m_col2, _m_col3, _m_col4 = st.columns(4)
-    with _m_col1:
-        st.metric("MANUAL TOTAL", len(_manual_trades))
-    with _m_col2:
-        st.metric("MANUAL WINS", _manual_wins)
-    with _m_col3:
-        st.metric("MANUAL LOSSES", _manual_losses)
-    with _m_col4:
-        st.metric("MANUAL TOTAL R", f"{_manual_total_r:.2f}R")
-
-    if _manual_trades:
-        st.dataframe(
-            [
-                {
-                    "Date": t.get("date"),
-                    "Direction": t.get("direction"),
-                    "Entry": t.get("entry"),
-                    "Stop": t.get("stop"),
-                    "Target": t.get("target"),
-                    "R": t.get("R"),
-                    "PnL": t.get("pnl"),
-                    "Outcome": t.get("outcome"),
-                    "Session": t.get("session"),
-                    "Setup": t.get("setup_notes"),
-                    "Source": t.get("source"),
-                }
-                for t in _manual_trades
-            ],
-            use_container_width=True,
-            hide_index=True,
-        )
-    else:
-        st.info("No manual trades logged for this tower yet.")
 
 
     # ============================================================

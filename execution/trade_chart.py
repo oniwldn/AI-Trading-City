@@ -27,7 +27,17 @@
 # dashboard's heading font — the chart itself uses a clean sans
 # face so prices stay readable on phone and PC.
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+
+# Brisbane is UTC+10 all year (Queensland has no daylight saving),
+# so "Today" on the chart means from midnight Brisbane time.
+BRISBANE_TZ = timezone(timedelta(hours=10))
+
+# Zoom presets for the buttons under each chart. "ALL" is the full
+# default view (last ~10 hours at 5M). The hour presets count back
+# from the latest candle; "TODAY" starts at midnight Brisbane time.
+ZOOM_PRESETS = ("ALL", "1H", "4H", "12H", "TODAY")
+ZOOM_PRESET_HOURS = {"1H": 1, "4H": 4, "12H": 12}
 
 # Colours (Mordor palette, kept readable on a dark background).
 ENTRY_COLOUR = "#ffb347"   # molten amber — entry
@@ -92,7 +102,8 @@ def _ema(values, period):
     return out
 
 
-def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR, levels=None):
+def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR, levels=None,
+                      zoom_preset="ALL"):
     """Build the candlestick + demo-trade Plotly figure.
 
     candles: list of city candle dicts (open/high/low/close, oldest
@@ -107,6 +118,14 @@ def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR, levels=None):
         VAL, killzone highs/lows from execution.indicators).
         Levels wildly outside the candles' price range are
         skipped, like cross-instrument trades.
+    zoom_preset: easy-zoom range for the visible x-axis — "ALL"
+        (full default view), "1H" / "4H" / "12H" (that many hours
+        back from the latest candle) or "TODAY" (from midnight
+        Brisbane time). The range is applied server-side on every
+        render, so a preset button — or Reset — always lands the
+        chart exactly where Andy asked, and a stray drag-zoom is
+        undone by the next render / double-click. Unknown values
+        fall back to "ALL".
 
     Returns a plotly.graph_objects.Figure, or None when there are no
     usable candles or Plotly is not installed.
@@ -132,6 +151,24 @@ def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR, levels=None):
 
     times = [row[0] for row in rows]
     first_time, last_time = times[0], times[-1]
+
+    # --- Easy zoom: visible x-range from the preset. ---
+    # "ALL" leaves the axis alone (full default view). Hour presets
+    # count back from the latest candle; "TODAY" starts at midnight
+    # Brisbane time. The start is clamped to the first candle, so a
+    # preset can never show an empty chart.
+    _zoom = str(zoom_preset or "ALL").upper()
+    _x_range = None
+    if _zoom in ZOOM_PRESET_HOURS:
+        _start = last_time - timedelta(hours=ZOOM_PRESET_HOURS[_zoom])
+        _x_range = [max(_start, first_time), last_time]
+    elif _zoom == "TODAY":
+        _brisbane_now = last_time.astimezone(BRISBANE_TZ)
+        _midnight_brisbane = _brisbane_now.replace(
+            hour=0, minute=0, second=0, microsecond=0
+        )
+        _start = _midnight_brisbane.astimezone(timezone.utc)
+        _x_range = [max(_start, first_time), last_time]
 
     fig = go.Figure(
         data=[
@@ -357,6 +394,9 @@ def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR, levels=None):
             gridcolor=GRID_COLOUR,
             rangeslider=dict(visible=False),
             showspikes=True,
+            # The preset range above is applied here when set; when
+            # None the axis shows the full default view.
+            range=_x_range,
         ),
         yaxis=dict(
             gridcolor=GRID_COLOUR,

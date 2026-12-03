@@ -291,6 +291,20 @@ killzone highs/lows (cyan dotted). Levels wildly outside the
 candles' price range are skipped, so a level from another
 instrument can never squash the chart axis.
 
+### Zooming the chart — the easy way
+
+Drag-zooming a Plotly chart is easy to tangle, so each chart has
+plain buttons underneath it: **Last 1 hour**, **Last 4 hours**,
+**Last 12 hours**, **Today** (from midnight Brisbane time),
+**All**, and **↺ Reset zoom**. Tapping one re-renders the chart at
+exactly that range — the buttons set the range server-side, they
+are not decoration. Changing the timeframe resets the zoom to the
+full view. The scroll wheel is switched off for the chart, so
+scrolling the page can never zoom it by accident; double-clicking
+the chart still resets it, and the modebar (top-right of the
+chart) is kept. Dragging across the chart still zooms into a
+section if you want it to — Reset brings it straight back.
+
 ## Indicators — Andy's aids (EMA cloud / volume profile / killzones / pivots)
 
 `execution/indicators.py` computes all four of Andy's indicators per
@@ -410,33 +424,6 @@ Rules:
 - The log is the Stage 1 data-collection record: it is what gets
   reviewed to decide what needs tweaking for Stage 2. The log file is
   git-ignored runtime state — keep a copy outside the repo if it matters.
-
-## Manual trades — Andy's own trading history
-
-Andy's manual trades (taken by hand on TradingView / Pepperstone demo,
-**not** by the city) are logged in `data/manual_trades.csv` and shown in
-the dashboard's **MANUAL TRADES** panel on each tower — clearly labelled
-MANUAL and kept fully separate from the DEMO TRADING metrics. A manual
-trade never changes the city's win rate, R totals or open-trade counts.
-They exist so the city can view his history and adapt to what he looks
-for in a setup.
-
-Log format (`data/manual_trades.csv`):
-
-```csv
-date,instrument,direction,entry,stop,target,R,pnl,outcome,session,setup_notes,source
-2026-12-03,US100,LONG,27188.3,27087.8,27501.9,3.12,313.6,WIN,Asia,"Long off the lows after a liquidity sweep; ...",MANUAL - TradingView screenshot (US100 Cash CFD 5m, Pepperstone)
-```
-
-What the city learns from Andy's trades (recorded 2026-12-03, see
-`agent_notes/manual-trade-adaptation-2026-12-03.md`): his first logged
-manual trade was a 3.12R LONG off the lows after a liquidity sweep in
-the Asia session, targeting the London High — entry near session lows,
-target at a session high, ~3R. Future indicator / War Council work
-should weight sweep-off-session-low entries, session-high targets
-(London High / PDH) and Asia-session setups more heavily. This is
-recorded learning only — it does not change any live trading rule or
-gate; any rule change from it is a separate, agreed Stage 2 decision.
 
 ## OANDA US100 (2026-12-03)
 
