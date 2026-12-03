@@ -93,6 +93,15 @@ try:
     from execution import github_log as _github_log
 except Exception:  # pragma: no cover - persistence module missing
     _github_log = None
+# Andy-directed pending orders ("tell the city when to trade",
+# 2026-12-04): a pending order at a key level fills as a paper
+# trade the moment live price touches it. Optional at import
+# time like the other execution modules: without it the tower
+# renders as before, just without the pending-orders panel.
+try:
+    from execution import pending_orders as _pending_orders
+except Exception:  # pragma: no cover - pending orders missing
+    _pending_orders = None
 
 # Persistent-log state, once per app process (Streamlit re-runs
 # this whole script on every refresh, so the sync must run once,
@@ -150,6 +159,28 @@ def _ensure_persistent_demo_logs():
                     return False, f"persist push raised: {exc}"
 
             set_persist_hook(_persist_hook)
+            # Pending orders use the same GitHub-backed persistence
+            # as the demo logs: sync down on startup, push back
+            # after every change (add / fill / cancel).
+            if _pending_orders is not None:
+                try:
+                    _pending_orders.sync_pending_orders_from_github(
+                        PROJECT_ROOT, token=token
+                    )
+                except Exception:
+                    pass
+                if token:
+                    def _orders_persist_hook(orders_path, _token=token):
+                        try:
+                            return _pending_orders.push_pending_orders_to_github(
+                                orders_path, token=_token
+                            )
+                        except Exception as exc:
+                            return False, f"persist push raised: {exc}"
+
+                    _pending_orders.set_pending_orders_persist_hook(
+                        _orders_persist_hook
+                    )
     except Exception:
         pass
 # Trade chart is optional at import time: build_trade_chart() imports
@@ -696,6 +727,30 @@ def render_tower(cfg):
             symbol=snapshot.get("symbol"),
             log_path=_demo_log_path,
         )
+
+    # Andy-directed pending orders (2026-12-04, "tell the city
+    # when to trade"): a pending order at a key level fills as a
+    # paper trade the moment the live bid touches the level.
+    # Master switch respected — no fills while the city is OFF.
+    # update_demo_trades() below then tracks the filled trade
+    # like any other demo trade. Never a real order.
+    _pending_filled = []
+    if (
+        _pending_orders is not None
+        and city_on
+        and not market_closed_mode
+        and isinstance(current_bid, (int, float))
+    ):
+        try:
+            _pending_filled = _pending_orders.check_pending_orders(
+                current_bid,
+                symbol=_demo_symbol,
+                log_path=_demo_log_path,
+                demo_source=cfg["get_demo_source"](),
+                orders_path=PROJECT_ROOT / "data" / "pending_orders.json",
+            )
+        except Exception:
+            _pending_filled = []
 
     demo_price = (
         current_bid if isinstance(current_bid, (int, float)) else None
@@ -3916,6 +3971,176 @@ def render_tower(cfg):
     # plan the Final Decision approves is recorded in
     # the tower demo log and tracked to target (+R) or stop (-1R).
     # ============================================================
+
+
+
+    # ============================================================
+    # PENDING ORDERS — "TELL THE CITY WHEN TO TRADE" (2026-12-04)
+    # ============================================================
+    # Andy-directed orders at key levels: the city watches the
+    # level and fills the paper trade when live price touches it.
+    # Demo only — never a real order. Orders are never deleted:
+    # FILLED and CANCELLED stay in the file as history.
+    # ============================================================
+
+    with st.expander("OPEN PENDING ORDERS", expanded=False):
+        st.caption(
+            "Tell the city when to trade: set a level and the city "
+            "fills the paper trade the moment live price touches "
+            "it — SHORT fills when price trades up to the level, "
+            "LONG when it trades down to it. Demo only, never a "
+            "real order. One open demo trade per tower at a time: "
+            "if the tower is already in a trade, the fill waits."
+        )
+        if _pending_orders is None:
+            st.info("Pending orders are unavailable right now — the tower is unaffected.")
+        else:
+            _po_path = PROJECT_ROOT / "data" / "pending_orders.json"
+            _po_all = _pending_orders.load_orders(_po_path)
+            _po_tower = _pending_orders.orders_for_symbol(
+                _po_all, _demo_symbol
+            )
+            _po_pending = [
+                o for o in _po_tower if o.get("status") == "PENDING"
+            ]
+            _po_done = [
+                o for o in _po_tower if o.get("status") != "PENDING"
+            ]
+
+            for _filled in _pending_filled:
+                _fo = _filled.get("order") or {}
+                if _filled.get("status") == "filled":
+                    st.success(
+                        f"Pending order {_fo.get('id')} filled: "
+                        f"{_fo.get('direction')} at "
+                        f"{_fo.get('fill_price')} "
+                        f"({_filled.get('trade_id')}, paper only)."
+                    )
+
+            _po_persist = _pending_orders.last_persist_status_orders(
+                _po_path
+            )
+            if _po_persist.get("ok") is False:
+                st.caption(
+                    "⚠️ Pending orders NOT saved to GitHub yet "
+                    f"({_po_persist.get('detail', 'push failed')}) — "
+                    "saved locally, retrying next refresh."
+                )
+
+            if _po_pending:
+                st.write("**Waiting at a level**")
+                for _po in sorted(
+                    _po_pending,
+                    key=lambda o: str(o.get("created_at_utc") or ""),
+                ):
+                    _c1, _c2, _c3, _c4, _c5 = st.columns([1, 1, 1, 1, 1])
+                    with _c1:
+                        st.write(
+                            f"**{_po.get('id')}** "
+                            f"{_po.get('direction')}"
+                        )
+                    with _c2:
+                        st.write(f"Entry {_po.get('entry'):,.2f}")
+                    with _c3:
+                        st.write(f"Stop {_po.get('stop'):,.2f}")
+                    with _c4:
+                        st.write(f"Target {_po.get('target'):,.2f}")
+                    with _c5:
+                        if st.button(
+                            "Cancel",
+                            key=f"cancel_po_{_po.get('id')}_{cfg['key']}",
+                        ):
+                            _ok, _why = _pending_orders.cancel_pending_order(
+                                _po.get("id"), _po_path
+                            )
+                            if _ok:
+                                st.rerun()
+                            else:
+                                st.error(f"Could not cancel: {_why}")
+                    if _po.get("note"):
+                        st.caption(f"Note: {_po.get('note')}")
+            else:
+                st.info("No pending orders for this tower yet.")
+
+            if _po_done:
+                st.write("**Filled / cancelled**")
+                st.dataframe(
+                    [
+                        {
+                            "ID": o.get("id"),
+                            "Direction": o.get("direction"),
+                            "Entry": o.get("entry"),
+                            "Stop": o.get("stop"),
+                            "Target": o.get("target"),
+                            "Status": o.get("status"),
+                            "Trade": o.get("trade_id") or "—",
+                            "Fill price": o.get("fill_price") or "—",
+                        }
+                        for o in sorted(
+                            _po_done,
+                            key=lambda o: str(
+                                o.get("updated_at_utc") or ""
+                            ),
+                            reverse=True,
+                        )[:10]
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+            with st.form(key=f"pending_order_form_{cfg['key']}"):
+                st.write("**Add a pending order**")
+                _f1, _f2 = st.columns(2)
+                with _f1:
+                    _new_direction = st.selectbox(
+                        "Direction", ["SHORT", "LONG"]
+                    )
+                    _new_entry = st.number_input(
+                        "Entry level",
+                        min_value=0.0,
+                        value=(
+                            float(current_bid)
+                            if isinstance(current_bid, (int, float))
+                            else 0.0
+                        ),
+                        format="%.2f",
+                    )
+                with _f2:
+                    _new_stop = st.number_input(
+                        "Stop", min_value=0.0, value=0.0, format="%.2f"
+                    )
+                    _new_target = st.number_input(
+                        "Target", min_value=0.0, value=0.0, format="%.2f"
+                    )
+                _new_note = st.text_input(
+                    "Note (optional)",
+                    value="",
+                    placeholder="e.g. short the premium at the double-bottom neckline",
+                )
+                _add_po = st.form_submit_button("ADD PENDING ORDER")
+                if _add_po:
+                    _new_order, _why = _pending_orders.add_pending_order(
+                        cfg["tower_name"],
+                        _demo_symbol,
+                        _new_direction,
+                        _new_entry,
+                        _new_stop,
+                        _new_target,
+                        called_by="Andy",
+                        note=_new_note,
+                        orders_path=_po_path,
+                    )
+                    if _new_order is None:
+                        st.error(f"Order not added: {_why}")
+                    else:
+                        st.success(
+                            f"Pending order {_new_order['id']} added: "
+                            f"{_new_direction} at {_new_entry:,.2f} — "
+                            "the city fills it when price touches "
+                            "the level."
+                        )
+                        st.rerun()
+
 
     with st.expander("OPEN DEMO TRADING", expanded=False):
 
