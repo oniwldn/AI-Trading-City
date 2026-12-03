@@ -190,12 +190,11 @@ Limits to know (checked Dec 2026): free tier, one private app at a time
 **private** repo (or invite viewers by email, who sign in with Google or
 an emailed link) to keep it private. This dashboard shows demo-trade and
 simulated-account data, so keep it private. Apps sleep after 12 hours
-without a visitor (30–60s to wake) — it is not true 24/7 always-on, and
-the demo-trade log file is per-deployment storage that can reset when the
-app restarts or redeploys, so download `data/demo_trades.csv` (Nasdaq)
-and `data/demo_trades_xauusd.csv` (gold) regularly
-if the hosted copy is the one collecting data. The local run above stays
-the durable record.
+without a visitor (30–60s to wake) — it is not true 24/7 always-on. The
+demo-trade log is now stored in the GitHub repo itself (see
+\"Persistent demo log\" under Demo trading), so it survives sleeps and
+redeploys once a GitHub token is added in Streamlit Secrets. The local
+run above stays the durable record.
 
 Other entry points (all simulation only):
 
@@ -455,6 +454,48 @@ Log format (`data/demo_trades.csv`):
 trade_id,mode,opened_at_utc,opened_at_brisbane,session,symbol,direction,setup_type,setup_quality,entry,stop,target,risk_reward,position_size,risk_amount,status,closed_at_utc,closed_at_brisbane,close_price,outcome_r,close_reason,source
 DEMO-001,DEMO,2026-12-03T06:05:33+00:00,2026-12-03T16:05:33+10:00,Asia,NQ1!,LONG,LIQUIDITY_SWEEP,HIGH,24810,24760,24960,3,20.0,1000.0,CLOSED_WIN,2026-12-03T06:05:33+00:00,2026-12-03T16:05:33+10:00,24960,3.0,TARGET_HIT,SIMULATED
 ```
+
+### Persistent demo log (bulletproof — added 2026-12-03)
+
+The log files live in this repo (`data/demo_trades.csv`,
+`data/demo_trades_xauusd.csv`) and the repo is the source of truth
+(`execution/github_log.py`, pure stdlib, no new dependency):
+
+- **On startup** the app downloads each log from the repo's public
+  raw URL (no secret needed to read) and merges it into the local
+  file, so a fresh deploy starts from the last saved log instead
+  of an empty one.
+- **On every write** (a trade recorded or closed) a hook pushes the
+  merged log back to the repo via the GitHub Contents API, in a
+  background thread so a slow network never stalls the page.
+- **Merge, never overwrite:** local and remote rows are unioned by
+  `trade_id` (a CLOSED row wins over an OPEN row for the same id),
+  so one session can never wipe another session's trade, and each
+  tower pushes only its own file.
+
+**One thing Andy must add for this to work end to end:** a GitHub
+token in Streamlit Secrets. Without it the app can still *read* the
+committed log, but it cannot *write* new trades back, so trades
+recorded between pushes are still at risk on a redeploy. In the
+Streamlit Cloud dashboard for this app: Settings → Secrets, add
+
+```toml
+GITHUB_TOKEN = "<his fine-grained PAT>"
+```
+
+— the same fine-grained PAT already used for pushing code to this
+repo (Contents: Read and write on `oniwldn/AI-Trading-City`),
+straight double quotes like `OANDA_API_TOKEN`. Then reboot the app.
+The dashboard shows a line under each tower's DEMO TRADING panel:
+"💾 Demo log saved to GitHub" once the token is present, or a
+warning while it is local-only. The token is never written to the
+repo, never logged, never printed.
+
+History: on 2026-12-03 the log lived only in Streamlit's
+per-deployment storage and a wake from sleep wiped it — the first
+real demo trade, DEMO-001 (Nasdaq LONG 21:02, entry 27213.6, closed
+−1.0R STOP_HIT), vanished from the dashboard. Andy chose a fresh
+start rather than restoring it, so both logs start at 0 trades.
 
 Rules:
 

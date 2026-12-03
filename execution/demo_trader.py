@@ -186,6 +186,35 @@ def _write_rows(rows, log_path=None):
             writer.writerow(
                 {field: row.get(field, "") for field in DEMO_FIELDS}
             )
+    # PERSISTENT LOG (2026-12-03): the Streamlit deployment's
+    # local disk is wiped on sleep/redeploy, which lost DEMO-001.
+    # The dashboard registers a hook (execution/github_log) that
+    # pushes the file back to the repo after every local write.
+    # Best-effort only: a failed hook must never break recording.
+    _hook = _PERSIST_HOOK
+    if _hook is not None:
+        try:
+            _hook(path)
+        except Exception:
+            pass
+
+
+# --- Persistent-log hook (see execution/github_log.py) --------
+# Set by the dashboard (app.py) only. main.py / local runs leave
+# it unset and behave exactly as before: local file only.
+_PERSIST_HOOK = None
+
+
+def set_persist_hook(fn):
+    """Register a callable run after every local log write.
+
+    fn receives the log Path. It must never raise; _write_rows
+    already guards the call, but the hook itself should also be
+    defensive (the app's hook pushes to GitHub in a daemon
+    thread so a slow network never stalls a page render).
+    """
+    global _PERSIST_HOOK
+    _PERSIST_HOOK = fn
 
 
 def _float(value):

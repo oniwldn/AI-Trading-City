@@ -78,7 +78,73 @@ from execution.demo_trader import (
     record_demo_trade,
     update_demo_trades,
     demo_summary,
+    set_persist_hook,
 )
+# Persistent demo log (2026-12-03): the Streamlit deployment's
+# local disk is wiped on sleep/redeploy, which lost DEMO-001.
+# execution/github_log.py syncs each tower's log from the GitHub
+# repo on startup and pushes it back after every write — the repo
+# is the source of truth. Optional at import time like the chart
+# and indicators modules: without it the app behaves as before
+# (local log only).
+try:
+    from execution import github_log as _github_log
+except Exception:  # pragma: no cover - persistence module missing
+    _github_log = None
+
+# Persistent-log state, once per app process (Streamlit re-runs
+# this whole script on every refresh, so the sync must run once,
+# not on every render — a fresh process after a redeploy syncs
+# again, which is exactly when the restore is needed).
+_PERSISTENT_LOG_STATE = {
+    "synced": False,
+    "token": None,
+    "status": {},
+}
+
+
+def _ensure_persistent_demo_logs():
+    """Restore both demo logs from GitHub, once per process.
+
+    Downloads data/demo_trades.csv and data/demo_trades_xauusd.csv
+    from the repo (public raw URL — no token needed to READ) and
+    merges them into the local files demo_trader reads, so a fresh
+    deploy starts from the last saved log. When a GitHub token is
+    configured (Streamlit Secrets: GITHUB_TOKEN), registers a hook
+    so every later local write is pushed back to the repo in a
+    daemon thread. Without a token the log stays local-only and
+    the demo section says so.
+    """
+    if _PERSISTENT_LOG_STATE["synced"] or _github_log is None:
+        return
+    _PERSISTENT_LOG_STATE["synced"] = True
+    try:
+        token = _github_log.get_github_token()
+        _PERSISTENT_LOG_STATE["token"] = token
+        _PERSISTENT_LOG_STATE["status"] = (
+            _github_log.ensure_persistent_logs(PROJECT_ROOT, token=token)
+        )
+        if token:
+            def _persist_hook(log_path, _token=token):
+                def _push():
+                    try:
+                        _github_log.push_log_to_github(
+                            log_path,
+                            f"data/{Path(log_path).name}",
+                            token=_token,
+                            message=(
+                                "Demo log update: "
+                                f"{Path(log_path).name}"
+                            ),
+                        )
+                    except Exception:
+                        pass
+
+                threading.Thread(target=_push, daemon=True).start()
+
+            set_persist_hook(_persist_hook)
+    except Exception:
+        pass
 # Trade chart is optional at import time: build_trade_chart() imports
 # Plotly lazily and returns None when it is missing, so the app never
 # crashes over a chart library. Plotly is a declared dependency
@@ -281,6 +347,11 @@ def render_tower(cfg):
     Engine calibration constants are set per tower before the engines
     run; the shared engine modules are otherwise identical.
     """
+    # Persistent demo log: restore both towers' logs from the
+    # GitHub repo before anything records or updates a trade
+    # (once per process — no-op on later renders).
+    _ensure_persistent_demo_logs()
+
     import agents.setup_engine as _setup_engine
     import agents.look_ahead_engine as _look_ahead_engine
     import agents.fvg_detector as _fvg_detector
@@ -3545,6 +3616,22 @@ def render_tower(cfg):
         "data-collection record — wins, losses and open trades are "
         "what gets tweaked for Stage 2."
     )
+
+    # Persistent-log status: the log lives in the GitHub repo, so
+    # it survives app sleeps and redeploys — but only once a
+    # GitHub token is in Streamlit Secrets (GITHUB_TOKEN). Until
+    # then the log is local-only and a redeploy can still wipe it.
+    if _PERSISTENT_LOG_STATE.get("token"):
+        st.caption(
+            "💾 Demo log saved to GitHub — survives app sleeps "
+            "and redeploys."
+        )
+    else:
+        st.caption(
+            "⚠️ Demo log is local-only until a GitHub token "
+            "(GITHUB_TOKEN) is added in Streamlit Secrets — "
+            "trades recorded now can be lost on a redeploy."
+        )
 
     demo_col1, demo_col2, demo_col3, demo_col4, demo_col5, demo_col6, demo_col7 = st.columns(7)
     with demo_col1:
