@@ -106,8 +106,8 @@ def run_command_centre():
     )
 
     print(
-        f"5M: {setup['five_minute_bias']} "
-        f"({setup['five_minute_confidence']})"
+        f"15M: {setup['fifteen_minute_bias']} "
+        f"({setup['fifteen_minute_confidence']})"
     )
 
     print(

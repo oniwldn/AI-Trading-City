@@ -34,7 +34,7 @@ ARCHITECTURE
 
 HARD TRADE CONDITIONS
 
-1. 4H + 1H + 5M trends MUST agree.
+1. 4H + 1H + 15M trends MUST agree.
 2. Price MUST interact with a valid HTF zone.
 3. Price MUST react from a required key level.
 4. Minimum confirmation requirement MUST be met.
@@ -1350,7 +1350,7 @@ def build_setup(
     #
     # structure["4H"]
     # structure["1H"]
-    # structure["5M"]
+    # structure["15M"]
     #
     # NOT:
     #
@@ -1368,8 +1368,8 @@ def build_setup(
         {},
     )
 
-    five_minute = structure.get(
-        "5M",
+    fifteen_minute = structure.get(
+        "15M",
         {},
     )
 
@@ -1385,8 +1385,8 @@ def build_setup(
         one_hour
     )
 
-    five_minute_bias = get_bias(
-        five_minute
+    fifteen_minute_bias = get_bias(
+        fifteen_minute
     )
 
     four_hour_confidence = (
@@ -1401,9 +1401,9 @@ def build_setup(
         )
     )
 
-    five_minute_confidence = (
+    fifteen_minute_confidence = (
         get_confidence(
-            five_minute
+            fifteen_minute
         )
     )
 
@@ -1414,7 +1414,7 @@ def build_setup(
     alignment = check_trend_alignment(
         four_hour_bias,
         one_hour_bias,
-        five_minute_bias,
+        fifteen_minute_bias,
     )
 
     trend_aligned = bool(
@@ -1438,7 +1438,7 @@ def build_setup(
     permission = trade_permission(
         four_hour_bias,
         one_hour_bias,
-        five_minute_bias,
+        fifteen_minute_bias,
     )
 
     # ========================================================
@@ -1487,8 +1487,8 @@ def build_setup(
         )
     )
 
-    five_minute_zone = (
-        five_minute.get(
+    fifteen_minute_zone = (
+        fifteen_minute.get(
             "zone"
         )
     )
@@ -1571,20 +1571,20 @@ def build_setup(
             bearish_zone_confirmed = True
 
     # ========================================================
-    # 5M CANDLES
+    # 15M CANDLES
     # ========================================================
 
-    candles_5m = snapshot.get(
-        "5M",
-        [],
-    )
+    # 15M condition candles (Andy 2026-12-03: 15M replaces 5M as
+    # the required condition timeframe; 5M is entry timing only).
+    # Falls back to the raw M15 key for feeds without the 15M alias.
+    candles_15m = snapshot.get("15M") or snapshot.get("M15") or []
 
     # ========================================================
     # KEY LEVELS
     # ========================================================
 
     key_levels = calculate_key_levels(
-        candles_5m,
+        candles_15m,
         four_hour,
         one_hour,
     )
@@ -1595,7 +1595,7 @@ def build_setup(
 
     bullish_key_reaction = (
         check_key_level_reaction(
-            candles_5m,
+            candles_15m,
             key_levels,
             "LONG",
         )
@@ -1603,7 +1603,7 @@ def build_setup(
 
     bearish_key_reaction = (
         check_key_level_reaction(
-            candles_5m,
+            candles_15m,
             key_levels,
             "SHORT",
         )
@@ -1615,7 +1615,7 @@ def build_setup(
 
     confirmations = (
         get_confirmation_details(
-            candles_5m
+            candles_15m
         )
     )
 
@@ -1738,7 +1738,7 @@ def build_setup(
         setup_quality = "BLOCKED"
 
         final_reason = (
-            "4H, 1H and 5M trends do not "
+            "4H, 1H and 15M trends do not "
             "all agree."
         )
 
@@ -2087,11 +2087,11 @@ def build_setup(
         "one_hour_confidence":
             one_hour_confidence,
 
-        "five_minute_bias":
-            five_minute_bias,
+        "fifteen_minute_bias":
+            fifteen_minute_bias,
 
-        "five_minute_confidence":
-            five_minute_confidence,
+        "fifteen_minute_confidence":
+            fifteen_minute_confidence,
 
         "trend_aligned":
             trend_aligned,
@@ -2115,8 +2115,8 @@ def build_setup(
         "one_hour_zone":
             one_hour_zone,
 
-        "five_minute_zone":
-            five_minute_zone,
+        "fifteen_minute_zone":
+            fifteen_minute_zone,
 
         "active_zone":
             active_zone,
@@ -2293,9 +2293,9 @@ def print_report(
     )
 
     print(
-        f"5M: "
-        f"{result['five_minute_bias']} "
-        f"({result['five_minute_confidence']})"
+        f"15M: "
+        f"{result['fifteen_minute_bias']} "
+        f"({result['fifteen_minute_confidence']})"
     )
 
     print(
@@ -2331,8 +2331,8 @@ def print_report(
     )
 
     print(
-        f"5M Zone: "
-        f"{result['five_minute_zone']}"
+        f"15M Zone: "
+        f"{result['fifteen_minute_zone']}"
     )
 
     active_zone = result[

@@ -902,7 +902,7 @@ def analyze_market_liquidity(
     for timeframe in [
         "4H",
         "1H",
-        "5M"
+        "15M"
     ]:
 
         result[timeframe] = (
@@ -927,7 +927,7 @@ def print_report(result):
     for timeframe in [
         "4H",
         "1H",
-        "5M"
+        "15M"
     ]:
 
         print(

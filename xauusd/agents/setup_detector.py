@@ -5,7 +5,7 @@
 # Combines:
 # - 4H directional bias
 # - 1H directional bias
-# - 5M structure
+# - 15M structure
 # - Liquidity sweep
 # - Displacement
 #
@@ -52,11 +52,11 @@ def detect_setup(snapshot):
 
     four_hour = structure["timeframes"]["4H"]
     one_hour = structure["timeframes"]["1H"]
-    five_minute = structure["timeframes"]["5M"]
+    fifteen_minute = structure["timeframes"]["15M"]
 
     four_hour_bias = four_hour["bias"]
     one_hour_bias = one_hour["bias"]
-    five_minute_bias = five_minute["bias"]
+    fifteen_minute_bias = fifteen_minute["bias"]
 
     # --------------------------------------------------------
     # HIGHER-TIMEFRAME ALIGNMENT
@@ -73,21 +73,21 @@ def detect_setup(snapshot):
     )
 
     # --------------------------------------------------------
-    # 5M LIQUIDITY
+    # 15M LIQUIDITY
     # --------------------------------------------------------
 
-    five_minute_candles = snapshot["5M"]
+    fifteen_minute_candles = snapshot.get("15M") or snapshot.get("M15") or []
 
     sweeps = analyze_liquidity(
-        five_minute_candles
+        fifteen_minute_candles
     )
 
     # --------------------------------------------------------
-    # 5M DISPLACEMENT
+    # 15M DISPLACEMENT
     # --------------------------------------------------------
 
     displacements = analyze_displacement(
-        five_minute_candles
+        fifteen_minute_candles
     )
 
     # ========================================================
@@ -199,7 +199,7 @@ def detect_setup(snapshot):
 
     if (
         bullish_context
-        and five_minute_bias == "BULLISH"
+        and fifteen_minute_bias == "BULLISH"
         and bullish_sweep_confirmed
         and bullish_displacement_confirmed
     ):
@@ -213,7 +213,7 @@ def detect_setup(snapshot):
 
     elif (
         bearish_context
-        and five_minute_bias == "BEARISH"
+        and fifteen_minute_bias == "BEARISH"
         and bearish_sweep_confirmed
         and bearish_displacement_confirmed
     ):
@@ -230,7 +230,7 @@ def detect_setup(snapshot):
         "market": snapshot["market"],
 
         "current_price":
-            snapshot["5M"][-1]["close"],
+            snapshot["5M"][-1]["close"],  # latest 5M close = most recent price (entry timeframe)
 
         "four_hour_bias":
             four_hour_bias,
@@ -244,14 +244,14 @@ def detect_setup(snapshot):
         "one_hour_confidence":
             one_hour["confidence"],
 
-        "five_minute_bias":
-            five_minute_bias,
+        "fifteen_minute_bias":
+            fifteen_minute_bias,
 
-        "five_minute_confidence":
-            five_minute["confidence"],
+        "fifteen_minute_confidence":
+            fifteen_minute["confidence"],
 
-        "five_minute_bos":
-            five_minute["bos"],
+        "fifteen_minute_bos":
+            fifteen_minute["bos"],
 
         "liquidity_sweep":
             bullish_sweep
@@ -323,31 +323,31 @@ def print_report(result):
     )
 
     # --------------------------------------------------------
-    # 5M
+    # 15M
     # --------------------------------------------------------
 
-    print("\n=== 5M ===")
+    print("\n=== 15M ===")
 
     print(
         f"Bias: "
-        f"{result['five_minute_bias']}"
+        f"{result['fifteen_minute_bias']}"
     )
 
     print(
         f"Confidence: "
-        f"{result['five_minute_confidence']}"
+        f"{result['fifteen_minute_confidence']}"
     )
 
     print(
         f"BOS: "
-        f"{result['five_minute_bos']['type']}"
+        f"{result['fifteen_minute_bos']['type']}"
     )
 
-    if result["five_minute_bos"]["level"] is not None:
+    if result["fifteen_minute_bos"]["level"] is not None:
 
         print(
             f"BOS Level: "
-            f"{result['five_minute_bos']['level']}"
+            f"{result['fifteen_minute_bos']['level']}"
         )
 
     # --------------------------------------------------------

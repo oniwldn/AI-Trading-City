@@ -142,7 +142,7 @@ def setup_developing(
     direction,
     trend_4h,
     trend_1h,
-    trend_5m,
+    trend_15m,
 ):
 
     message = f"""
@@ -158,7 +158,7 @@ TIMEFRAME ALIGNMENT
 
 4H: {trend_4h}
 1H: {trend_1h}
-5M: {trend_5m}
+15M: {trend_15m}
 
 STATUS
 
@@ -183,7 +183,7 @@ def setup_forming(
     direction,
     trend_4h,
     trend_1h,
-    trend_5m,
+    trend_15m,
     zone,
     liquidity_sweep,
     displacement,
@@ -203,7 +203,7 @@ TIMEFRAME ALIGNMENT
 
 4H: {trend_4h}
 1H: {trend_1h}
-5M: {trend_5m}
+15M: {trend_15m}
 
 CONFIRMATIONS
 
@@ -233,7 +233,7 @@ def war_council_alert(
     direction,
     trend_4h,
     trend_1h,
-    trend_5m,
+    trend_15m,
     zone,
     liquidity_sweep,
     displacement,
@@ -257,7 +257,7 @@ Direction: {direction}
 
 4H: {trend_4h}
 1H: {trend_1h}
-5M: {trend_5m}
+15M: {trend_15m}
 
 ALL TIMEFRAMES ALIGNED ✅
 
@@ -346,7 +346,7 @@ if __name__ == "__main__":
             direction="LONG",
             trend_4h="BULLISH",
             trend_1h="BULLISH",
-            trend_5m="BULLISH",
+            trend_15m="BULLISH",
             zone="1H DEMAND 24621.80 - 24803.30",
             liquidity_sweep="BULLISH — STRONG",
             displacement="BULLISH — VERY STRONG",

@@ -30,7 +30,7 @@ IMPORTANT:
 
         4H trend
         1H trend
-        5M trend
+        15M trend
 
     All three must agree.
 
@@ -2143,7 +2143,7 @@ def print_historical_map(
     )
 
     print(
-        "The hard 4H + 1H + 5M trend gate "
+        "The hard 4H + 1H + 15M trend gate "
         "remains separate."
     )
 

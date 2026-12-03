@@ -1309,7 +1309,7 @@ def analyze_market(
             "decided": False,
             "reason": (
                 "Trade permission is NOT decided by this engine. "
-                "Hard gate remains 4H + 1H + 5M alignment."
+                "Hard gate remains 4H + 1H + 15M alignment."
             ),
         },
     }
@@ -1644,7 +1644,7 @@ def print_report(
         "Hard gate remains:"
     )
     print(
-        "4H + 1H + 5M must agree."
+        "4H + 1H + 15M must agree."
     )
 
     print()

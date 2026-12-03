@@ -3,7 +3,7 @@ AI TRADING CITY
 MARKET STRUCTURE ENGINE V6.3 - LIVE MT5
 
 Purpose:
-    Analyse live 4H, 1H and 5M market structure and feed the
+    Analyse live 4H, 1H and 15M market structure and feed the
     Trend Alignment Gate.
 
 Data source:
@@ -11,7 +11,7 @@ Data source:
     Symbol: XAU/USD (Twelve Data cloud feed); XAUUSD on MT5 only
 
 Hard trading condition:
-    4H + 1H + 5M must all agree before trade permission
+    4H + 1H + 15M must all agree before trade permission
     can be granted.
 
 Safety:
@@ -357,6 +357,14 @@ def identify_zone(candles, bias):
 # TIMEFRAME ANALYSIS
 # ============================================================
 
+def _condition_candles(snapshot):
+    """15M condition candles (Andy 2026-12-03: 15M replaces 5M as
+    the required condition timeframe; 5M is entry timing only).
+    Falls back to the raw M15 key for feeds that do not add the
+    15M alias."""
+    return snapshot.get("15M") or snapshot.get("M15") or []
+
+
 def analyze_timeframe(candles):
 
     swing_highs = detect_swing_highs(candles)
@@ -416,24 +424,24 @@ def analyze_trend_alignment(results):
 
     trend_4h = results["4H"]["bias"]
     trend_1h = results["1H"]["bias"]
-    trend_5m = results["5M"]["bias"]
+    trend_15m = results["15M"]["bias"]
 
     alignment = check_trend_alignment(
         trend_4h,
         trend_1h,
-        trend_5m,
+        trend_15m,
     )
 
     permission = trade_permission(
         trend_4h,
         trend_1h,
-        trend_5m,
+        trend_15m,
     )
 
     return {
         "4H": trend_4h,
         "1H": trend_1h,
-        "5M": trend_5m,
+        "15M": trend_15m,
         "alignment": alignment,
         "permission": permission,
     }
@@ -453,8 +461,8 @@ def analyze_market(snapshot):
         snapshot["1H"]
     )
 
-    five_minute = analyze_timeframe(
-        snapshot["5M"]
+    fifteen_minute = analyze_timeframe(
+        _condition_candles(snapshot)
     )
 
     # --------------------------------------------------------
@@ -486,13 +494,13 @@ def analyze_market(snapshot):
 
         "4H": four_hour,
         "1H": one_hour,
-        "5M": five_minute,
+        "15M": fifteen_minute,
     }
 
     biases = [
         four_hour["bias"],
         one_hour["bias"],
-        five_minute["bias"],
+        fifteen_minute["bias"],
     ]
 
     if biases.count("BULLISH") >= 2:
@@ -514,8 +522,8 @@ def analyze_market(snapshot):
     #
     # ALL THREE TIMEFRAMES MUST AGREE.
     #
-    # 4H bullish + 1H bullish + 5M bullish = LONG permission
-    # 4H bearish + 1H bearish + 5M bearish = SHORT permission
+    # 4H bullish + 1H bullish + 15M bullish = LONG permission
+    # 4H bearish + 1H bearish + 15M bearish = SHORT permission
     # Anything else = NO TRADE
     # --------------------------------------------------------
 
@@ -573,7 +581,7 @@ def print_report(results):
         f"{results['timestamp_utc']}"
     )
 
-    for timeframe in ["4H", "1H", "5M"]:
+    for timeframe in ["4H", "1H", "15M"]:
 
         data = results[timeframe]
 
@@ -702,8 +710,8 @@ def print_report(results):
     )
 
     print(
-        f"5M TREND: "
-        f"{alignment['5M']}"
+        f"15M TREND: "
+        f"{alignment['15M']}"
     )
 
     if alignment["alignment"]["aligned"]:

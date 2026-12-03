@@ -59,7 +59,7 @@
 # How they are used (aids, never a silent hard veto):
 #   * EMA cloud trend -> a trend-confirmation vote in the War
 #     Council (same weight as the other supporting agents).
-#     The existing trend gate (4H + 1H + 5M must agree) and the
+#     The existing trend gate (4H + 1H + 15M must agree) and the
 #     Risk Vault hard gate are untouched.
 #   * Pivots + POC / VAH / VAL -> key levels, drawn on the trade
 #     chart and listed in the INDICATORS panel.

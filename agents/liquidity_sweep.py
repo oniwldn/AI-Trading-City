@@ -205,7 +205,7 @@ if __name__ == "__main__":
 
     snapshot = get_market_snapshot()
 
-    candles = snapshot["5M"]
+    candles = snapshot["15M"]
 
     results = analyze_liquidity(candles)
 

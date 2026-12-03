@@ -4,17 +4,17 @@
 #
 # HARD RULE:
 #
-# 4H + 1H + 5M MUST ALL AGREE
+# 4H + 1H + 15M MUST ALL AGREE
 #
 # LONG:
 #     4H BULLISH
 #     1H BULLISH
-#     5M BULLISH
+#     15M BULLISH
 #
 # SHORT:
 #     4H BEARISH
 #     1H BEARISH
-#     5M BEARISH
+#     15M BEARISH
 #
 # If any timeframe disagrees:
 #     NO TRADE
@@ -28,9 +28,9 @@
 # TREND ALIGNMENT CHECK
 # ============================================================
 
-def check_trend_alignment(trend_4h, trend_1h, trend_5m):
+def check_trend_alignment(trend_4h, trend_1h, trend_15m):
     """
-    Check whether the 4H, 1H and 5M trends all agree.
+    Check whether the 4H, 1H and 15M trends all agree.
 
     Returns a dictionary containing:
         aligned
@@ -38,7 +38,7 @@ def check_trend_alignment(trend_4h, trend_1h, trend_5m):
         reason
         trend_4h
         trend_1h
-        trend_5m
+        trend_15m
     """
 
     # --------------------------------------------------------
@@ -47,7 +47,7 @@ def check_trend_alignment(trend_4h, trend_1h, trend_5m):
 
     trend_4h = str(trend_4h).upper().strip()
     trend_1h = str(trend_1h).upper().strip()
-    trend_5m = str(trend_5m).upper().strip()
+    trend_15m = str(trend_15m).upper().strip()
 
     # --------------------------------------------------------
     # ALL BULLISH
@@ -56,16 +56,16 @@ def check_trend_alignment(trend_4h, trend_1h, trend_5m):
     if (
         trend_4h == "BULLISH"
         and trend_1h == "BULLISH"
-        and trend_5m == "BULLISH"
+        and trend_15m == "BULLISH"
     ):
 
         return {
             "aligned": True,
             "direction": "LONG",
-            "reason": "4H, 1H and 5M trends are all BULLISH.",
+            "reason": "4H, 1H and 15M trends are all BULLISH.",
             "trend_4h": trend_4h,
             "trend_1h": trend_1h,
-            "trend_5m": trend_5m,
+            "trend_15m": trend_15m,
         }
 
     # --------------------------------------------------------
@@ -75,16 +75,16 @@ def check_trend_alignment(trend_4h, trend_1h, trend_5m):
     if (
         trend_4h == "BEARISH"
         and trend_1h == "BEARISH"
-        and trend_5m == "BEARISH"
+        and trend_15m == "BEARISH"
     ):
 
         return {
             "aligned": True,
             "direction": "SHORT",
-            "reason": "4H, 1H and 5M trends are all BEARISH.",
+            "reason": "4H, 1H and 15M trends are all BEARISH.",
             "trend_4h": trend_4h,
             "trend_1h": trend_1h,
-            "trend_5m": trend_5m,
+            "trend_15m": trend_15m,
         }
 
     # --------------------------------------------------------
@@ -96,11 +96,11 @@ def check_trend_alignment(trend_4h, trend_1h, trend_5m):
         "direction": None,
         "reason": (
             "Trend alignment failed. "
-            "4H, 1H and 5M are not all pointing in the same direction."
+            "4H, 1H and 15M are not all pointing in the same direction."
         ),
         "trend_4h": trend_4h,
         "trend_1h": trend_1h,
-        "trend_5m": trend_5m,
+        "trend_15m": trend_15m,
     }
 
 
@@ -108,7 +108,7 @@ def check_trend_alignment(trend_4h, trend_1h, trend_5m):
 # TRADE PERMISSION
 # ============================================================
 
-def trade_permission(trend_4h, trend_1h, trend_5m):
+def trade_permission(trend_4h, trend_1h, trend_15m):
     """
     Simple hard-gate interface.
 
@@ -122,7 +122,7 @@ def trade_permission(trend_4h, trend_1h, trend_5m):
     result = check_trend_alignment(
         trend_4h,
         trend_1h,
-        trend_5m,
+        trend_15m,
     )
 
     if result["aligned"]:
@@ -149,7 +149,7 @@ def print_alignment_report(result):
 
     print(f"4H TREND: {result['trend_4h']}")
     print(f"1H TREND: {result['trend_1h']}")
-    print(f"5M TREND: {result['trend_5m']}")
+    print(f"15M TREND: {result['trend_15m']}")
 
     print()
 

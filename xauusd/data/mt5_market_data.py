@@ -407,6 +407,11 @@ def get_market_snapshot():
             "M15":
                 candles["M15"],
 
+            # City condition timeframe alias (Andy 2026-12-03:
+            # 15M replaces 5M as a required condition).
+            "15M":
+                candles["M15"],
+
             "5M":
                 candles["5M"],
         }

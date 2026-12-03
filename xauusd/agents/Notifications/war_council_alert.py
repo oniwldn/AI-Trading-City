@@ -66,7 +66,7 @@ def build_war_council_message(result):
 
     trend_4h = trend.get("4H")
     trend_1h = trend.get("1H")
-    trend_5m = trend.get("5M")
+    trend_15m = trend.get("15M")
 
     stop_source = entry.get("structural_stop_source")
 
@@ -89,7 +89,7 @@ Direction: {direction}
 
 4H: {trend_4h} ✅
 1H: {trend_1h} ✅
-5M: {trend_5m} ✅
+15M: {trend_15m} ✅
 
 ALL TIMEFRAMES ALIGNED
 

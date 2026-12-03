@@ -362,6 +362,9 @@ def get_market_snapshot():
         "1H": candles["1H"],
         "M30": candles["M30"],
         "M15": candles["M15"],
+        # City condition timeframe (Andy 2026-12-03): 15M
+        # replaces 5M as a required condition; 5M is entry timing only.
+        "15M": candles["M15"],
         "5M": candles["5M"],
     }
 

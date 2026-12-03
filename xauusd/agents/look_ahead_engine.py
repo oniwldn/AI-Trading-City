@@ -3405,7 +3405,7 @@ def print_engine_report(
     )
 
     print(
-        "4H / 1H / 5M trend alignment "
+        "4H / 1H / 15M trend alignment "
         "is NOT evaluated here."
     )
 

@@ -46,7 +46,7 @@ It does NOT:
     - issue War Council permission
     - execute orders
     - manage positions
-    - override 4H / 1H / 5M alignment
+    - override 4H / 1H / 15M alignment
 """
 
 from __future__ import annotations
@@ -2103,7 +2103,7 @@ def print_safety() -> None:
     )
 
     print(
-        "  - override the 4H / 1H / 5M trend gate"
+        "  - override the 4H / 1H / 15M trend gate"
     )
 
 

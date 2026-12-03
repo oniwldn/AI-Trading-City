@@ -34,7 +34,8 @@ This engine does NOT place live orders.
 Final trade permission remains outside this engine.
 
 Hard gate:
-    4H + 1H + 5M must agree.
+    4H + 1H + 15M must agree (trend gate).
+    5M is the entry-execution timeframe only.
 """
 
 
@@ -3050,7 +3051,7 @@ def print_execution_report(
     )
 
     print(
-        "  4H + 1H + 5M must agree."
+        "  4H + 1H + 15M must agree (trend gate); 5M is entry timing only."
     )
 
     print()

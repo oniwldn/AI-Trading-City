@@ -47,7 +47,7 @@ def evaluate_final_decision(snapshot):
     Every gate must pass before a trade can be approved.
 
     HARD RULE:
-    4H + 1H + 5M trends must all agree.
+    4H + 1H + 15M trends must all agree.
     """
 
     # ========================================================
@@ -68,7 +68,7 @@ def evaluate_final_decision(snapshot):
 
     trend_4h = trend_alignment.get("trend_4h")
     trend_1h = trend_alignment.get("trend_1h")
-    trend_5m = trend_alignment.get("trend_5m")
+    trend_15m = trend_alignment.get("trend_15m")
 
     # ========================================================
     # HARD TREND GATE
@@ -88,7 +88,7 @@ def evaluate_final_decision(snapshot):
                 "passed": False,
                 "4H": trend_4h,
                 "1H": trend_1h,
-                "5M": trend_5m,
+                "15M": trend_15m,
                 "direction": trend_direction,
                 "permission": trade_permission,
             },
@@ -124,7 +124,7 @@ def evaluate_final_decision(snapshot):
                 "passed": True,
                 "4H": trend_4h,
                 "1H": trend_1h,
-                "5M": trend_5m,
+                "15M": trend_15m,
                 "direction": trend_direction,
                 "permission": trade_permission,
             },
@@ -154,7 +154,7 @@ def evaluate_final_decision(snapshot):
                 "passed": True,
                 "4H": trend_4h,
                 "1H": trend_1h,
-                "5M": trend_5m,
+                "15M": trend_15m,
                 "direction": trend_direction,
                 "permission": trade_permission,
             },
@@ -185,7 +185,7 @@ def evaluate_final_decision(snapshot):
                 "passed": True,
                 "4H": trend_4h,
                 "1H": trend_1h,
-                "5M": trend_5m,
+                "15M": trend_15m,
                 "direction": trend_direction,
                 "permission": trade_permission,
             },
@@ -219,7 +219,7 @@ def evaluate_final_decision(snapshot):
                 "passed": True,
                 "4H": trend_4h,
                 "1H": trend_1h,
-                "5M": trend_5m,
+                "15M": trend_15m,
                 "direction": trend_direction,
                 "permission": trade_permission,
             },
@@ -245,7 +245,7 @@ def evaluate_final_decision(snapshot):
             "passed": True,
             "4H": trend_4h,
             "1H": trend_1h,
-            "5M": trend_5m,
+            "15M": trend_15m,
             "direction": trend_direction,
             "permission": trade_permission,
         },
@@ -320,7 +320,7 @@ def print_final_decision(result):
 
     print(f"4H: {trend.get('4H')}")
     print(f"1H: {trend.get('1H')}")
-    print(f"5M: {trend.get('5M')}")
+    print(f"15M: {trend.get('15M')}")
     print(f"Direction: {trend.get('direction')}")
     print(f"Permission: {trend.get('permission')}")
     print(f"Gate Passed: {trend.get('passed')}")

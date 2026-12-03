@@ -195,6 +195,14 @@ def get_market_snapshot():
         # ==========================================
 
         "5M": candles_5m,
+
+        # Simulated 15M = same simulated candles (fixture only;
+        # the live OANDA feed uses real M15 candles).
+        "15M": candles_5m,
+
+        # Simulated 15M = same simulated candles (fixture only;
+        # the live OANDA feed uses real M15 candles).
+        "15M": candles_5m,
     }
 
 
@@ -206,7 +214,7 @@ def print_market_snapshot(snapshot):
 
     print(f"Market: {snapshot['market']}")
 
-    for timeframe in ["4H", "1H", "5M"]:
+    for timeframe in ["4H", "1H", "15M", "5M"]:
 
         candles = snapshot[timeframe]
 
