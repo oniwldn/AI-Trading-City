@@ -25,14 +25,18 @@
 #      price bin it spans) and labels itself RANGE-BASED.
 #   3. ICT Killzones — "marking out session high and low areas
 #      where price is usually drawn too": high/low of each
-#      session's killzone window (Asia 09:00-18:00, London
-#      18:00-00:30, New York 00:30-07:00 Brisbane — the city's
-#      existing session windows). Killzone highs/lows are
+#      session's killzone window, named as on Andy's TradingView
+#      chart — ASIA 09:00-18:00, LNDN 18:00-00:30, NYAM
+#      00:30-03:30, NYPM 03:30-07:00 Brisbane (the New York
+#      session split at its midpoint). Killzone highs/lows are
 #      liquidity targets: price is usually drawn to them.
 #   4. Daily Pivots — "as both, key levels and targets": classic
 #      pivots from the prior (completed) daily candle — PP, R1,
 #      R2, S1, S2. Used BOTH as key levels (entries validate
-#      against them) and as targets.
+#      against them) and as targets. Previous day/week highs and
+#      lows (PDH / PDL / PWH / PWL) are computed the same way and
+#      used the same way — his 2026-12-03 manual LONG entered at
+#      PDL and targeted PDH.
 #
 # How they are used (aids, never a silent hard veto):
 #   * EMA cloud trend -> a trend-confirmation vote in the War
@@ -69,12 +73,17 @@ VALUE_AREA_PCT = 0.70
 PROFILE_BINS = 40
 
 # ICT killzone windows, Brisbane time (the city's session windows).
-# London and New York cross midnight, so each window is stored as
-# (start, end) with end possibly on the next day.
+# Four sessions, named exactly as on Andy's TradingView chart:
+# ASIA, LNDN (London), NYAM and NYPM. The New York session
+# (00:30-07:00 Brisbane) is split at its midpoint into NYAM
+# (00:30-03:30) and NYPM (03:30-07:00), matching his chart's
+# session table. LNDN crosses midnight, so its end falls on the
+# next day.
 KILLZONES = (
-    ("Asia", dtime(9, 0), dtime(18, 0)),
-    ("London", dtime(18, 0), dtime(0, 30)),
-    ("New York", dtime(0, 30), dtime(7, 0)),
+    ("ASIA", dtime(9, 0), dtime(18, 0)),
+    ("LNDN", dtime(18, 0), dtime(0, 30)),
+    ("NYAM", dtime(0, 30), dtime(3, 30)),
+    ("NYPM", dtime(3, 30), dtime(7, 0)),
 )
 
 # Session-open priority window (Andy's rule, 2026-12-03): the city
@@ -85,9 +94,9 @@ KILLZONES = (
 # an open window just get extra weight in the War Council vote.
 SESSION_OPEN_MINUTES = 60
 SESSION_OPENS = (
-    ("Asia", dtime(9, 0)),
-    ("London", dtime(18, 0)),
-    ("New York", dtime(0, 30)),
+    ("ASIA", dtime(9, 0)),
+    ("LNDN", dtime(18, 0)),
+    ("NYAM", dtime(0, 30)),
 )
 
 
@@ -462,6 +471,7 @@ def compute_killzones(candles_m15, now_brisbane):
             "window": f"{start.strftime('%H:%M')}–{end.strftime('%H:%M')} Brisbane",
             "start": start, "end": end,
             "high": high, "low": low,
+            "range": (high - low) if high is not None and low is not None else None,
             "status": status if high is not None else "NO DATA YET",
             "bars": len(rows),
         })
@@ -519,7 +529,60 @@ def compute_daily_pivots(daily_candles, now_brisbane):
 
 
 # ============================================================
-# 5. SESSION OPEN — PRIORITY WINDOW (first 60 min of a session)
+# 5. PREVIOUS DAY / WEEK HIGH & LOW (PDH / PDL / PWH / PWL)
+# ============================================================
+# The levels Andy actually trades off on TradingView — his
+# 2026-12-03 manual LONG entered at PDL (~27,188) with its
+# target at PDH (~27,502) and its stop just under the NYAM low.
+# PDH/PDL come from the prior completed daily candle (same
+# source candle as the pivots); PWH/PWL from the prior completed
+# Mon-Fri week. Key levels AND targets, like the pivots.
+# ============================================================
+
+def compute_previous_highs_lows(daily_candles, now_brisbane):
+    """PDH / PDL / PWH / PWL from daily candles (Brisbane dates)."""
+    empty = {
+        "pdh": None, "pdl": None, "pwh": None, "pwl": None,
+        "pd_source": None, "pw_source": None,
+        "summary": "Previous day/week levels unavailable — no daily candles yet.",
+    }
+    today = now_brisbane.date()
+    prior = [row for row in daily_candles if row["brisbane"].date() < today]
+    if not prior:
+        return empty
+    last_day = prior[-1]
+    pdh, pdl = last_day["high"], last_day["low"]
+    pd_source = last_day["brisbane"].date().isoformat()
+    # Prior completed week: Mon-Fri of the week before this week.
+    monday_this_week = today - timedelta(days=today.weekday())
+    prior_week = [
+        row for row in prior
+        if monday_this_week - timedelta(days=7)
+        <= row["brisbane"].date()
+        < monday_this_week
+    ]
+    if len(prior_week) >= 3:
+        pwh = max(row["high"] for row in prior_week)
+        pwl = min(row["low"] for row in prior_week)
+        pw_source = (
+            f"{prior_week[0]['brisbane'].date().isoformat()} – "
+            f"{prior_week[-1]['brisbane'].date().isoformat()}"
+        )
+    else:
+        pwh = pwl = None
+        pw_source = None
+    parts = [f"PDH {_fmt(pdh)} · PDL {_fmt(pdl)} (from {pd_source})"]
+    if pwh is not None:
+        parts.append(f"PWH {_fmt(pwh)} · PWL {_fmt(pwl)} (week {pw_source})")
+    return {
+        "pdh": pdh, "pdl": pdl, "pwh": pwh, "pwl": pwl,
+        "pd_source": pd_source, "pw_source": pw_source,
+        "summary": "Previous day/week levels: " + " · ".join(parts) + ".",
+    }
+
+
+# ============================================================
+# 6. SESSION OPEN — PRIORITY WINDOW (first 60 min of a session)
 # ============================================================
 
 def compute_session_open(now_brisbane):
@@ -593,6 +656,8 @@ PIVOT_COLOUR = "#b388ff"      # violet — daily pivots
 POC_COLOUR = "#ffd54f"         # gold — point of control
 VALUE_AREA_COLOUR = "#8d8d9a"  # grey — VAH / VAL
 KILLZONE_COLOUR = "#4dd0e1"    # cyan — killzone high / low
+PREV_DAY_COLOUR = "#e8e4da"    # off-white — PDH / PDL
+PREV_WEEK_COLOUR = "#7fb3d5"   # light blue — PWH / PWL
 
 
 def analyze_indicators(snapshot, current_price):
@@ -618,6 +683,9 @@ def analyze_indicators(snapshot, current_price):
         "pivots": {"pp": None, "r1": None, "r2": None,
                    "s1": None, "s2": None, "source_date": None,
                    "summary": "Daily pivots unavailable."},
+        "previous": {"pdh": None, "pdl": None, "pwh": None, "pwl": None,
+                     "pd_source": None, "pw_source": None,
+                     "summary": "Previous day/week levels unavailable."},
         "key_levels": [],
         "liquidity_targets": [],
         "chart_levels": [],
@@ -639,6 +707,7 @@ def analyze_indicators(snapshot, current_price):
         result["volume_profile"] = compute_volume_profile(candles_m15, now_brisbane)
         result["killzones"] = compute_killzones(candles_m15, now_brisbane)
         result["pivots"] = compute_daily_pivots(candles_daily, now_brisbane)
+        result["previous"] = compute_previous_highs_lows(candles_daily, now_brisbane)
         result["session_open"] = compute_session_open(now_brisbane)
 
         # --- Key levels: pivots + POC / VAH / VAL (entries + targets). ---
@@ -663,6 +732,22 @@ def analyze_indicators(snapshot, current_price):
                 result["key_levels"].append({
                     "label": label, "price": value,
                     "kind": "VOLUME PROFILE",
+                    "use": "KEY LEVEL + TARGET",
+                })
+        # Previous day/week highs & lows — the levels Andy trades
+        # off on TradingView (his 2026-12-03 manual LONG entered
+        # at PDL and targeted PDH).
+        previous = result["previous"]
+        for label, value in (
+            ("PDH", previous.get("pdh")),
+            ("PDL", previous.get("pdl")),
+            ("PWH", previous.get("pwh")),
+            ("PWL", previous.get("pwl")),
+        ):
+            if value is not None:
+                result["key_levels"].append({
+                    "label": label, "price": value,
+                    "kind": "PREVIOUS HIGH/LOW",
                     "use": "KEY LEVEL + TARGET",
                 })
 
@@ -691,13 +776,21 @@ def analyze_indicators(snapshot, current_price):
             if item["distance"] is not None else float("inf")
         )
 
-        # --- Chart levels: pivots + POC/VAH/VAL + killzone H/L. ---
+        # --- Chart levels: pivots + POC/VAH/VAL + PDH/PDL/PWH/PWL
+        # + killzone H/L. Too many lines clutters the chart, so
+        # only the pivots, POC/VAH/VAL, previous day/week levels
+        # and the two nearest killzone levels are drawn.
         for level in result["key_levels"]:
-            colour = (
-                PIVOT_COLOUR if level["kind"] == "PIVOT"
-                else POC_COLOUR if level["label"] == "POC"
-                else VALUE_AREA_COLOUR
-            )
+            if level["kind"] == "PIVOT":
+                colour = PIVOT_COLOUR
+            elif level["label"] == "POC":
+                colour = POC_COLOUR
+            elif level["label"] in ("PDH", "PDL"):
+                colour = PREV_DAY_COLOUR
+            elif level["label"] in ("PWH", "PWL"):
+                colour = PREV_WEEK_COLOUR
+            else:
+                colour = VALUE_AREA_COLOUR
             result["chart_levels"].append({
                 "price": level["price"],
                 "label": level["label"],
@@ -769,6 +862,7 @@ if __name__ == "__main__":
         print(f"KZ {zone['name']:9s} {zone['status']:10s} "
               f"H {zone['high']} L {zone['low']} ({zone['bars']} bars)")
     print("PV: ", out["pivots"]["summary"])
+    print("PREV:", out["previous"]["summary"])
     print("Key levels:", [(k["label"], round(k["price"], 1)) for k in out["key_levels"]])
     print("Nearest liquidity targets:",
           [(t["label"], round(t["price"], 1)) for t in out["liquidity_targets"][:3]])

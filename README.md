@@ -324,13 +324,27 @@ them in an **INDICATORS** panel plus on the trade chart:
   RANGE-BASED. POC / VAH / VAL are **key levels** (entries validate
   against them) and targets, drawn on the chart.
 - **ICT Killzones — session high / low areas price is usually drawn
-  to.** High/low of each session's most recent killzone window
-  (Asia 09:00–18:00, London 18:00–00:30, New York 00:30–07:00
-  Brisbane). Killzone highs/lows are **liquidity targets**, listed
+  to.** High/low of each session's most recent killzone window,
+  named exactly as on Andy's TradingView chart — **ASIA** 09:00–18:00,
+  **LNDN** 18:00–00:30, **NYAM** 00:30–03:30, **NYPM** 03:30–07:00
+  Brisbane (the New York session split at its midpoint). The panel
+  shows each session's range too, like his chart's session table.
+  Killzone highs/lows are **liquidity targets**, listed
   nearest-first in the panel; the two nearest are drawn on the chart.
 - **Daily Pivots — key levels AND targets.** Classic pivots (PP, R1,
   R2, S1, S2) from the prior completed daily candle, drawn on the
-  chart and listed as key levels.
+  chart and listed as key levels. **Previous day/week highs and lows
+  (PDH / PDL / PWH / PWL)** are computed the same way and used the
+  same way — his 2026-12-03 manual LONG entered at PDL (~27,188)
+  and targeted PDH (~27,502), so those levels are in the city as
+  key levels and chart lines (off-white for PDH/PDL, light blue for
+  PWH/PWL). Sanity-checked against his TradingView screenshot that
+  day: city PDH 27,513.9 vs his 27,501.9, PDL 27,198.7 vs 27,188.3,
+  PWH 27,045.2 vs ~27,040, NYAM range 313.2 vs 313, NYPM range 133.2
+  vs 133.2 — all within feed/day-boundary noise (OANDA US100 CFD vs
+  his Pepperstone US100 Cash CFD). The city's POC (27,442.9, OANDA
+  tick volume) sits ~90 points above his TV POC (~27,350, Pepperstone
+  volume) — same high-volume area, different volume feed.
 - **Session opens — priority window, not a filter.** The city mainly
   watches during session opens, because that is usually when the
   volume comes in the most. During the first **60 minutes** after a
