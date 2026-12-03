@@ -271,6 +271,42 @@ LIVE_TICK_URL = start_live_tick_bridge()
 # run on OANDA only, by Andy's call 2026-12-03.)
 
 
+# ============================================================
+# MANUAL TRADES — ANDY'S OWN TRADING HISTORY
+# ============================================================
+# Andy's manual trades (taken by hand on TradingView/Pepperstone
+# demo, NOT by the city) are logged in data/manual_trades.csv so
+# the city can view his history and adapt to what he looks for in
+# a setup. They are displayed in their own MANUAL TRADES section
+# per tower and are NEVER mixed into the city's DEMO TRADING
+# metrics (totals, win rate, R) — different source, different
+# counts. A missing/unreadable file just renders an empty state.
+# ============================================================
+
+_MANUAL_TRADES_PATH = PROJECT_ROOT / "data" / "manual_trades.csv"
+
+
+def _load_manual_trades(instrument):
+    """Return Andy's manual trades for one instrument (e.g. "US100").
+
+    Reads data/manual_trades.csv; never raises. Rows carry: date,
+    instrument, direction, entry, stop, target, R, pnl, outcome,
+    session, setup_notes, source.
+    """
+    try:
+        if not _MANUAL_TRADES_PATH.exists():
+            return []
+        with _MANUAL_TRADES_PATH.open(newline="", encoding="utf-8") as f:
+            rows = [
+                dict(r)
+                for r in csv.DictReader(f)
+                if (r.get("instrument") or "").strip() == instrument
+            ]
+        return rows
+    except Exception:
+        return []
+
+
 def render_tower(cfg):
     """Render one tower of the combined city (one instrument).
 
@@ -446,9 +482,6 @@ def render_tower(cfg):
             "pivots": {"pp": None, "r1": None, "r2": None,
                        "s1": None, "s2": None, "source_date": None,
                        "summary": "Daily pivots unavailable — market closed."},
-            "previous": {"pdh": None, "pdl": None, "pwh": None, "pwl": None,
-                         "pd_source": None, "pw_source": None,
-                         "summary": "Previous day/week levels unavailable — market closed."},
             "key_levels": [],
             "liquidity_targets": [],
             "chart_levels": [],
@@ -476,9 +509,6 @@ def render_tower(cfg):
                 "pivots": {"pp": None, "r1": None, "r2": None,
                            "s1": None, "s2": None, "source_date": None,
                            "summary": "Daily pivots unavailable."},
-                "previous": {"pdh": None, "pdl": None, "pwh": None, "pwl": None,
-                             "pd_source": None, "pw_source": None,
-                             "summary": "Previous day/week levels unavailable."},
                 "key_levels": [],
                 "liquidity_targets": [],
                 "chart_levels": [],
@@ -1074,7 +1104,6 @@ def render_tower(cfg):
                     f"EMA cloud flip: {('FLIPPED TO ' + str((indicators['ema'].get('flip') or {}).get('direction')) + (' on the current 1H bar' if (indicators['ema'].get('flip') or {}).get('bars_ago') == 0 else ' ' + str((indicators['ema'].get('flip') or {}).get('bars_ago')) + ' 1H bar(s) ago') + ' — PRICE ACTION CHANGING') if (indicators['ema'].get('flip') or {}).get('recent') else 'no recent flip'}",
                     f"Volume profile: {indicators['volume_profile'].get('summary', '—')}",
                     f"Daily pivots: {indicators['pivots'].get('summary', '—')}",
-                    f"Previous day/week: {indicators['previous'].get('summary', '—')}",
                     f"Key levels: {', '.join(str(k.get('label')) + ' ' + format(k.get('price'), ',.1f') for k in indicators.get('key_levels') or []) or 'NONE'}",
                     f"Nearest liquidity targets: {', '.join(str(t.get('label')) + ' ' + format(t.get('price'), ',.1f') for t in (indicators.get('liquidity_targets') or [])[:3]) or 'NONE'}",
                     "EMA cloud is a confirmation vote only — the trend gate and Risk Vault still decide",
@@ -3180,8 +3209,7 @@ def render_tower(cfg):
             "red = stop, green = target. Triangles mark entries, dots mark closes. "
             "Orange line = EMA 20, violet line = EMA 50. Violet dotted lines = daily "
             "pivots, gold = POC, grey dotted = value-area high/low, cyan dotted = "
-            "nearest killzone high/low, off-white = previous day high/low (PDH/PDL), "
-            "light blue = previous week high/low (PWH/PWL)."
+            "nearest killzone high/low."
         )
     elif market_closed_mode:
         st.info("Trade chart unavailable — market closed, no live candles.")
@@ -3271,7 +3299,6 @@ def render_tower(cfg):
         )
     st.caption(_profile.get("summary", ""))
     st.caption(_pivots.get("summary", ""))
-    st.caption(indicators.get("previous", {}).get("summary", ""))
 
     _kz = indicators.get("killzones") or []
     if _kz:
@@ -3284,7 +3311,6 @@ def render_tower(cfg):
                     "Status": z.get("status"),
                     "High": f"{z['high']:,.1f}" if isinstance(z.get("high"), (int, float)) else "—",
                     "Low": f"{z['low']:,.1f}" if isinstance(z.get("low"), (int, float)) else "—",
-                    "Range": f"{z['range']:,.1f}" if isinstance(z.get("range"), (int, float)) else "—",
                 }
                 for z in _kz
             ],
@@ -3416,6 +3442,70 @@ def render_tower(cfg):
             )
     else:
         st.info("No demo trades recorded yet — one is recorded automatically when the Final Decision approves a plan.")
+
+
+    # ============================================================
+    # MANUAL TRADES — ANDY'S OWN TRADING HISTORY
+    # ============================================================
+    # Andy's manual trades, logged by hand in
+    # data/manual_trades.csv. Labelled MANUAL everywhere and kept
+    # fully separate from the city's DEMO TRADING counts above —
+    # the city never takes these trades and they never change its
+    # win rate or R totals. They exist so the city can view his
+    # history and adapt to what he looks for in a setup.
+    # ============================================================
+
+    st.markdown("### 🧑‍🚀 MANUAL TRADES · ANDY'S OWN TRADING HISTORY")
+
+    st.caption(
+        "Trades Andy took himself (TradingView / Pepperstone demo), "
+        "logged by hand so the city can learn from his setups. "
+        "MANUAL only — never counted in the DEMO TRADING metrics above."
+    )
+
+    _manual_trades = _load_manual_trades(cfg["market"])
+    _manual_wins = sum(1 for t in _manual_trades if (t.get("outcome") or "").strip().upper() == "WIN")
+    _manual_losses = sum(1 for t in _manual_trades if (t.get("outcome") or "").strip().upper() == "LOSS")
+    _manual_total_r = 0.0
+    for t in _manual_trades:
+        try:
+            _manual_total_r += float(t.get("R") or 0)
+        except (TypeError, ValueError):
+            pass
+
+    _m_col1, _m_col2, _m_col3, _m_col4 = st.columns(4)
+    with _m_col1:
+        st.metric("MANUAL TOTAL", len(_manual_trades))
+    with _m_col2:
+        st.metric("MANUAL WINS", _manual_wins)
+    with _m_col3:
+        st.metric("MANUAL LOSSES", _manual_losses)
+    with _m_col4:
+        st.metric("MANUAL TOTAL R", f"{_manual_total_r:.2f}R")
+
+    if _manual_trades:
+        st.dataframe(
+            [
+                {
+                    "Date": t.get("date"),
+                    "Direction": t.get("direction"),
+                    "Entry": t.get("entry"),
+                    "Stop": t.get("stop"),
+                    "Target": t.get("target"),
+                    "R": t.get("R"),
+                    "PnL": t.get("pnl"),
+                    "Outcome": t.get("outcome"),
+                    "Session": t.get("session"),
+                    "Setup": t.get("setup_notes"),
+                    "Source": t.get("source"),
+                }
+                for t in _manual_trades
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.info("No manual trades logged for this tower yet.")
 
 
     # ============================================================

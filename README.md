@@ -324,27 +324,13 @@ them in an **INDICATORS** panel plus on the trade chart:
   RANGE-BASED. POC / VAH / VAL are **key levels** (entries validate
   against them) and targets, drawn on the chart.
 - **ICT Killzones — session high / low areas price is usually drawn
-  to.** High/low of each session's most recent killzone window,
-  named exactly as on Andy's TradingView chart — **ASIA** 09:00–18:00,
-  **LNDN** 18:00–00:30, **NYAM** 00:30–03:30, **NYPM** 03:30–07:00
-  Brisbane (the New York session split at its midpoint). The panel
-  shows each session's range too, like his chart's session table.
-  Killzone highs/lows are **liquidity targets**, listed
+  to.** High/low of each session's most recent killzone window
+  (Asia 09:00–18:00, London 18:00–00:30, New York 00:30–07:00
+  Brisbane). Killzone highs/lows are **liquidity targets**, listed
   nearest-first in the panel; the two nearest are drawn on the chart.
 - **Daily Pivots — key levels AND targets.** Classic pivots (PP, R1,
   R2, S1, S2) from the prior completed daily candle, drawn on the
-  chart and listed as key levels. **Previous day/week highs and lows
-  (PDH / PDL / PWH / PWL)** are computed the same way and used the
-  same way — his 2026-12-03 manual LONG entered at PDL (~27,188)
-  and targeted PDH (~27,502), so those levels are in the city as
-  key levels and chart lines (off-white for PDH/PDL, light blue for
-  PWH/PWL). Sanity-checked against his TradingView screenshot that
-  day: city PDH 27,513.9 vs his 27,501.9, PDL 27,198.7 vs 27,188.3,
-  PWH 27,045.2 vs ~27,040, NYAM range 313.2 vs 313, NYPM range 133.2
-  vs 133.2 — all within feed/day-boundary noise (OANDA US100 CFD vs
-  his Pepperstone US100 Cash CFD). The city's POC (27,442.9, OANDA
-  tick volume) sits ~90 points above his TV POC (~27,350, Pepperstone
-  volume) — same high-volume area, different volume feed.
+  chart and listed as key levels.
 - **Session opens — priority window, not a filter.** The city mainly
   watches during session opens, because that is usually when the
   volume comes in the most. During the first **60 minutes** after a
@@ -410,6 +396,33 @@ Rules:
 - The log is the Stage 1 data-collection record: it is what gets
   reviewed to decide what needs tweaking for Stage 2. The log file is
   git-ignored runtime state — keep a copy outside the repo if it matters.
+
+## Manual trades — Andy's own trading history
+
+Andy's manual trades (taken by hand on TradingView / Pepperstone demo,
+**not** by the city) are logged in `data/manual_trades.csv` and shown in
+the dashboard's **MANUAL TRADES** panel on each tower — clearly labelled
+MANUAL and kept fully separate from the DEMO TRADING metrics. A manual
+trade never changes the city's win rate, R totals or open-trade counts.
+They exist so the city can view his history and adapt to what he looks
+for in a setup.
+
+Log format (`data/manual_trades.csv`):
+
+```csv
+date,instrument,direction,entry,stop,target,R,pnl,outcome,session,setup_notes,source
+2026-12-03,US100,LONG,27188.3,27087.8,27501.9,3.12,313.6,WIN,Asia,"Long off the lows after a liquidity sweep; ...",MANUAL - TradingView screenshot (US100 Cash CFD 5m, Pepperstone)
+```
+
+What the city learns from Andy's trades (recorded 2026-12-03, see
+`agent_notes/manual-trade-adaptation-2026-12-03.md`): his first logged
+manual trade was a 3.12R LONG off the lows after a liquidity sweep in
+the Asia session, targeting the London High — entry near session lows,
+target at a session high, ~3R. Future indicator / War Council work
+should weight sweep-off-session-low entries, session-high targets
+(London High / PDH) and Asia-session setups more heavily. This is
+recorded learning only — it does not change any live trading rule or
+gate; any rule change from it is a separate, agreed Stage 2 decision.
 
 ## OANDA US100 (2026-12-03)
 
