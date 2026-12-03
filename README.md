@@ -235,8 +235,14 @@ The dashboard is a living 3D Mordor city (Three.js, `app.py`): **Barad-dûr**,
 the Dark Tower — five tapering tiers of cracked black basalt, iron
 filigree bands, vertical ribs, glowing lava cracks and slit windows,
 crowned with a ring of great spikes and the **Eye of Sauron** itself
-seated on top (flaming ring, molten core, vertical slit pupil, sweeping
-searchlight beams). Flanking it, the two **black spiked trading towers**
+seated on top — rebuilt as a proper film Eye: a dark veined sclera, a
+fiery iris with bold radial fibres (yellow-hot at the pupil, deep red
+at the edge, dark limbal ring), a **black vertical slit pupil** with a
+thin molten edge, raised off the face for depth, a molten rim ring and
+twelve flame tongues licking around it, all turned to face the default
+Eye-view camera head-on. The slit slowly widens and narrows and the
+flames flicker, so the Eye is alive. Sweeping searchlight beams fall
+around the tower below it. Flanking it, the two **black spiked trading towers**
 (Nasdaq left, Gold right) with spiked crowns, and six black spiked AI
 district towers with crown fires, orc agents walking the lanes, and
 lava everywhere — rivers, molten pools and a lava moat. The surrounding
@@ -248,12 +254,10 @@ embers, a glowing summit and a slow smoke column. On top of that (Dec
 rim-light for silhouette depth, **falling ash** that drifts down over
 the city, swaying war banners on the tower face above the Great Gate,
 an Eye sigil above the gate, and a **central forge** pool in the plaza
-with glowing cracks radiating across the flagstones. The city view loads fully zoomed out (field of view 52, maximum orbit
-radius 300) from the south-east, so the whole city is in frame on first
-load with the Eye centred and Mount Doom sitting to the right of the
-tower, not hidden behind it. The 👁 EYE VIEW button (top right of the
-scene) and double-clicking the scene both return the camera to this
-view — drag or scroll to move around from there. Per-tower lava
+with glowing cracks radiating across the flagstones. The city view loads
+fully zoomed out (widest field of view, maximum orbit radius), so the
+whole city, both trading towers, the Eye and Mount Doom are in frame on
+first load — drag or scroll to zoom in from there. Per-tower lava
 accent light (molten orange Nasdaq / molten gold), a breathing lava
 pulse, an animated lava divider and ember-glow banners in the Streamlit
 chrome. Headings use the Cinzel display face (Google Fonts, falls back

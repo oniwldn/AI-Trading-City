@@ -2449,17 +2449,95 @@ def render_tower(cfg):
     }
 
     // THE EYE OF SAURON — seated on the Dark Tower's crown, watching the city.
-    // A great flaming eye: iron ring, molten core, and a vertical slit pupil.
-    const eyeGroup=new THREE.Group();eyeGroup.position.set(0,141,0);scene.add(eyeGroup);
+    // A great flaming eye, rebuilt to read like the film Eye: a dark veined
+    // sclera, a fiery radial-fibre iris, a black vertical slit pupil, a
+    // molten rim and flame tongues licking around it. The face is turned
+    // toward the default Eye-view camera (orbit theta 0.35) so it meets
+    // the viewer head-on; fibres are drawn bold so they still read from
+    // the fully zoomed-out load view (radius 300) and on phones.
+    function eyeFaceTexture(){
+     const c=document.createElement("canvas");c.width=c.height=512;
+     const g=c.getContext("2d");const cx=256,cy=256;
+     // Sclera — dark smoky red, brightest near the iris.
+     const sg=g.createRadialGradient(cx,cy,10,cx,cy,256);
+     sg.addColorStop(0,"#571207");sg.addColorStop(.5,"#2c0803");sg.addColorStop(.85,"#140302");sg.addColorStop(1,"#0a0100");
+     g.fillStyle=sg;g.beginPath();g.arc(cx,cy,256,0,Math.PI*2);g.fill();
+     // Sclera veins — faint dark-red strokes radiating from behind the iris.
+     let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647;};
+     g.lineCap="round";
+     for(let i=0;i<46;i++){
+      const a=rnd()*Math.PI*2,r0=150+rnd()*30,r1=225+rnd()*30;
+      g.strokeStyle="rgba(120,20,5,"+(0.12+rnd()*0.22)+")";g.lineWidth=1+rnd()*2.2;
+      g.beginPath();g.moveTo(cx+Math.cos(a)*r0,cy+Math.sin(a)*r0);
+      g.quadraticCurveTo(cx+Math.cos(a+.06)*(r0+28),cy+Math.sin(a+.06)*(r0+28),cx+Math.cos(a)*r1,cy+Math.sin(a)*r1);g.stroke();
+     }
+     // Iris — fiery gradient, hottest at the pupil, deep red at the edge.
+     const irisR=168;
+     const ig=g.createRadialGradient(cx,cy,8,cx,cy,irisR);
+     ig.addColorStop(0,"#ffe98a");ig.addColorStop(.28,"#ffb62e");ig.addColorStop(.62,"#ff5a0a");ig.addColorStop(.88,"#c81e02");ig.addColorStop(1,"#6e0a00");
+     g.fillStyle=ig;g.beginPath();g.arc(cx,cy,irisR,0,Math.PI*2);g.fill();
+     // Iris radial fibres — bold alternating hot/dark strokes so they read at distance.
+     for(let i=0;i<170;i++){
+      const a=rnd()*Math.PI*2,r0=26+rnd()*22,r1=irisR-4-rnd()*14;
+      const hot=rnd()>.42;
+      g.strokeStyle=hot?"rgba(255,"+(190+Math.floor(rnd()*60))+","+(40+Math.floor(rnd()*60))+","+(0.35+rnd()*0.5)+")":"rgba(90,8,0,"+(0.3+rnd()*0.45)+")";
+      g.lineWidth=hot?2+rnd()*2.4:1.4+rnd()*2;
+      g.beginPath();g.moveTo(cx+Math.cos(a)*r0,cy+Math.sin(a)*r0);
+      g.lineTo(cx+Math.cos(a+(rnd()-.5)*.05)*r1,cy+Math.sin(a+(rnd()-.5)*.05)*r1);g.stroke();
+     }
+     // Limbal ring — dark rim where iris meets sclera.
+     g.strokeStyle="rgba(38,3,0,0.95)";g.lineWidth=14;
+     g.beginPath();g.arc(cx,cy,irisR-7,0,Math.PI*2);g.stroke();
+     g.strokeStyle="rgba(255,120,20,0.5)";g.lineWidth=3;
+     g.beginPath();g.arc(cx,cy,irisR-16,0,Math.PI*2);g.stroke();
+     // Pupil — black vertical slit, pointed top and bottom (drawn in the
+     // texture; a 3D slit mesh sits on top of it for depth).
+     g.fillStyle="#000000";
+     g.beginPath();g.moveTo(cx,cy-128);
+     g.quadraticCurveTo(cx+20,cy-40,cx+17,cy);
+     g.quadraticCurveTo(cx+20,cy+40,cx,cy+128);
+     g.quadraticCurveTo(cx-20,cy+40,cx-17,cy);
+     g.quadraticCurveTo(cx-20,cy-40,cx,cy-128);g.fill();
+     // Upper / lower lid shadow — the eye opening, not a flat disc.
+     const lid=g.createLinearGradient(0,0,0,512);
+     lid.addColorStop(0,"rgba(5,0,0,0.85)");lid.addColorStop(.22,"rgba(5,0,0,0)");
+     lid.addColorStop(.78,"rgba(5,0,0,0)");lid.addColorStop(1,"rgba(5,0,0,0.85)");
+     g.fillStyle=lid;g.beginPath();g.arc(cx,cy,256,0,Math.PI*2);g.fill();
+     // Hot rim where the face meets the iron ring.
+     g.strokeStyle="rgba(255,90,15,0.85)";g.lineWidth=5;
+     g.beginPath();g.arc(cx,cy,250,0,Math.PI*2);g.stroke();
+     const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;return tex;
+    }
+    const eyeGroup=new THREE.Group();eyeGroup.position.set(0,141,0);
+    // Face the default Eye-view camera (orbit theta 0.35) head-on.
+    eyeGroup.rotation.y=.35;scene.add(eyeGroup);
     const eyeHalo=glowSprite("rgba(255,60,10,0.6)","rgba(120,15,0,0.25)",64,0.9);
     eyeHalo.position.set(0,0,0);eyeGroup.add(eyeHalo);
     const eyeRing=new THREE.Mesh(new THREE.TorusGeometry(13,1.8,18,80),new THREE.MeshStandardMaterial({color:0xff5618,emissive:0xff2f05,emissiveIntensity:9}));eyeGroup.add(eyeRing);
     const eyeInnerRing=new THREE.Mesh(new THREE.TorusGeometry(9.5,1.1,14,64),new THREE.MeshStandardMaterial({color:0x2a0601,emissive:0xff3a08,emissiveIntensity:7}));eyeGroup.add(eyeInnerRing);
     const eyeCore=new THREE.Mesh(new THREE.SphereGeometry(6.8,36,18),new THREE.MeshStandardMaterial({color:0x1a0401,emissive:0xff3507,emissiveIntensity:9}));eyeCore.scale.set(1,.62,.32);eyeGroup.add(eyeCore);
-    // Vertical slit pupil — the Eye's gaze.
-    const pupil=new THREE.Mesh(new THREE.SphereGeometry(2.4,24,12),new THREE.MeshBasicMaterial({color:0xffe0a0}));pupil.scale.set(.32,1,.3);pupil.position.z=5.2;eyeGroup.add(pupil);
-    const pupilGlow=glowSprite("rgba(255,220,140,0.85)","rgba(255,120,20,0.3)",16,0.95);
-    pupilGlow.position.set(0,0,6);eyeGroup.add(pupilGlow);
+    // The face itself — sclera, fibre iris and slit pupil painted on one
+    // canvas, unlit so the fire reads even from 300 units away.
+    const eyeFace=new THREE.Mesh(new THREE.CircleGeometry(10.5,48),new THREE.MeshBasicMaterial({map:eyeFaceTexture(),transparent:true,toneMapped:false}));
+    eyeFace.position.z=2.8;eyeGroup.add(eyeFace);
+    // Black vertical slit pupil, raised off the face for depth, with a
+    // thin molten edge glowing around it.
+    const slitShape=new THREE.Shape();
+    slitShape.moveTo(0,-5.1);slitShape.quadraticCurveTo(1.15,-1.6,0.95,0);
+    slitShape.quadraticCurveTo(1.15,1.6,0,5.1);slitShape.quadraticCurveTo(-1.15,1.6,-0.95,0);
+    slitShape.quadraticCurveTo(-1.15,-1.6,0,-5.1);
+    const pupilEdge=new THREE.Mesh(new THREE.ShapeGeometry(slitShape,24),new THREE.MeshBasicMaterial({color:0xff7a10,toneMapped:false}));
+    pupilEdge.scale.set(1.45,1.06,1);pupilEdge.position.z=3.2;eyeGroup.add(pupilEdge);
+    const eyePupil=new THREE.Mesh(new THREE.ShapeGeometry(slitShape,24),new THREE.MeshBasicMaterial({color:0x000000}));
+    eyePupil.position.z=3.6;eyeGroup.add(eyePupil);
+    // Flame tongues licking around the rim.
+    const eyeFlames=[];
+    for(let i=0;i<12;i++){
+     const a=i/12*Math.PI*2+.26;
+     const flame=new THREE.Mesh(new THREE.ConeGeometry(1.5,5.2,8),new THREE.MeshBasicMaterial({color:i%2?0xff6a10:0xffa02a,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));
+     flame.position.set(Math.sin(a)*14.6,Math.cos(a)*14.6,0.4);flame.rotation.z=-a;
+     flame.userData.phase=i*.9;eyeGroup.add(flame);eyeFlames.push(flame);
+    }
     const eyeLight=new THREE.PointLight(0xff3a0a,70,230,2);eyeLight.position.set(0,141,10);scene.add(eyeLight);
 
     // Eye beams fall around the Dark Tower like searchlights.
@@ -2926,6 +3004,11 @@ def render_tower(cfg):
 
      const s=1+Math.sin(t*2.1)*.05;eyeGroup.scale.set(s,s,s);
      eyeRing.rotation.z=Math.sin(t*.4)*.08;
+     // The Eye is alive: flames lick around the rim and the slit pupil
+     // slowly widens and narrows, like a cat's eye adjusting to the dark.
+     eyeFlames.forEach((f,i)=>{const w=Math.sin(t*7+f.userData.phase);f.scale.set(1+w*.12,1+Math.sin(t*11+f.userData.phase)*.22,1);f.material.opacity=.68+Math.sin(t*9+f.userData.phase)*.17;});
+     eyePupil.scale.x=1+Math.sin(t*.9)*.16;eyePupil.scale.y=1+Math.sin(t*.9)*.04;
+     pupilEdge.scale.set(1.45*(1+Math.sin(t*.9)*.16),1.06*(1+Math.sin(t*.9)*.04),1);
      eyeLight.intensity=70+Math.sin(t*2.6)*16;
      rings.forEach((r,i)=>{r.rotation.z=t*(.14+i*.055)*(i%2?-1:1);r.material.opacity=.55+Math.sin(t*2+i)*.18});
      agentOrbs.forEach(o=>{const d=o.userData;d.angle+=d.speed*12;o.position.x=Math.sin(d.angle)*d.radius;o.position.z=Math.cos(d.angle)*d.radius;o.position.y=d.height+Math.sin(t*1.8+d.phase)*1.8});
