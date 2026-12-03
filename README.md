@@ -291,29 +291,53 @@ killzone highs/lows (cyan dotted). Levels wildly outside the
 candles' price range are skipped, so a level from another
 instrument can never squash the chart axis.
 
-### Zooming the chart — the easy way
+### Zooming the chart — TradingView-style controls
 
-Drag-zooming a Plotly chart is easy to tangle, so each chart has
-plain buttons underneath it: **Last 1 hour**, **Last 4 hours**,
-**Last 12 hours**, **Today** (from midnight Brisbane time),
-**All**, and **↺ Reset zoom**. Tapping one re-renders the chart at
-exactly that range — the buttons set the range server-side, they
-are not decoration. **All / ↺ Reset zoom is the fitted default
-view: the last 60 candles, with the y-axis fitted tightly to
-them (about 6% padding), so the chart fills the panel.** Before
-this fix, Reset showed all 120 fetched candles with the y-axis
-on autorange over the whole window, and the recent candles
-filled only ~15% of the chart height — at 1H that is five days
-of candles, at 4H twenty days. Nearby trade/level lines (a
-target just above the recent highs) are included in the fit so
-they stay visible; far-away levels are left out, so they can
-never stretch the axis again. Changing the timeframe resets the
-zoom to the default view. The scroll wheel is switched off for
-the chart, so scrolling the page can never zoom it by accident;
-double-clicking the chart still resets it to the same fitted
-default view, and the modebar (top-right of the chart) is kept.
-Dragging across the chart still zooms into a section if you
-want it to — Reset brings it straight back.
+Each chart has plain buttons underneath it: **Last 1 hour**,
+**Last 4 hours**, **Last 12 hours**, **Today** (from midnight
+Brisbane time), **All**, and **↺ Reset zoom**. Tapping one
+re-renders the chart at exactly that range — the buttons set
+the range server-side, they are not decoration. **All / ↺ Reset
+zoom is the fitted default view: the last 60 candles, with the
+y-axis fitted tightly to them (about 6% padding), so the chart
+fills the panel.** Before this fix, Reset showed all 120 fetched
+candles with the y-axis on autorange over the whole window, and
+the recent candles filled only ~15% of the chart height — at 1H
+that is five days of candles, at 4H twenty days. Nearby
+trade/level lines (a target just above the recent highs) are
+included in the fit so they stay visible; far-away levels are
+left out, so they can never stretch the axis again. Changing the
+timeframe resets the zoom to the default view.
+
+On top of the buttons, the chart itself now works like
+TradingView (Andy's call, 2026-12-03):
+
+- **Scroll wheel over the chart zooms in/out** around the
+  cursor. The wheel is captured only while hovering the chart —
+  the page still scrolls normally everywhere else. (This was
+  switched off before because scrolling the page accidentally
+  zoomed the chart; Andy explicitly asked for it back.)
+- **Drag the chart to pan** — dragging pans instead of
+  box-zooming, like TradingView. The modebar's Zoom button
+  (top-right of the chart) still gives box-zoom when wanted.
+- **Stretch the price scale:** drag the price-axis handles on
+  the right-hand side to stretch/squash the price axis, or use
+  the **⇕ Stretch + / ⇕ Stretch −** buttons under the chart —
+  each tap stretches (×1.25) or squashes (÷1.25) the price scale
+  around the current price, clamped 0.5×–3×, per tower. Reset
+  zoom also resets the stretch to 1:1.
+- **Double-click the chart to reset** it to the fitted default
+  view, and the modebar (top-right) is kept.
+
+One honest Plotly limit: Plotly has no native "scroll while
+hovering the price axis stretches only the price scale" — the
+wheel always zooms both axes. The axis drag handles and the ⇕
+Stretch buttons are the closest equivalents, and they do the
+same job. Your wheel-zoom and pan also survive the page
+re-running (e.g. after tapping another button) until you tap a
+preset or ↺ Reset zoom — the chart keeps a per-tower revision
+marker that only changes when the preset, timeframe or stretch
+changes.
 
 ## Indicators — Andy's aids (EMA cloud / volume profile / killzones / pivots / chart patterns)
 
