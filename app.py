@@ -1805,7 +1805,6 @@ def render_tower(cfg):
     const agentBuildings=[];
     const agentOrbs=[];
     const orcAgents=[];
-    const rings=[];
 
     function box(w,h,d,mat,x,y,z){
      const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
@@ -2628,12 +2627,6 @@ def render_tower(cfg):
     const ashPoints=new THREE.Points(pg,new THREE.PointsMaterial({color:0xa56f51,size:.42,transparent:true,opacity:.52,depthWrite:false}));
     scene.add(ashPoints);
 
-    // Orbit rings
-    for(let i=0;i<4;i++){
-     const rr=new THREE.Mesh(new THREE.TorusGeometry(20+i*7,.2,8,100),new THREE.MeshStandardMaterial({color:0x8a3b18,emissive:0x521607,emissiveIntensity:3,transparent:true,opacity:.75}));
-     rr.position.y=118+i*8;rr.rotation.x=Math.PI/2;scene.add(rr);rings.push(rr);
-    }
-
     // HUD
     function setText(id,v){const e=document.getElementById(id);if(e)e.textContent=v??"—";}
     function fmtPrice(v){return (typeof v === "number" && isFinite(v)) ? v.toLocaleString(undefined,{minimumFractionDigits:1,maximumFractionDigits:1}) : "—";}
@@ -3013,7 +3006,6 @@ def render_tower(cfg):
      eyePupil.scale.x=1+Math.sin(t*.9)*.16;eyePupil.scale.y=1+Math.sin(t*.9)*.04;
      pupilEdge.scale.set(1.45*(1+Math.sin(t*.9)*.16),1.06*(1+Math.sin(t*.9)*.04),1);
      eyeLight.intensity=70+Math.sin(t*2.6)*16;
-     rings.forEach((r,i)=>{r.rotation.z=t*(.14+i*.055)*(i%2?-1:1);r.material.opacity=.55+Math.sin(t*2+i)*.18});
      agentOrbs.forEach(o=>{const d=o.userData;d.angle+=d.speed*12;o.position.x=Math.sin(d.angle)*d.radius;o.position.z=Math.cos(d.angle)*d.radius;o.position.y=d.height+Math.sin(t*1.8+d.phase)*1.8});
       orcAgents.forEach(o=>{
         const d=o.userData;
