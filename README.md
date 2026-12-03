@@ -49,8 +49,10 @@ in any copies or substantial portions.
 - **Hard gates** — a trade can only be approved when 4H + 1H + 5M trends all
   agree, price is at a valid higher-timeframe zone, it reacts from a required
   key level, and at least 2 confirmations are present.
-- **War Council** (`app.py`) — the six agents vote with weighted evidence;
-  the Risk Vault is a hard gate that a majority can never override.
+- **War Council** (`app.py`) — the seven agents vote with weighted evidence;
+  the Risk Vault is a hard gate that a majority can never override. The
+  seventh agent is Indicators (Andy's EMA cloud trend vote, with extra
+  weight during session opens) — see [Indicators](#indicators--andys-aids-ema-cloud--volume-profile--killzones--pivots).
 - **Risk** (`risk/`) — simulated $100,000 account, 1% risk per trade,
   3R targets, US100 price-unit position sizing (1 unit = $1 per point,
   demo units — not CFD units or futures contracts; 1 NQ contract =
@@ -280,6 +282,64 @@ price. With no trades yet the chart shows clean candles only; with
 no live candles (market closed) or no Plotly installed, the panel
 shows a plain note instead of a chart — the rest of the tower still
 renders.
+
+The chart also draws **Andy's indicators** (see below): EMA 20
+(orange line) and EMA 50 (violet line) from the candles on screen,
+plus labelled dotted/dashed level lines — daily pivots (violet),
+POC (gold), value-area high/low (grey dotted) and the two nearest
+killzone highs/lows (cyan dotted). Levels wildly outside the
+candles' price range are skipped, so a level from another
+instrument can never squash the chart axis.
+
+## Indicators — Andy's aids (EMA cloud / volume profile / killzones / pivots)
+
+`execution/indicators.py` computes all four of Andy's indicators per
+tower from that tower's own live OANDA candles, and each tower shows
+them in an **INDICATORS** panel plus on the trade chart:
+
+- **EMA cloud — Fast 20 / Medium 50 / Slow 50** (Andy's settings;
+  the two 50s coincide, so the cloud is the band between EMA 20 and
+  EMA 50). Computed on 1H candles. Price above the cloud with EMA 20
+  over EMA 50 is a bullish cloud (LONG vote); below it is bearish
+  (SHORT vote); inside it is neutral. The cloud trend is a
+  **trend-confirmation vote in the War Council** (weight 1.00, same
+  as the other supporting agents) — it can add conviction but can
+  never override the trend gate (4H + 1H + 5M must agree) or the Risk
+  Vault hard gate.
+- **EMA cloud flip — price action changing.** When the cloud flips
+  direction — EMA 20 crossing EMA 50, long-to-short or short-to-long
+  (Andy's rule: that is his indication price action is changing) —
+  the panel shows a ⚠️ **EMA CLOUD FLIP** banner and the War Council
+  reasoning says so too. A flip is "recent" within the last 12 1H
+  bars; older flips are reported without the banner. The flip is
+  read from the candle history itself, so no state file is needed.
+  (Price merely dipping below a still-bullish cloud is *not* a flip
+  — the cloud has not changed direction until EMA 20 crosses EMA 50.)
+- **Volume Profile — where the most volume is sitting for the day.**
+  Daily profile from today's M15 candles: **POC** (point of control,
+  the highest-volume price) and **VAH / VAL** (value-area high/low,
+  the 70% value area). OANDA candles carry tick volume, so the panel
+  labels it as such; if a feed ever reports no volume, the profile
+  falls back to a price-distribution profile and labels itself
+  RANGE-BASED. POC / VAH / VAL are **key levels** (entries validate
+  against them) and targets, drawn on the chart.
+- **ICT Killzones — session high / low areas price is usually drawn
+  to.** High/low of each session's most recent killzone window
+  (Asia 09:00–18:00, London 18:00–00:30, New York 00:30–07:00
+  Brisbane). Killzone highs/lows are **liquidity targets**, listed
+  nearest-first in the panel; the two nearest are drawn on the chart.
+- **Daily Pivots — key levels AND targets.** Classic pivots (PP, R1,
+  R2, S1, S2) from the prior completed daily candle, drawn on the
+  chart and listed as key levels.
+- **Session opens — priority window, not a filter.** The city mainly
+  watches during session opens, because that is usually when the
+  volume comes in the most. During the first **60 minutes** after a
+  session opens (Asia 09:00, London 18:00, New York 00:30 Brisbane)
+  the panel shows a 🔥 **SESSION OPEN** banner and the indicators
+  vote carries extra War Council weight (1.50 instead of 1.00, full
+  confidence when it has a trend). Outside the opens the city still
+  watches — it just prioritises the opens — and the panel shows the
+  next session open time.
 
 ## Demo trading (paper)
 

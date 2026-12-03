@@ -87,6 +87,13 @@ try:
     from execution.trade_chart import build_trade_chart
 except Exception:  # pragma: no cover - chart module missing
     build_trade_chart = None
+# Indicators are optional at import time too: analyze_indicators()
+# is pure candle maths (no broker, no orders), but the tower must
+# never fail to render because an indicator module is missing.
+try:
+    from execution.indicators import analyze_indicators
+except Exception:  # pragma: no cover - indicators module missing
+    analyze_indicators = None
 from data.city_state import is_city_on
 
 
@@ -416,6 +423,68 @@ def render_tower(cfg):
             one_hour.get("bias"),
             five_minute.get("bias"),
         )
+
+    # ============================================================
+    # INDICATORS — ANDY'S AIDS (EMA cloud / volume profile /
+    # ICT killzones / daily pivots). Pure candle maths on this
+    # tower's own live OANDA candles; never raises, never places
+    # an order, never touches the demo logs. The EMA cloud trend
+    # becomes a War Council confirmation vote below; pivots +
+    # POC/VAH/VAL become key levels and killzone highs/lows
+    # become liquidity targets. The trend gate and Risk Vault
+    # hard gates are untouched.
+    # ============================================================
+    if market_closed_mode or analyze_indicators is None:
+        indicators = {
+            "ema": {"fast": None, "medium": None, "slow": None,
+                    "trend": None, "vote": "NEUTRAL", "flip": None,
+                    "summary": "Indicators unavailable — market closed."},
+            "volume_profile": {"poc": None, "vah": None, "val": None,
+                               "method": None, "total_volume": 0.0, "bars": 0,
+                               "summary": "Volume profile unavailable — market closed."},
+            "killzones": [],
+            "pivots": {"pp": None, "r1": None, "r2": None,
+                       "s1": None, "s2": None, "source_date": None,
+                       "summary": "Daily pivots unavailable — market closed."},
+            "key_levels": [],
+            "liquidity_targets": [],
+            "chart_levels": [],
+            "session_open": {
+                "in_window": False, "session": None,
+                "window_minutes": 60,
+                "window_end": None, "next_session": None,
+                "next_open": None,
+                "summary": "Session-open window unavailable — market closed.",
+            },
+            "current_price": None,
+        }
+    else:
+        try:
+            indicators = analyze_indicators(snapshot, current_price)
+        except Exception:
+            indicators = {
+                "ema": {"fast": None, "medium": None, "slow": None,
+                        "trend": None, "vote": "NEUTRAL", "flip": None,
+                        "summary": "Indicators unavailable — calculation failed."},
+                "volume_profile": {"poc": None, "vah": None, "val": None,
+                                   "method": None, "total_volume": 0.0, "bars": 0,
+                                   "summary": "Volume profile unavailable."},
+                "killzones": [],
+                "pivots": {"pp": None, "r1": None, "r2": None,
+                           "s1": None, "s2": None, "source_date": None,
+                           "summary": "Daily pivots unavailable."},
+                "key_levels": [],
+                "liquidity_targets": [],
+                "chart_levels": [],
+                "session_open": {
+                    "in_window": False, "session": None,
+                    "window_minutes": 60,
+                    "window_end": None, "next_session": None,
+                    "next_open": None,
+                    "summary": "Session-open window unavailable.",
+                },
+                "current_price": current_price,
+            }
 
     look_ahead_scenarios = look_ahead.get("future_scenarios", []) or []
     look_ahead_top = look_ahead_scenarios[0] if look_ahead_scenarios else {}
@@ -988,8 +1057,24 @@ def render_tower(cfg):
                     "Trade Study is NON-VOTING historical evidence",
                     "Historical outcome/R data is not sufficient to claim a win rate"
                 ]
+            },
+            "indicators": {
+                "name": "INDICATORS",
+                "role": "Andy's aids — EMA cloud 20/50/50, daily volume profile, ICT killzones, daily pivots",
+                "status": indicators["ema"].get("trend") or "OFFLINE",
+                "signal": indicators["ema"].get("trend") or "NEUTRAL",
+                "details": [
+                    f"EMA cloud 20/50/50: {indicators['ema'].get('summary', '—')}",
+                    f"EMA cloud flip: {('FLIPPED TO ' + str((indicators['ema'].get('flip') or {}).get('direction')) + (' on the current 1H bar' if (indicators['ema'].get('flip') or {}).get('bars_ago') == 0 else ' ' + str((indicators['ema'].get('flip') or {}).get('bars_ago')) + ' 1H bar(s) ago') + ' — PRICE ACTION CHANGING') if (indicators['ema'].get('flip') or {}).get('recent') else 'no recent flip'}",
+                    f"Volume profile: {indicators['volume_profile'].get('summary', '—')}",
+                    f"Daily pivots: {indicators['pivots'].get('summary', '—')}",
+                    f"Key levels: {', '.join(str(k.get('label')) + ' ' + format(k.get('price'), ',.1f') for k in indicators.get('key_levels') or []) or 'NONE'}",
+                    f"Nearest liquidity targets: {', '.join(str(t.get('label')) + ' ' + format(t.get('price'), ',.1f') for t in (indicators.get('liquidity_targets') or [])[:3]) or 'NONE'}",
+                    "EMA cloud is a confirmation vote only — the trend gate and Risk Vault still decide",
+                ]
             }
         },
+        "indicators": json.loads(json.dumps(indicators, default=str)),
         "trade_study": trade_study,
     }
 
@@ -1030,6 +1115,11 @@ def render_tower(cfg):
         else "NEUTRAL"
     )
     journal_vote = historical_signal if historical_signal in {"LONG", "SHORT"} else "NEUTRAL"
+    # EMA cloud trend is a confirmation vote only: LONG when price
+    # is above the 20/50 cloud, SHORT when below it, NEUTRAL inside
+    # it. It can add conviction but can never override the trend
+    # gate or the Risk Vault hard gate.
+    indicators_vote = indicators["ema"].get("vote") if indicators["ema"].get("vote") in {"LONG", "SHORT"} else "NEUTRAL"
 
     # ------------------------------------------------------------
     # PHASE 2 — EVIDENCE / ARGUMENTS
@@ -1066,6 +1156,47 @@ def render_tower(cfg):
         if match_sample else
         "No verified historical trade records are loaded yet, so the Journal will not manufacture a directional opinion."
     )
+    indicators_reason = (
+        indicators["ema"].get("summary", "EMA cloud unavailable.")
+        if indicators["ema"].get("trend") else
+        "EMA cloud has no trend reading right now, so this agent abstains."
+    )
+    # A recent cloud flip is Andy's price-action-changing signal:
+    # surface it in the Council's reasoning, not just the panel.
+    _ema_flip = indicators["ema"].get("flip") or {}
+    if _ema_flip.get("recent"):
+        _flip_when = (
+            "on the current 1H bar"
+            if _ema_flip.get("bars_ago") == 0
+            else f"{_ema_flip.get('bars_ago')} 1H bar(s) ago"
+        )
+        indicators_reason += (
+            f" The cloud flipped to {_ema_flip.get('direction')} "
+            f"{_flip_when} — price action "
+            "is changing, so treat the current direction as fresh."
+        )
+
+    # Session-open extra weight (Andy's rule): during the first
+    # 60 minutes after a session opens, volume usually comes in
+    # the most, so the city mainly watches then — the indicators
+    # agent's vote carries extra weight (1.50 instead of 1.00)
+    # and full confidence when it has a trend. This is a priority
+    # only: outside the opens the vote still counts at normal
+    # weight, and the trend gate / Risk Vault are untouched.
+    _session_open = indicators.get("session_open") or {}
+    _in_open_window = bool(_session_open.get("in_window"))
+    _indicators_weight = 1.50 if _in_open_window else 1.00
+    _indicators_confidence = (
+        90 if _in_open_window and indicators["ema"].get("trend") in {"BULLISH", "BEARISH"}
+        else 75 if indicators["ema"].get("trend") in {"BULLISH", "BEARISH"}
+        else 40
+    )
+    if _in_open_window:
+        indicators_reason += (
+            f" This setup is inside the {_session_open.get('session')} "
+            "session-open window, when volume usually comes in most, "
+            "so this vote carries extra weight."
+        )
 
     agent_arguments = {
         "market": {"vote": market_vote, "confidence": strength_score(setup_quality), "reason": market_reason, "objection": "If the active zone fails, the continuation thesis weakens."},
@@ -1074,6 +1205,7 @@ def render_tower(cfg):
         "fvg": {"vote": fvg_vote, "confidence": max(strength_score((bullish_fvg or bearish_fvg or {}).get('strength')), strength_score((bullish_displacement or bearish_displacement or {}).get('strength'))), "reason": fvg_reason, "objection": "FVG evidence alone is not an entry trigger."},
         "risk": {"vote": risk_vote, "confidence": 90 if validation_status == "ENTRY_VALIDATED" else 20, "reason": risk_reason, "objection": "Risk approval is conditional on the deterministic validation remaining valid."},
         "journal": {"vote": journal_vote, "confidence": 70 if setup_type else 20, "reason": journal_reason, "objection": "The journal is a context/recording agent, not proof that a setup will win."},
+        "indicators": {"vote": indicators_vote, "confidence": _indicators_confidence, "reason": indicators_reason, "objection": "The EMA cloud is a trend aid, not an entry trigger — price inside the cloud means no cloud trend."},
     }
 
     for key, argument in agent_arguments.items():
@@ -1115,6 +1247,7 @@ def render_tower(cfg):
         "fvg": 1.00,
         "risk": 1.50,
         "journal": 0.75,
+        "indicators": _indicators_weight,
     }
 
     long_score = 0.0
@@ -3031,17 +3164,157 @@ def render_tower(cfg):
             demo_stats.get("recent_trades") or [],
             f"{cfg['tower_name']} · {_chart_tf} · {cfg['symbol']}",
             accent=cfg.get("lava_accent_hex", "#ffb347"),
+            levels=indicators.get("chart_levels") or [],
         )
     if _chart_fig is not None:
         st.plotly_chart(_chart_fig, use_container_width=True)
         st.caption(
             "Candles: live OANDA. Dashed lines: demo trades — amber = entry, "
-            "red = stop, green = target. Triangles mark entries, dots mark closes."
+            "red = stop, green = target. Triangles mark entries, dots mark closes. "
+            "Orange line = EMA 20, violet line = EMA 50. Violet dotted lines = daily "
+            "pivots, gold = POC, grey dotted = value-area high/low, cyan dotted = "
+            "nearest killzone high/low."
         )
     elif market_closed_mode:
         st.info("Trade chart unavailable — market closed, no live candles.")
     else:
         st.info("Trade chart unavailable — chart library not installed.")
+
+
+    # ============================================================
+    # INDICATORS — ANDY'S AIDS
+    # ============================================================
+    # Flow layout (columns + metrics + tables) so the panel can
+    # never overlap another box. EMA cloud 20/50/50, daily volume
+    # profile (POC / VAH / VAL), ICT killzone highs/lows, daily
+    # pivots — each tower's own live OANDA candles.
+    # ============================================================
+
+    st.markdown("### 🧭 INDICATORS · EMA CLOUD · VOLUME PROFILE · KILLZONES · PIVOTS")
+
+    _ema = indicators.get("ema") or {}
+    _profile = indicators.get("volume_profile") or {}
+    _pivots = indicators.get("pivots") or {}
+
+    ind_col1, ind_col2, ind_col3, ind_col4 = st.columns(4)
+    with ind_col1:
+        st.metric(
+            "EMA CLOUD 20/50/50",
+            _ema.get("trend") or "—",
+            f"EMA20 {_ema['fast']:,.1f}" if isinstance(_ema.get("fast"), (int, float)) else "—",
+        )
+    with ind_col2:
+        st.metric(
+            "POC (MOST VOLUME TODAY)",
+            f"{_profile['poc']:,.1f}" if isinstance(_profile.get("poc"), (int, float)) else "—",
+            _profile.get("method") or "",
+        )
+    with ind_col3:
+        st.metric(
+            "VALUE AREA",
+            f"{_profile['val']:,.1f} – {_profile['vah']:,.1f}" if isinstance(_profile.get("val"), (int, float)) and isinstance(_profile.get("vah"), (int, float)) else "—",
+            f"{_profile.get('bars', 0)} M15 bars today",
+        )
+    with ind_col4:
+        st.metric(
+            "DAILY PIVOT (PP)",
+            f"{_pivots['pp']:,.1f}" if isinstance(_pivots.get("pp"), (int, float)) else "—",
+            f"from {_pivots.get('source_date')}" if _pivots.get("source_date") else "",
+        )
+
+    st.caption(_ema.get("summary", ""))
+    # EMA cloud flip — Andy's price-action-changing signal. Shown
+    # as a banner, not buried in a table, when the cloud flipped
+    # direction within the last 12 1H bars.
+    _ema_flip = _ema.get("flip") or {}
+    if _ema_flip.get("recent"):
+        _flip_when = (
+            "on the current 1H bar"
+            if _ema_flip.get("bars_ago") == 0
+            else f"{_ema_flip.get('bars_ago')} 1H bar(s) ago"
+        )
+        st.warning(
+            f"⚠️ EMA CLOUD FLIP — price action changing: cloud flipped to "
+            f"{_ema_flip.get('direction')} {_flip_when}."
+        )
+    # Session-open priority window — Andy's rule: the city mainly
+    # watches during session opens, when volume usually comes in
+    # the most. Flagged here during the first 60 minutes after an
+    # open; outside the window the city still watches, and the
+    # next open is shown so Andy knows what is coming.
+    _session_open = indicators.get("session_open") or {}
+    if _session_open.get("in_window"):
+        st.success(
+            f"🔥 SESSION OPEN — {_session_open.get('session')} open window "
+            f"(first {_session_open.get('window_minutes', 60)} min after the open, "
+            f"ends {_session_open.get('window_end', '')[11:16]} Brisbane): volume "
+            "usually comes in most now — setups get extra War Council weight."
+        )
+    else:
+        _next_open = str(_session_open.get("next_open") or "")
+        _next_text = (
+            f"Next session open: {_session_open.get('next_session')} "
+            f"{_next_open[5:16].replace('T', ' ')} Brisbane."
+            if _next_open else ""
+        )
+        st.caption(
+            "Outside the session-open windows — the city is still watching, "
+            f"just without the open-window extra weight. {_next_text}"
+        )
+    st.caption(_profile.get("summary", ""))
+    st.caption(_pivots.get("summary", ""))
+
+    _kz = indicators.get("killzones") or []
+    if _kz:
+        st.write("**ICT Killzones — session high / low (price is usually drawn to these)**")
+        st.dataframe(
+            [
+                {
+                    "Session": z.get("name"),
+                    "Window": z.get("window"),
+                    "Status": z.get("status"),
+                    "High": f"{z['high']:,.1f}" if isinstance(z.get("high"), (int, float)) else "—",
+                    "Low": f"{z['low']:,.1f}" if isinstance(z.get("low"), (int, float)) else "—",
+                }
+                for z in _kz
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
+
+    _key_levels = indicators.get("key_levels") or []
+    if _key_levels:
+        st.write("**Key levels — daily pivots + POC / value area (entries validate against these; also targets)**")
+        st.dataframe(
+            [
+                {
+                    "Level": k.get("label"),
+                    "Price": f"{k['price']:,.1f}" if isinstance(k.get("price"), (int, float)) else "—",
+                    "Kind": k.get("kind"),
+                    "Use": k.get("use"),
+                }
+                for k in _key_levels
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
+
+    _liq = indicators.get("liquidity_targets") or []
+    if _liq:
+        st.write("**Liquidity targets — killzone highs/lows, nearest first**")
+        st.dataframe(
+            [
+                {
+                    "Target": t.get("label"),
+                    "Price": f"{t['price']:,.1f}" if isinstance(t.get("price"), (int, float)) else "—",
+                    "Session": t.get("session"),
+                    "Status": t.get("status"),
+                }
+                for t in _liq[:4]
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
 
 
     # ============================================================

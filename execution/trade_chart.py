@@ -81,7 +81,18 @@ def _candle_time(candle):
     return None
 
 
-def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR):
+def _ema(values, period):
+    """Classic EMA (seeded on the first value), same length as values."""
+    if not values or period < 1:
+        return []
+    k = 2.0 / (period + 1)
+    out = [values[0]]
+    for value in values[1:]:
+        out.append(value * k + out[-1] * (1.0 - k))
+    return out
+
+
+def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR, levels=None):
     """Build the candlestick + demo-trade Plotly figure.
 
     candles: list of city candle dicts (open/high/low/close, oldest
@@ -91,6 +102,11 @@ def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR):
         — e.g. demo_summary()["recent_trades"].
     title: chart title (tower name).
     accent: molten accent colour for the entry lines / up candles.
+    levels: optional indicator levels to draw — list of dicts
+        {price, label, color, dash} (daily pivots, POC / VAH /
+        VAL, killzone highs/lows from execution.indicators).
+        Levels wildly outside the candles' price range are
+        skipped, like cross-instrument trades.
 
     Returns a plotly.graph_objects.Figure, or None when there are no
     usable candles or Plotly is not installed.
@@ -269,6 +285,65 @@ def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR):
         xref="x",
         yref="y",
     )
+
+    # --- EMA cloud lines (Andy's Fast 20 / Medium 50 / Slow 50). ---
+    # Computed from the candles on screen, so the cloud you see
+    # matches the chart timeframe. The two 50s coincide, so one
+    # slow line is drawn.
+    _closes = [row[4] for row in rows]
+    _ema_fast = _ema(_closes, 20)
+    _ema_slow = _ema(_closes, 50)
+    if len(_ema_fast) >= 20:
+        fig.add_trace(
+            go.Scatter(
+                x=times, y=_ema_fast, mode="lines",
+                line=dict(color="#ff9f43", width=1.5),
+                name="EMA 20", showlegend=False,
+                hovertemplate="EMA 20 %{y:,.1f}<extra></extra>",
+            )
+        )
+    if len(_ema_slow) >= 50:
+        fig.add_trace(
+            go.Scatter(
+                x=times, y=_ema_slow, mode="lines",
+                line=dict(color="#9d7bff", width=1.5),
+                name="EMA 50", showlegend=False,
+                hovertemplate="EMA 50 %{y:,.1f}<extra></extra>",
+            )
+        )
+
+    # --- Indicator levels (daily pivots, POC / VAH / VAL, nearest
+    # killzone highs/lows). Same scale guard as the trade lines:
+    # a level wildly outside the candles on screen is skipped.
+    for level in levels or []:
+        _price = _float(level.get("price"))
+        if _price is None:
+            continue
+        if _hi > 0 and (_price > _hi * 5.0 or _price < _lo / 5.0):
+            continue
+        _label = str(level.get("label") or "")
+        _colour = str(level.get("color") or "#b388ff")
+        _dash = str(level.get("dash") or "dash")
+        fig.add_shape(
+            type="line",
+            x0=first_time,
+            x1=last_time,
+            y0=_price,
+            y1=_price,
+            line=dict(color=_colour, width=1, dash=_dash),
+            xref="x",
+            yref="y",
+        )
+        fig.add_annotation(
+            x=last_time,
+            y=_price,
+            text=f"{_label} {_price:,.1f}",
+            showarrow=False,
+            xanchor="right",
+            yanchor="bottom",
+            font=dict(color=_colour, size=9),
+            bgcolor="rgba(0,0,0,0.55)",
+        )
 
     fig.update_layout(
         title=dict(text=title, font=dict(color=TEXT_COLOUR, size=14)),
