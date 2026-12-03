@@ -43,10 +43,10 @@ in any copies or substantial portions.
   not change. US100 trades nearly 24h: OANDA US Nas 100 Sun–Fri
   17:01–15:59 Chicago time — in Brisbane, roughly Mon 09:01 to
   Sat 07:59, daily break roughly 07:59–09:01.
-- **Agents** (`agents/`) — market structure (4H / 1H / 5M), liquidity sweeps,
+- **Agents** (`agents/`) — market structure (4H / 1H / 15M), liquidity sweeps,
   displacement, fair value gaps (FVG) and FVG retests, key levels, trend
   alignment, look-ahead scenarios, historical pattern matching and trade study.
-- **Hard gates** — a trade can only be approved when 4H + 1H + 5M trends all
+- **Hard gates** — a trade can only be approved when 4H + 1H + 15M trends all
   agree, price is at a valid higher-timeframe zone, it reacts from a required
   key level, and at least 2 confirmations are present.
 - **War Council** (`app.py`) — the seven agents vote with weighted evidence;
@@ -362,7 +362,7 @@ them in an **INDICATORS** panel plus on the trade chart:
   (SHORT vote); inside it is neutral. The cloud trend is a
   **trend-confirmation vote in the War Council** (weight 1.00, same
   as the other supporting agents) — it can add conviction but can
-  never override the trend gate (4H + 1H + 5M must agree) or the Risk
+  never override the trend gate (4H + 1H + 15M must agree) or the Risk
   Vault hard gate.
 - **EMA cloud flip — price action changing.** When the cloud flips
   direction — EMA 20 crossing EMA 50, long-to-short or short-to-long
