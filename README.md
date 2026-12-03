@@ -285,9 +285,26 @@ renders.
 
 **Demo only — no real orders, ever.** When the city is ON and the Final
 Decision returns `TRADE_APPROVED`, the plan is recorded as a demo trade in
-`data/demo_trades.csv` and shown in the dashboard ("DEMO TRADING" panel,
-with totals, win rate and average R). While the city is OFF, nothing is
-recorded even on `TRADE_APPROVED` — see "City on/off switch" above.
+the tower's own log — `data/demo_trades.csv` (Nasdaq) or
+`data/demo_trades_xauusd.csv` (gold) — and shown in the dashboard
+("DEMO TRADING" panel, with totals, win rate and average R). While the
+city is OFF, nothing is recorded even on `TRADE_APPROVED` — see "City
+on/off switch" above.
+
+**One log per tower, enforced in code.** Each tower passes its own log
+file and symbol (`US100` / `XAU/USD`) explicitly to the demo recorder,
+and the recorder only counts, updates and charts rows of that tower's
+symbol. This matters because Streamlit runs each visitor session in its
+own thread in one process: the original code pointed one shared module
+global at "the current tower's log", and on 2026-12-03 two sessions
+racing wrote a Nasdaq plan (DEMO-001, `LIVE_OANDA_US100`, ~27k prices)
+into the gold log, where a $3,731 gold bid instantly closed it -1R and
+its lines squashed the gold chart. The fix also refuses to close a
+trade against a price more than 2x from its entry, and the chart
+skips any trade more than 5x outside its candles' price range, so a
+stray cross-instrument row can never corrupt a tower's counts or
+chart again. A stray row already in a deployed log is ignored by
+that tower (not counted, not closed, not drawn) rather than deleted.
 
 Log format (`data/demo_trades.csv`):
 

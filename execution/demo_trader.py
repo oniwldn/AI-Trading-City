@@ -113,20 +113,71 @@ def session_for_time(brisbane_dt):
     return "Closed"  # 07:00-09:00 Brisbane
 
 
-def _read_rows():
-    """Read all demo-trade rows; return [] if the log is missing."""
-    if not DEMO_TRADES_PATH.exists():
+def _resolve_path(log_path=None):
+    """Log file to use: explicit path, else the module default.
+
+    The combined dashboard must NEVER rely on the module-global
+    DEMO_TRADES_PATH being pointed at the right file: Streamlit
+    runs each visitor session in its own thread in one process,
+    so two sessions rendering different towers at the same time
+    used to race on that one shared global — a Nasdaq plan got
+    written into the gold log (2026-12-03: DEMO-001, source
+    LIVE_OANDA_US100, in data/demo_trades_xauusd.csv, then
+    instantly closed -1R when the gold price was checked against
+    a ~27k stop). Callers pass log_path explicitly; the global
+    stays only as the default for single-tower callers (main.py).
+    """
+    if log_path is None:
+        return DEMO_TRADES_PATH
+    return Path(log_path)
+
+
+def _rows_for_symbol(rows, symbol=None):
+    """Rows belonging to one instrument, or all rows when unfiltered.
+
+    A row belongs to a tower when its recorded symbol matches
+    (e.g. "US100" for Nasdaq, "XAU/USD" for gold). Rows recorded
+    under another symbol — e.g. a Nasdaq row that leaked into the
+    gold log during the 2026-12-03 race — are ignored by that
+    tower's counts, updates and chart, never deleted here.
+    """
+    if symbol is None:
+        return list(rows)
+    wanted = str(symbol).strip().upper()
+    return [
+        row for row in rows
+        if str(row.get("symbol") or "").strip().upper() == wanted
+    ]
+
+
+def _read_rows(log_path=None, symbol=None):
+    """Read demo-trade rows; return [] if the log is missing."""
+    path = _resolve_path(log_path)
+    if not path.exists():
         return []
-    with DEMO_TRADES_PATH.open(
+    with path.open(
+        "r", encoding="utf-8", newline=""
+    ) as handle:
+        rows = list(csv.DictReader(handle))
+    return _rows_for_symbol(rows, symbol)
+
+
+def _read_all_rows(log_path=None):
+    """Read every row in a log, unfiltered (for rewriting)."""
+    path = _resolve_path(log_path)
+    if not path.exists():
+        return []
+    with path.open(
         "r", encoding="utf-8", newline=""
     ) as handle:
         return list(csv.DictReader(handle))
 
 
-def _write_rows(rows):
+def _write_rows(rows, log_path=None):
     """Rewrite the whole log (creates data/ and the header)."""
-    DEMO_TRADES_PATH.parent.mkdir(parents=True, exist_ok=True)
-    with DEMO_TRADES_PATH.open(
+    path = _resolve_path(log_path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open(
         "w", encoding="utf-8", newline=""
     ) as handle:
         writer = csv.DictWriter(handle, fieldnames=DEMO_FIELDS)
@@ -148,7 +199,8 @@ def _float(value):
 # RECORD A DEMO TRADE
 # ============================================================
 
-def record_demo_trade(trade_plan, source="SIMULATED", symbol=None):
+def record_demo_trade(trade_plan, source="SIMULATED", symbol=None,
+                      log_path=None):
     """
     Record one approved trade plan as a DEMO (paper) trade.
 
@@ -157,6 +209,14 @@ def record_demo_trade(trade_plan, source="SIMULATED", symbol=None):
     direction, setup_type, setup_quality, entry, stop, target,
     risk_reward, risk_amount, position_size. `symbol` overrides the
     default NQ1! (e.g. the feed's own symbol when MT5 is the source).
+
+    `log_path` is the exact log file to write (the combined
+    dashboard passes its tower's own file — never rely on the
+    shared module global, which races across Streamlit sessions).
+    The open-trade and same-plan guards only consider rows of
+    this symbol, so a stray row from another instrument can
+    never block this tower. Rows of other symbols already in
+    the file are preserved untouched on rewrite.
 
     Returns (trade_id, "recorded") on success, or
     (None, reason) when nothing was recorded — e.g. a demo trade
@@ -180,7 +240,8 @@ def record_demo_trade(trade_plan, source="SIMULATED", symbol=None):
     if entry == stop:
         return None, "entry equals stop (zero risk distance)"
 
-    rows = _read_rows()
+    all_rows = _read_all_rows(log_path)
+    rows = _rows_for_symbol(all_rows, symbol)
 
     for row in rows:
         if row.get("status") == "OPEN":
@@ -222,7 +283,7 @@ def record_demo_trade(trade_plan, source="SIMULATED", symbol=None):
     utc_now, brisbane_now = _now()
     trade_id = f"DEMO-{len(rows) + 1:03d}"
 
-    rows.append(
+    all_rows.append(
         {
             "trade_id": trade_id,
             "mode": "DEMO",
@@ -253,7 +314,7 @@ def record_demo_trade(trade_plan, source="SIMULATED", symbol=None):
         }
     )
 
-    _write_rows(rows)
+    _write_rows(all_rows, log_path)
     return trade_id, "recorded"
 
 
@@ -261,7 +322,8 @@ def record_demo_trade(trade_plan, source="SIMULATED", symbol=None):
 # UPDATE OPEN DEMO TRADES
 # ============================================================
 
-def update_demo_trades(current_price, timestamp=None):
+def update_demo_trades(current_price, timestamp=None, log_path=None,
+                       symbol=None):
     """
     Check every OPEN demo trade against the current bid price.
 
@@ -269,6 +331,16 @@ def update_demo_trades(current_price, timestamp=None):
            price <= stop   -> LOSS (-1R)
     SHORT: price <= target -> WIN (+risk_reward R)
            price >= stop   -> LOSS (-1R)
+
+    `log_path` is the exact log file (see record_demo_trade).
+    `symbol` limits updates to this tower's own trades. Price-scale
+    guard: a trade is never closed when the price is more than
+    2x away from its entry — that means the price belongs to a
+    different instrument (2026-12-03: a ~27k Nasdaq trade sitting
+    in the gold log was instantly closed -1R by a $3,731 gold bid,
+    7.3x away; a real price for the same instrument never moves
+    2x from a same-day entry). Rows of other symbols are left
+    untouched.
 
     Returns a list of the trades closed by this update
     (each as a dict), or [] when nothing closed.
@@ -283,12 +355,17 @@ def update_demo_trades(current_price, timestamp=None):
         utc_now = str(timestamp)
         brisbane_now = utc_now
 
-    rows = _read_rows()
+    rows = _read_all_rows(log_path)
     closed = []
     changed = False
 
     for row in rows:
         if row.get("status") != "OPEN":
+            continue
+        if symbol is not None and (
+            str(row.get("symbol") or "").strip().upper()
+            != str(symbol).strip().upper()
+        ):
             continue
 
         direction = str(row.get("direction") or "").upper()
@@ -298,6 +375,11 @@ def update_demo_trades(current_price, timestamp=None):
         risk_reward = _float(row.get("risk_reward")) or 3.0
 
         if entry is None or stop is None or target is None:
+            continue
+
+        # Price-scale guard: never close a trade against a price
+        # from another instrument's scale (see docstring above).
+        if entry > 0 and (price < entry / 2.0 or price > entry * 2.0):
             continue
 
         outcome = None
@@ -326,7 +408,7 @@ def update_demo_trades(current_price, timestamp=None):
         changed = True
 
     if changed:
-        _write_rows(rows)
+        _write_rows(rows, log_path)
 
     return closed
 
@@ -335,15 +417,20 @@ def update_demo_trades(current_price, timestamp=None):
 # SUMMARY (FOR THE DASHBOARD)
 # ============================================================
 
-def demo_summary(current_price=None):
+def demo_summary(current_price=None, log_path=None, symbol=None):
     """
     Summary of the demo-trade log, for display.
+
+    `log_path` is the exact log file and `symbol` limits the
+    summary to this tower's own trades — a stray row from another
+    instrument (e.g. the 2026-12-03 Nasdaq row in the gold log)
+    is not counted, not listed and not drawn on the chart.
 
     Returns a dict with counts, win rate and average R over
     closed trades, total R, and the open trades (with their
     current unrealised R when a price is supplied).
     """
-    rows = _read_rows()
+    rows = _read_rows(log_path=log_path, symbol=symbol)
     price = _float(current_price)
 
     closed = [r for r in rows if r.get("status") in (

@@ -135,6 +135,15 @@ def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR):
     )
 
     # --- Demo trades, most recent first (dedupe by trade_id). ---
+    # Scale guard: skip any trade whose entry is wildly outside
+    # the candles on screen (more than 5x above the highest high
+    # or below the lowest low). That is a trade from another
+    # instrument's price scale — on 2026-12-03 a ~27k Nasdaq
+    # trade leaked into the gold chart and squashed the $3,731
+    # candles to the bottom of a 5,000–25,000 axis. A real trade
+    # for this tower always sits inside its own candle range.
+    _hi = max(row[2] for row in rows)
+    _lo = min(row[3] for row in rows)
     seen = set()
     drawn = 0
     for trade in trades or []:
@@ -148,6 +157,8 @@ def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR):
         stop = _float(trade.get("stop"))
         target = _float(trade.get("target"))
         if entry is None or stop is None or target is None:
+            continue
+        if _hi > 0 and (entry > _hi * 5.0 or entry < _lo / 5.0):
             continue
         opened = _parse_time(trade.get("opened_at_utc"))
         closed = _parse_time(trade.get("closed_at_utc"))

@@ -281,7 +281,16 @@ def render_tower(cfg):
     import agents.execution_engine as _execution_engine
     import agents.key_level_engine as _key_level_engine
     import agents.reaction_structure_engine as _reaction_engine
-    import execution.demo_trader as _demo_trader
+
+    # This tower's own demo log, passed explicitly to every
+    # demo-trader call below. NEVER point the shared
+    # execution.demo_trader module global at it: Streamlit runs
+    # each visitor session in its own thread in one process, so
+    # mutating that one global per tower raced across sessions —
+    # on 2026-12-03 a Nasdaq plan (DEMO-001, LIVE_OANDA_US100)
+    # was written into the gold log and instantly closed -1R by
+    # a $3,731 gold bid against a ~27k stop. Explicit log_path
+    # + symbol on every call makes the towers independent.
 
     # --- Per-tower calibration (strategy rules unchanged) ---
     _setup_engine.ZONE_BUFFER = cfg["zone_buffer"]
@@ -298,7 +307,9 @@ def render_tower(cfg):
     _key_level_engine.MARKET = cfg["market"]
     _reaction_engine.MARKET = cfg["market"]
     _reaction_engine.SYMBOL = cfg["mt5_symbol"]
-    _demo_trader.DEMO_TRADES_PATH = PROJECT_ROOT / "data" / cfg["demo_log"]
+
+    _demo_log_path = PROJECT_ROOT / "data" / cfg["demo_log"]
+    _demo_symbol = cfg["symbol"]  # "US100" Nasdaq, "XAU/USD" gold
 
     # Master on/off switch (data/city_state.json). OFF by default:
     # the city watches live prices but records no new demo trades
@@ -456,6 +467,7 @@ def render_tower(cfg):
             final_decision.get("trade_plan") or {},
             source=cfg["get_demo_source"](),
             symbol=snapshot.get("symbol"),
+            log_path=_demo_log_path,
         )
 
     demo_price = (
@@ -463,9 +475,15 @@ def render_tower(cfg):
     )
 
     if demo_price is not None:
-        demo_closed = update_demo_trades(demo_price)
+        demo_closed = update_demo_trades(
+            demo_price, log_path=_demo_log_path, symbol=_demo_symbol
+        )
 
-    demo_stats = demo_summary(current_price=demo_price)
+    demo_stats = demo_summary(
+        current_price=demo_price,
+        log_path=_demo_log_path,
+        symbol=_demo_symbol,
+    )
 
 
     # HELPERS
