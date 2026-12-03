@@ -404,6 +404,28 @@ def run_command_centre():
                 f"{closed_trade['close_reason']})"
             )
 
+    # Andy-directed pending orders (2026-12-04, "tell the city
+    # when to trade"): a pending order at a key level fills as a
+    # paper trade the moment the live price touches the level.
+    # Demo only — never a real order. Only while the city is ON.
+    if city_on and isinstance(demo_price, (int, float)):
+        try:
+            from execution.pending_orders import check_pending_orders
+
+            _po_filled = check_pending_orders(
+                demo_price, symbol=None, log_path=None,
+                demo_source="SIMULATED",
+            )
+            for _filled in _po_filled:
+                if _filled.get("status") == "filled":
+                    print(
+                        f"Pending order "
+                        f"{_filled['order'].get('id')} filled: "
+                        f"{_filled['trade_id']}"
+                    )
+        except Exception as _po_exc:
+            print(f"Pending orders check skipped: {_po_exc}")
+
     demo_stats = demo_summary(current_price=demo_price)
     print(
         f"Demo log: {demo_stats['total']} total · "
