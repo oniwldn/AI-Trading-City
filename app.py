@@ -482,6 +482,9 @@ def render_tower(cfg):
             "pivots": {"pp": None, "r1": None, "r2": None,
                        "s1": None, "s2": None, "source_date": None,
                        "summary": "Daily pivots unavailable — market closed."},
+            "previous": {"pdh": None, "pdl": None, "pwh": None, "pwl": None,
+                         "pd_source": None, "pw_source": None,
+                         "summary": "Previous day/week levels unavailable — market closed."},
             "key_levels": [],
             "liquidity_targets": [],
             "chart_levels": [],
@@ -509,6 +512,9 @@ def render_tower(cfg):
                 "pivots": {"pp": None, "r1": None, "r2": None,
                            "s1": None, "s2": None, "source_date": None,
                            "summary": "Daily pivots unavailable."},
+                "previous": {"pdh": None, "pdl": None, "pwh": None, "pwl": None,
+                             "pd_source": None, "pw_source": None,
+                             "summary": "Previous day/week levels unavailable."},
                 "key_levels": [],
                 "liquidity_targets": [],
                 "chart_levels": [],
@@ -1104,6 +1110,7 @@ def render_tower(cfg):
                     f"EMA cloud flip: {('FLIPPED TO ' + str((indicators['ema'].get('flip') or {}).get('direction')) + (' on the current 1H bar' if (indicators['ema'].get('flip') or {}).get('bars_ago') == 0 else ' ' + str((indicators['ema'].get('flip') or {}).get('bars_ago')) + ' 1H bar(s) ago') + ' — PRICE ACTION CHANGING') if (indicators['ema'].get('flip') or {}).get('recent') else 'no recent flip'}",
                     f"Volume profile: {indicators['volume_profile'].get('summary', '—')}",
                     f"Daily pivots: {indicators['pivots'].get('summary', '—')}",
+                    f"Previous day/week: {indicators['previous'].get('summary', '—')}",
                     f"Key levels: {', '.join(str(k.get('label')) + ' ' + format(k.get('price'), ',.1f') for k in indicators.get('key_levels') or []) or 'NONE'}",
                     f"Nearest liquidity targets: {', '.join(str(t.get('label')) + ' ' + format(t.get('price'), ',.1f') for t in (indicators.get('liquidity_targets') or [])[:3]) or 'NONE'}",
                     "EMA cloud is a confirmation vote only — the trend gate and Risk Vault still decide",
@@ -3209,7 +3216,8 @@ def render_tower(cfg):
             "red = stop, green = target. Triangles mark entries, dots mark closes. "
             "Orange line = EMA 20, violet line = EMA 50. Violet dotted lines = daily "
             "pivots, gold = POC, grey dotted = value-area high/low, cyan dotted = "
-            "nearest killzone high/low."
+            "nearest killzone high/low, off-white = previous day high/low (PDH/PDL), "
+            "light blue = previous week high/low (PWH/PWL)."
         )
     elif market_closed_mode:
         st.info("Trade chart unavailable — market closed, no live candles.")
@@ -3299,6 +3307,7 @@ def render_tower(cfg):
         )
     st.caption(_profile.get("summary", ""))
     st.caption(_pivots.get("summary", ""))
+    st.caption(indicators.get("previous", {}).get("summary", ""))
 
     _kz = indicators.get("killzones") or []
     if _kz:
@@ -3311,6 +3320,7 @@ def render_tower(cfg):
                     "Status": z.get("status"),
                     "High": f"{z['high']:,.1f}" if isinstance(z.get("high"), (int, float)) else "—",
                     "Low": f"{z['low']:,.1f}" if isinstance(z.get("low"), (int, float)) else "—",
+                    "Range": f"{z['range']:,.1f}" if isinstance(z.get("range"), (int, float)) else "—",
                 }
                 for z in _kz
             ],
