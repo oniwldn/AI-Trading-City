@@ -621,6 +621,24 @@ The lost trade was restored as CLOSED_LOSS −1.0R STOP_HIT
 RECONSTRUCTED in its source field. It belongs in the Week 1
 journal record for the Saturday coaching review.
 
+### Demo-log sync fix (2026-12-04 — display only)
+
+On 2026-12-04 the dashboard showed phantom demo trades (Nasdaq LONGs
+around 24,884–25,017, a 2.0R win, a gold SHORT at 3,825.35) that never
+existed in this repo: the app rendered the container's local log files
+verbatim, and the once-per-process GitHub sync marked itself done
+*before* running, so one failed fetch at startup poisoned that process
+for its life and the stale local file rendered with no warning. The fix:
+the app deletes the local demo logs at process start, re-syncs from
+GitHub on every render (at most every 5 minutes), retries on failure,
+and shows a visible "⚠️ DEMO LOG STALE — last sync failed HH:MM"
+banner instead of presenting unverified rows. A failed fetch is now
+reported as a failure, not as "no remote log" (`fetch_remote_csv`
+returns None only on HTTP 404 and raises on other errors). A price
+sanity guard also flags a tower bid more than 2% from the last good bid
+("⚠️ PRICE LOOKS STALE") — display only, it never blocks trading.
+No trading logic changed.
+
 Rules:
 
 - One demo trade open at a time. A second plan is not recorded while
