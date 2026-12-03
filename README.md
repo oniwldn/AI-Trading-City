@@ -466,7 +466,7 @@ trade_id,mode,opened_at_utc,opened_at_brisbane,session,symbol,direction,setup_ty
 DEMO-001,DEMO,2026-12-03T06:05:33+00:00,2026-12-03T16:05:33+10:00,Asia,NQ1!,LONG,LIQUIDITY_SWEEP,HIGH,24810,24760,24960,3,20.0,1000.0,CLOSED_WIN,2026-12-03T06:05:33+00:00,2026-12-03T16:05:33+10:00,24960,3.0,TARGET_HIT,SIMULATED
 ```
 
-### Persistent demo log (bulletproof — added 2026-12-03)
+### Persistent demo log (hardened 2026-12-03 — see History below)
 
 The log files live in this repo (`data/demo_trades.csv`,
 `data/demo_trades_xauusd.csv`) and the repo is the source of truth
@@ -477,12 +477,23 @@ The log files live in this repo (`data/demo_trades.csv`,
   file, so a fresh deploy starts from the last saved log instead
   of an empty one.
 - **On every write** (a trade recorded or closed) a hook pushes the
-  merged log back to the repo via the GitHub Contents API, in a
-  background thread so a slow network never stalls the page.
+  merged log back to the repo via the GitHub Contents API,
+  synchronously, with up to 3 attempts (1s, 2s backoff) and a
+  read-back verification that every local trade is present in the
+  repo afterwards. A push that cannot be verified reports failure
+  — it never claims success on an unverified write.
+- **Writes are serialised:** a process-wide lock spans each
+  read-modify-write in `execution/demo_trader.py`, so two
+  Streamlit sessions approving at the same moment cannot
+  overwrite each other's rows.
 - **Merge, never overwrite:** local and remote rows are unioned by
   `trade_id` (a CLOSED row wins over an OPEN row for the same id),
   so one session can never wipe another session's trade, and each
   tower pushes only its own file.
+- **A failed push is visible and retried:** the dashboard shows
+  the persist status under each tower's DEMO TRADING panel and
+  retries a failed push on the next render, so a transient GitHub
+  blip no longer means a silently lost trade.
 
 **One thing Andy must add for this to work end to end:** a GitHub
 token in Streamlit Secrets. Without it the app can still *read* the
@@ -498,15 +509,37 @@ GITHUB_TOKEN = "<his fine-grained PAT>"
 repo (Contents: Read and write on `oniwldn/AI-Trading-City`),
 straight double quotes like `OANDA_API_TOKEN`. Then reboot the app.
 The dashboard shows a line under each tower's DEMO TRADING panel:
-"💾 Demo log saved to GitHub" once the token is present, or a
-warning while it is local-only. The token is never written to the
-repo, never logged, never printed.
+"💾 Demo log saved to GitHub" once the token is present and the
+last push verified, a "⚠️ Demo log NOT saved to GitHub yet"
+warning while a push has failed and is being retried, or a
+local-only warning while no token is set. The token is never
+written to the repo, never logged, never printed.
 
 History: on 2026-12-03 the log lived only in Streamlit's
 per-deployment storage and a wake from sleep wiped it — the first
 real demo trade, DEMO-001 (Nasdaq LONG 21:02, entry 27213.6, closed
 −1.0R STOP_HIT), vanished from the dashboard. Andy chose a fresh
 start rather than restoring it, so both logs start at 0 trades.
+
+The same day the first version of this persistent log lost a
+second trade: a Nasdaq SHORT approved at 23:01 (entry 27033.5,
+stop 27039.565, target 27014.31, FVG_RETEST, 6/6 SHORT 80%) was
+never recorded, while the gold LONG from the same minute landed.
+Diagnosis (reproduced with mocked HTTP, no network): the push ran
+fire-and-forget in a daemon thread with failures swallowed; three
+concrete bugs — (1) the up-to-date check compared raw strings, so
+an empty local read against a CRLF remote reported "already up to
+date" while pushing nothing; (2) no write lock, so 8 concurrent
+writes kept 1 of 8 rows; (3) only 409s were retried, so a single
+transient GitHub 500 ended the push silently. The fix (same day):
+synchronous verified pushes with retries on any failure, a
+write lock across each read-modify-write, an empty-read guard, and
+a visible persist status with retry-on-render in the dashboard.
+The lost trade was restored as CLOSED_LOSS −1.0R STOP_HIT
+(close = stop 27039.565, breach verified: M15 23:00–23:15 high
+27156.3, live bid 27149.2 observed 23:14), clearly marked
+RECONSTRUCTED in its source field. It belongs in the Week 1
+journal record for the Saturday coaching review.
 
 Rules:
 
