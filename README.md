@@ -458,6 +458,38 @@ no rule — it only shows what the city already computes:
   highs/lows and previous day/week highs/lows above and below
   price (3 each), the levels price could run to and sweep.
 
+## NEWS — high-impact economic calendar (display only, added 2026-12-04)
+
+A collapsed **OPEN NEWS · HIGH-IMPACT EVENTS** dropdown sits directly
+above the KEY ZONES panel on each tower (same shared calendar on both).
+It changes nothing about trading — no gate, no vote, no rule — it only
+shows what is coming, so the city (and Andy) are never blind-sided by
+a CPI or NFP print:
+
+- **Source:** Forex Factory's free weekly calendar XML
+  (`nfs.faireconomy.media/ff_calendar_thisweek.xml`, no API key).
+  The forexfactory.com host is Cloudflare-blocked from the server
+  and the cdn-nfs host does not answer — verified live 2026-12-04.
+  Feed times are UTC (verified: NFP reads 1:30pm = 8:30am US Eastern)
+  and are converted to Brisbane time for display.
+- **High-impact USD only** — CPI, Core CPI, PPI, NFP, unemployment,
+  GDP, FOMC decisions/minutes, Fed speakers, retail sales, ISM. No
+  medium/low clutter. Upcoming events for the next 48 hours, plus
+  today's already-released events marked RELEASED. Forecast and
+  previous shown where the feed provides them.
+- **Warning banner (always visible, above the dropdown):** when a
+  high-impact event is within 30 minutes either side of now —
+  "⚠️ HIGH-IMPACT NEWS — Non-Farm Employment Change in 25 min —
+  expect volatility."
+- **Caching / failure:** the feed is fetched at most every 30 minutes
+  (in-process cache); a failed fetch serves the cache while it is
+  under an hour old, then the manual file `data/news_events.csv`
+  (hand-maintained, header-only unless Andy adds a row), and
+  otherwise shows "news feed unavailable" — never a crash, never
+  stale events presented as current. Whether the city should avoid
+  trading into news is a separate decision for Andy, not this build.
+  Module: `execution/news_calendar.py` (stdlib only).
+
 ## Demo trading (paper)
 
 **Demo only — no real orders, ever.** When the city is ON and the Final
