@@ -434,6 +434,30 @@ them in an **INDICATORS** panel plus on the trade chart:
   double top argues against new LONGs, a double bottom against new
   SHORTs. It never flips the vote to the other side.
 
+## KEY ZONES dropdown (above INDICATORS — display only)
+
+A collapsed **OPEN KEY ZONES** dropdown sits directly above the
+INDICATORS panel on each tower, gathering the levels that matter
+in one place. It changes nothing about trading — no gate, no vote,
+no rule — it only shows what the city already computes:
+
+- **Fair Value Gaps — 1H / 4H**, Nephew_Sam_ style: the same
+  3-candle gap the FVG detector finds (candle 1 high < candle 3
+  low = bullish, candle 1 low > candle 3 high = bearish), most
+  recent 3 open or inverted per timeframe, last **100 bars** per
+  timeframe. A gap fills only when a candle **closes** through
+  it — a wick touching it does not fill it. A closed-through zone
+  flips to an **iFVG** (support ↔ resistance) and stays listed
+  with its flipped role; a zone price closes back through is
+  filled and removed from the list. Each row shows timeframe,
+  direction, zone bounds, size, strength, status (OPEN / iFVG),
+  role, and distance from current price.
+- **High-volume levels** — today's POC / VAH / VAL from the
+  volume profile, with distance from current price.
+- **Potential liquidity sweep zones** — the nearest killzone
+  highs/lows and previous day/week highs/lows above and below
+  price (3 each), the levels price could run to and sweep.
+
 ## Demo trading (paper)
 
 **Demo only — no real orders, ever.** When the city is ON and the Final
