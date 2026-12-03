@@ -198,6 +198,24 @@ try:
     from execution.indicators import analyze_indicators
 except Exception:  # pragma: no cover - indicators module missing
     analyze_indicators = None
+# News calendar is optional at import time too: the tower must never
+# fail to render because the news feed or module is missing. The feed
+# is Forex Factory's free weekly calendar (no key); times are UTC in
+# the feed and converted to Brisbane inside the module.
+try:
+    from execution.news_calendar import (
+        BRISBANE_TZ,
+        get_high_impact_events,
+        next_event_within,
+        past_today,
+        upcoming_high_impact,
+    )
+except Exception:  # pragma: no cover - news module missing
+    BRISBANE_TZ = None
+    get_high_impact_events = None
+    next_event_within = None
+    past_today = None
+    upcoming_high_impact = None
 # Trade-history learning is optional at import time too: it only
 # reads history CSVs and displays what was learned. The tower must
 # never fail to render because the learning module is missing, and
@@ -3671,6 +3689,103 @@ def render_tower(cfg):
         st.info("Trade chart unavailable — market closed, no live candles.")
     else:
         st.info("Trade chart unavailable — chart library not installed.")
+    # ============================================================
+    # NEWS — HIGH-IMPACT ECONOMIC CALENDAR (DISPLAY-ONLY)
+    # ============================================================
+    # Forex Factory weekly calendar (free, no key): high-impact USD
+    # events only — CPI, NFP, FOMC, that sort of thing — shown in
+    # Brisbane time. No rule, gate or vote reads this; the city never
+    # avoids or takes a trade because of news unless Andy explicitly
+    # asks for that later (Saturday decision, not this build).
+    # ============================================================
+
+    _news = None
+    if get_high_impact_events is not None:
+        try:
+            _news = get_high_impact_events(PROJECT_ROOT)
+        except Exception:
+            _news = None
+
+    # Warning banner — always visible, like the EMA flip banner:
+    # a high-impact event within 30 minutes either side of now.
+    if _news is not None and _news.get("events") and next_event_within is not None:
+        try:
+            _news_hit = next_event_within(_news["events"], datetime.now(timezone.utc), minutes=30)
+        except Exception:
+            _news_hit = None
+        if _news_hit is not None:
+            _news_ev, _news_mins = _news_hit
+            if _news_mins >= 0:
+                st.warning(
+                    f"⚠️ HIGH-IMPACT NEWS — {_news_ev['title']} in {_news_mins} min — expect volatility."
+                )
+            else:
+                st.warning(
+                    f"⚠️ HIGH-IMPACT NEWS — {_news_ev['title']} released {abs(_news_mins)} min ago — expect volatility."
+                )
+
+    with st.expander("OPEN NEWS · HIGH-IMPACT EVENTS", expanded=False):
+        if _news is None:
+            st.caption("News calendar unavailable right now — the tower is unaffected.")
+        elif _news.get("source") == "unavailable":
+            st.caption("High-impact news feed unavailable — no events to show; try again later.")
+        else:
+            _news_now = datetime.now(timezone.utc)
+            _news_upcoming = upcoming_high_impact(_news["events"], _news_now, hours=48) if upcoming_high_impact else []
+            _news_done = past_today(_news["events"], _news_now) if past_today else []
+            if _news_upcoming:
+                st.write("**Coming up — next 48 hours (Brisbane time)**")
+                st.dataframe(
+                    [
+                        {
+                            "When (Brisbane)": _e["when_brisbane"].strftime("%a %d %b %H:%M"),
+                            "Event": _e["title"],
+                            "Currency": _e.get("country") or "USD",
+                            "Forecast": _e.get("forecast") or "—",
+                            "Previous": _e.get("previous") or "—",
+                        }
+                        for _e in _news_upcoming
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            else:
+                st.caption("No high-impact USD events in the next 48 hours.")
+            if _news_done:
+                st.write("**Already released today**")
+                st.dataframe(
+                    [
+                        {
+                            "When (Brisbane)": _e["when_brisbane"].strftime("%a %d %b %H:%M"),
+                            "Event": _e["title"],
+                            "Currency": _e.get("country") or "USD",
+                            "Forecast": _e.get("forecast") or "—",
+                            "Previous": _e.get("previous") or "—",
+                            "Status": "RELEASED",
+                        }
+                        for _e in _news_done
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+            _news_src = {
+                "feed": "Forex Factory weekly calendar",
+                "feed-cache": "Forex Factory weekly calendar (cached)",
+                "manual": "manual file data/news_events.csv",
+            }.get(_news.get("source"), "unavailable")
+            _news_fetched = ""
+            try:
+                _news_fetched = datetime.fromtimestamp(_news["fetched_at"], tz=timezone.utc).astimezone(BRISBANE_TZ).strftime("%a %d %b %H:%M")
+            except Exception:
+                _news_fetched = ""
+            st.caption(
+                f"Source: {_news_src} · high-impact USD only (CPI, NFP, FOMC, PPI, GDP, retail sales, ISM) · "
+                f"fetched {_news_fetched} Brisbane"
+                + (" · STALE — showing the last good fetch" if _news.get("stale") else "")
+                + ". Display only — news never changes a trade on its own."
+            )
+
+
     # ============================================================
     # KEY ZONES — FVGs (1H/4H), high-volume levels, potential
     # liquidity sweep zones. Display-only: no gate, no vote, no
