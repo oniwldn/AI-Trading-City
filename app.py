@@ -3576,163 +3576,163 @@ def render_tower(cfg):
     # pivots — each tower's own live OANDA candles.
     # ============================================================
 
-    st.markdown("### 🧭 INDICATORS · EMA CLOUD · VOLUME PROFILE · KILLZONES · PIVOTS · CHART PATTERNS")
+    with st.expander("OPEN INDICATORS", expanded=False):
 
-    _ema = indicators.get("ema") or {}
-    _profile = indicators.get("volume_profile") or {}
-    _pivots = indicators.get("pivots") or {}
+        _ema = indicators.get("ema") or {}
+        _profile = indicators.get("volume_profile") or {}
+        _pivots = indicators.get("pivots") or {}
 
-    ind_col1, ind_col2, ind_col3, ind_col4 = st.columns(4)
-    with ind_col1:
-        st.metric(
-            "EMA CLOUD 20/50/50",
-            _ema.get("trend") or "—",
-            f"EMA20 {_ema['fast']:,.1f}" if isinstance(_ema.get("fast"), (int, float)) else "—",
-        )
-    with ind_col2:
-        st.metric(
-            "POC (MOST VOLUME TODAY)",
-            f"{_profile['poc']:,.1f}" if isinstance(_profile.get("poc"), (int, float)) else "—",
-            _profile.get("method") or "",
-        )
-    with ind_col3:
-        st.metric(
-            "VALUE AREA",
-            f"{_profile['val']:,.1f} – {_profile['vah']:,.1f}" if isinstance(_profile.get("val"), (int, float)) and isinstance(_profile.get("vah"), (int, float)) else "—",
-            f"{_profile.get('bars', 0)} M15 bars today",
-        )
-    with ind_col4:
-        st.metric(
-            "DAILY PIVOT (PP)",
-            f"{_pivots['pp']:,.1f}" if isinstance(_pivots.get("pp"), (int, float)) else "—",
-            f"from {_pivots.get('source_date')}" if _pivots.get("source_date") else "",
-        )
-
-    st.caption(_ema.get("summary", ""))
-    # EMA cloud flip — Andy's price-action-changing signal. Shown
-    # as a banner, not buried in a table, when the cloud flipped
-    # direction within the last 12 1H bars.
-    _ema_flip = _ema.get("flip") or {}
-    if _ema_flip.get("recent"):
-        _flip_when = (
-            "on the current 1H bar"
-            if _ema_flip.get("bars_ago") == 0
-            else f"{_ema_flip.get('bars_ago')} 1H bar(s) ago"
-        )
-        st.warning(
-            f"⚠️ EMA CLOUD FLIP — price action changing: cloud flipped to "
-            f"{_ema_flip.get('direction')} {_flip_when}."
-        )
-    # Double top / double bottom — Andy's reversal warning
-    # (2026-12-03): two pushes to almost the same high/low, both
-    # rejected, usually means price reverses in a big move. Shown
-    # as a banner per pattern, with its level and neckline.
-    _patterns = indicators.get("patterns") or {}
-    _pattern_top = _patterns.get("top") or {}
-    _pattern_bottom = _patterns.get("bottom") or {}
-    if _pattern_top:
-        st.warning(
-            f"🔻 DOUBLE TOP {_pattern_top.get('status')} — "
-            f"two pushes to {_pattern_top.get('level', 0):,.1f} "
-            f"(neckline {_pattern_top.get('neckline', 0):,.1f}). "
-            "Reversal warning: do not chase new LONGs into it."
-        )
-    if _pattern_bottom:
-        st.success(
-            f"🔺 DOUBLE BOTTOM {_pattern_bottom.get('status')} — "
-            f"two pushes to {_pattern_bottom.get('level', 0):,.1f} "
-            f"(neckline {_pattern_bottom.get('neckline', 0):,.1f}). "
-            "Reversal warning: do not chase new SHORTs into it."
-        )
-    if not _pattern_top and not _pattern_bottom:
-        st.caption(
-            "Chart patterns: no double top or double bottom on the 1H "
-            "— no equal highs/lows with a pullback between them in the "
-            "last 72 bars."
-        )
-    # Session-open priority window — Andy's rule: the city mainly
-    # watches during session opens, when volume usually comes in
-    # the most. Flagged here during the first 60 minutes after an
-    # open; outside the window the city still watches, and the
-    # next open is shown so Andy knows what is coming.
-    _session_open = indicators.get("session_open") or {}
-    if _session_open.get("in_window"):
-        st.success(
-            f"🔥 SESSION OPEN — {_session_open.get('session')} open window "
-            f"(first {_session_open.get('window_minutes', 60)} min after the open, "
-            f"ends {_session_open.get('window_end', '')[11:16]} Brisbane): volume "
-            "usually comes in most now — setups get extra War Council weight."
-        )
-    else:
-        _next_open = str(_session_open.get("next_open") or "")
-        _next_text = (
-            f"Next session open: {_session_open.get('next_session')} "
-            f"{_next_open[5:16].replace('T', ' ')} Brisbane."
-            if _next_open else ""
-        )
-        st.caption(
-            "Outside the session-open windows — the city is still watching, "
-            f"just without the open-window extra weight. {_next_text}"
-        )
-    st.caption(_profile.get("summary", ""))
-    st.caption(_pivots.get("summary", ""))
-    st.caption(indicators.get("previous", {}).get("summary", ""))
-
-    _kz = indicators.get("killzones") or []
-    if _kz:
-        with st.expander("OPEN ICT KILLZONES", expanded=False):
-            st.write("**ICT Killzones — session high / low (price is usually drawn to these)**")
-            st.dataframe(
-                [
-                    {
-                        "Session": z.get("name"),
-                        "Window": z.get("window"),
-                        "Status": z.get("status"),
-                        "High": f"{z['high']:,.1f}" if isinstance(z.get("high"), (int, float)) else "—",
-                        "Low": f"{z['low']:,.1f}" if isinstance(z.get("low"), (int, float)) else "—",
-                        "Range": f"{z['range']:,.1f}" if isinstance(z.get("range"), (int, float)) else "—",
-                    }
-                    for z in _kz
-                ],
-                use_container_width=True,
-                hide_index=True,
+        ind_col1, ind_col2, ind_col3, ind_col4 = st.columns(4)
+        with ind_col1:
+            st.metric(
+                "EMA CLOUD 20/50/50",
+                _ema.get("trend") or "—",
+                f"EMA20 {_ema['fast']:,.1f}" if isinstance(_ema.get("fast"), (int, float)) else "—",
+            )
+        with ind_col2:
+            st.metric(
+                "POC (MOST VOLUME TODAY)",
+                f"{_profile['poc']:,.1f}" if isinstance(_profile.get("poc"), (int, float)) else "—",
+                _profile.get("method") or "",
+            )
+        with ind_col3:
+            st.metric(
+                "VALUE AREA",
+                f"{_profile['val']:,.1f} – {_profile['vah']:,.1f}" if isinstance(_profile.get("val"), (int, float)) and isinstance(_profile.get("vah"), (int, float)) else "—",
+                f"{_profile.get('bars', 0)} M15 bars today",
+            )
+        with ind_col4:
+            st.metric(
+                "DAILY PIVOT (PP)",
+                f"{_pivots['pp']:,.1f}" if isinstance(_pivots.get("pp"), (int, float)) else "—",
+                f"from {_pivots.get('source_date')}" if _pivots.get("source_date") else "",
             )
 
-    _key_levels = indicators.get("key_levels") or []
-    if _key_levels:
-        with st.expander("OPEN KEY LEVELS", expanded=False):
-            st.write("**Key levels — daily pivots + POC / value area (entries validate against these; also targets)**")
-            st.dataframe(
-                [
-                    {
-                        "Level": k.get("label"),
-                        "Price": f"{k['price']:,.1f}" if isinstance(k.get("price"), (int, float)) else "—",
-                        "Kind": k.get("kind"),
-                        "Use": k.get("use"),
-                    }
-                    for k in _key_levels
-                ],
-                use_container_width=True,
-                hide_index=True,
+        st.caption(_ema.get("summary", ""))
+        # EMA cloud flip — Andy's price-action-changing signal. Shown
+        # as a banner, not buried in a table, when the cloud flipped
+        # direction within the last 12 1H bars.
+        _ema_flip = _ema.get("flip") or {}
+        if _ema_flip.get("recent"):
+            _flip_when = (
+                "on the current 1H bar"
+                if _ema_flip.get("bars_ago") == 0
+                else f"{_ema_flip.get('bars_ago')} 1H bar(s) ago"
             )
+            st.warning(
+                f"⚠️ EMA CLOUD FLIP — price action changing: cloud flipped to "
+                f"{_ema_flip.get('direction')} {_flip_when}."
+            )
+        # Double top / double bottom — Andy's reversal warning
+        # (2026-12-03): two pushes to almost the same high/low, both
+        # rejected, usually means price reverses in a big move. Shown
+        # as a banner per pattern, with its level and neckline.
+        _patterns = indicators.get("patterns") or {}
+        _pattern_top = _patterns.get("top") or {}
+        _pattern_bottom = _patterns.get("bottom") or {}
+        if _pattern_top:
+            st.warning(
+                f"🔻 DOUBLE TOP {_pattern_top.get('status')} — "
+                f"two pushes to {_pattern_top.get('level', 0):,.1f} "
+                f"(neckline {_pattern_top.get('neckline', 0):,.1f}). "
+                "Reversal warning: do not chase new LONGs into it."
+            )
+        if _pattern_bottom:
+            st.success(
+                f"🔺 DOUBLE BOTTOM {_pattern_bottom.get('status')} — "
+                f"two pushes to {_pattern_bottom.get('level', 0):,.1f} "
+                f"(neckline {_pattern_bottom.get('neckline', 0):,.1f}). "
+                "Reversal warning: do not chase new SHORTs into it."
+            )
+        if not _pattern_top and not _pattern_bottom:
+            st.caption(
+                "Chart patterns: no double top or double bottom on the 1H "
+                "— no equal highs/lows with a pullback between them in the "
+                "last 72 bars."
+            )
+        # Session-open priority window — Andy's rule: the city mainly
+        # watches during session opens, when volume usually comes in
+        # the most. Flagged here during the first 60 minutes after an
+        # open; outside the window the city still watches, and the
+        # next open is shown so Andy knows what is coming.
+        _session_open = indicators.get("session_open") or {}
+        if _session_open.get("in_window"):
+            st.success(
+                f"🔥 SESSION OPEN — {_session_open.get('session')} open window "
+                f"(first {_session_open.get('window_minutes', 60)} min after the open, "
+                f"ends {_session_open.get('window_end', '')[11:16]} Brisbane): volume "
+                "usually comes in most now — setups get extra War Council weight."
+            )
+        else:
+            _next_open = str(_session_open.get("next_open") or "")
+            _next_text = (
+                f"Next session open: {_session_open.get('next_session')} "
+                f"{_next_open[5:16].replace('T', ' ')} Brisbane."
+                if _next_open else ""
+            )
+            st.caption(
+                "Outside the session-open windows — the city is still watching, "
+                f"just without the open-window extra weight. {_next_text}"
+            )
+        st.caption(_profile.get("summary", ""))
+        st.caption(_pivots.get("summary", ""))
+        st.caption(indicators.get("previous", {}).get("summary", ""))
 
-    _liq = indicators.get("liquidity_targets") or []
-    if _liq:
-        with st.expander("OPEN LIQUIDITY TARGETS", expanded=False):
-            st.write("**Liquidity targets — killzone highs/lows, nearest first**")
-            st.dataframe(
-                [
-                    {
-                        "Target": t.get("label"),
-                        "Price": f"{t['price']:,.1f}" if isinstance(t.get("price"), (int, float)) else "—",
-                        "Session": t.get("session"),
-                        "Status": t.get("status"),
-                    }
-                    for t in _liq[:4]
-                ],
-                use_container_width=True,
-                hide_index=True,
-            )
+        _kz = indicators.get("killzones") or []
+        if _kz:
+            with st.expander("OPEN ICT KILLZONES", expanded=False):
+                st.write("**ICT Killzones — session high / low (price is usually drawn to these)**")
+                st.dataframe(
+                    [
+                        {
+                            "Session": z.get("name"),
+                            "Window": z.get("window"),
+                            "Status": z.get("status"),
+                            "High": f"{z['high']:,.1f}" if isinstance(z.get("high"), (int, float)) else "—",
+                            "Low": f"{z['low']:,.1f}" if isinstance(z.get("low"), (int, float)) else "—",
+                            "Range": f"{z['range']:,.1f}" if isinstance(z.get("range"), (int, float)) else "—",
+                        }
+                        for z in _kz
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+        _key_levels = indicators.get("key_levels") or []
+        if _key_levels:
+            with st.expander("OPEN KEY LEVELS", expanded=False):
+                st.write("**Key levels — daily pivots + POC / value area (entries validate against these; also targets)**")
+                st.dataframe(
+                    [
+                        {
+                            "Level": k.get("label"),
+                            "Price": f"{k['price']:,.1f}" if isinstance(k.get("price"), (int, float)) else "—",
+                            "Kind": k.get("kind"),
+                            "Use": k.get("use"),
+                        }
+                        for k in _key_levels
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+
+        _liq = indicators.get("liquidity_targets") or []
+        if _liq:
+            with st.expander("OPEN LIQUIDITY TARGETS", expanded=False):
+                st.write("**Liquidity targets — killzone highs/lows, nearest first**")
+                st.dataframe(
+                    [
+                        {
+                            "Target": t.get("label"),
+                            "Price": f"{t['price']:,.1f}" if isinstance(t.get("price"), (int, float)) else "—",
+                            "Session": t.get("session"),
+                            "Status": t.get("status"),
+                        }
+                        for t in _liq[:4]
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
 
 
         # ============================================================
