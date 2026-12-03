@@ -1245,8 +1245,10 @@ def render_tower(cfg):
     <html>
     <head>
     <meta charset="UTF-8">
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&display=swap" rel="stylesheet">
     <style>
     html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#020202;font-family:Arial,Helvetica,sans-serif}
+    #brand h1,.council-title,.council-decision,.live-title,.council-verdict-value,.agent-name,.readout-title,.historical-title{font-family:'Cinzel',Georgia,'Times New Roman',serif}
     #city{width:100%;height:100%;min-height:680px;position:relative;overflow:hidden;background:radial-gradient(circle at 50% 55%,rgba(135,43,10,.16),transparent 36%),linear-gradient(#020202,#0a0503)}
     canvas{display:block}
     #hud{position:absolute;inset:0;pointer-events:none;z-index:10}
@@ -1394,8 +1396,8 @@ def render_tower(cfg):
     const LIVE_TICK_URL=__LIVE_TICK_URL__;
     const root=document.getElementById("city");
     const scene=new THREE.Scene();
-    scene.background=new THREE.Color(0x15100d);
-    scene.fog=new THREE.FogExp2(0x21150f,0.0026);
+    scene.background=new THREE.Color(0x120c09);
+    scene.fog=new THREE.FogExp2(0x241209,0.0031);
     const camera=new THREE.PerspectiveCamera(44,root.clientWidth/root.clientHeight,.1,900);
     const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.8));
@@ -1406,6 +1408,26 @@ def render_tower(cfg):
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure=3.0;
     root.insertBefore(renderer.domElement,root.firstChild);
+
+    // ---- MORDOR SKY — blood moon + horizon glow (runtime canvas sprites, no assets) ----
+    function glowSprite(inner,outer,size,opacity){
+     const c=document.createElement("canvas");c.width=c.height=256;
+     const g=c.getContext("2d");const grad=g.createRadialGradient(128,128,0,128,128,128);
+     grad.addColorStop(0,inner);grad.addColorStop(.45,outer);grad.addColorStop(1,"rgba(0,0,0,0)");
+     g.fillStyle=grad;g.fillRect(0,0,256,256);
+     const tex=new THREE.CanvasTexture(c);
+     const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,opacity:opacity,depthWrite:false,blending:THREE.AdditiveBlending}));
+     sp.scale.set(size,size,1);return sp;
+    }
+    // Low ember glow on the northern horizon, behind the mountains.
+    const horizonGlow=glowSprite("rgba(255,80,10,0.55)","rgba(120,20,0,0.28)",460,0.5);
+    horizonGlow.position.set(0,24,-215);scene.add(horizonGlow);
+    // Blood moon — a plain sphere so it stays round from any orbit angle.
+    const bloodMoon=new THREE.Mesh(new THREE.SphereGeometry(14,32,16),new THREE.MeshBasicMaterial({color:0xd83a12,fog:false}));
+    bloodMoon.position.set(-155,150,-265);scene.add(bloodMoon);
+    const bloodMoonHalo=glowSprite("rgba(255,70,20,0.5)","rgba(120,15,0,0.22)",130,0.85);
+    bloodMoonHalo.position.copy(bloodMoon.position);scene.add(bloodMoonHalo);
+    const bloodMoonLight=new THREE.PointLight(0xff3a10,40,430,2);bloodMoonLight.position.set(-155,150,-245);scene.add(bloodMoonLight);
 
     scene.add(new THREE.HemisphereLight(0xd9bda2,0x4a2d1e,6.0));
     const moon=new THREE.DirectionalLight(0xffe1c7,6.0);
@@ -1422,6 +1444,10 @@ def render_tower(cfg):
     skylineFill.position.set(-120,160,90);
     skylineFill.target.position.set(0,0,0);
     scene.add(skylineFill);
+    // Cold moonlight rim from the far side — silhouettes against the warm lava.
+    const moonRim=new THREE.DirectionalLight(0x8a97b8,1.1);
+    moonRim.position.set(140,120,-160);
+    scene.add(moonRim);
     const lavaLight=new THREE.PointLight(__LAVA_ACCENT__,155,390,2);lavaLight.position.set(0,-1,0);scene.add(lavaLight);
     const northLight=new THREE.PointLight(0xffb48a,70,280,2);
     northLight.position.set(0,24,-75);scene.add(northLight);
@@ -1831,6 +1857,51 @@ def render_tower(cfg):
     }
 
     // ============================================================
+    // MOUNT DOOM — the volcano on the northern horizon
+    // ============================================================
+    const doomGroup=new THREE.Group();scene.add(doomGroup);
+    const doomRock=new THREE.MeshStandardMaterial({color:0x140d0a,roughness:1,metalness:.02});
+    const doom=new THREE.Mesh(new THREE.ConeGeometry(58,132,9),doomRock);
+    doom.position.set(12,64,-198);doom.rotation.y=.4;doom.castShadow=true;doomGroup.add(doom);
+    // Glowing crater — a molten cap straddling the summit point.
+    const doomCrater=new THREE.Mesh(new THREE.SphereGeometry(9,24,16),new THREE.MeshStandardMaterial({color:0xff3205,emissive:0xff1600,emissiveIntensity:22,roughness:.22}));
+    doomCrater.scale.y=.35;doomCrater.position.set(12,126,-198);doomGroup.add(doomCrater);
+    const doomCore=new THREE.Mesh(new THREE.CylinderGeometry(5,5,1.2,20),new THREE.MeshBasicMaterial({color:0xffc22a,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));
+    doomCore.position.set(12,128.6,-198);doomGroup.add(doomCore);
+    const doomLight=new THREE.PointLight(0xff3a08,90,260,2);doomLight.position.set(12,132,-198);scene.add(doomLight);
+    // Lava streams down the volcano's flanks.
+    [[-14,-178],[26,-186],[4,-168]].forEach(([sx,sz],k)=>{
+     const curve=new THREE.CatmullRomCurve3([
+       new THREE.Vector3(12,124,-198),
+       new THREE.Vector3(sx*.6+6,86,-198+(sz+198)*.4),
+       new THREE.Vector3(sx,48,sz),
+       new THREE.Vector3(sx*1.15,6,sz*1.05)
+     ]);
+     const flow=new THREE.Mesh(new THREE.TubeGeometry(curve,36,2.4,8,false),mountainLavaMat);scene.add(flow);mountainLava.push(flow);
+     const hot=new THREE.Mesh(new THREE.TubeGeometry(curve,36,.8,7,false),mountainLavaHot);scene.add(hot);mountainLava.push(hot);
+    });
+    // Slow smoke column rising from the crater.
+    const doomSmoke=[];
+    const smokeMat=new THREE.MeshBasicMaterial({color:0x191210,transparent:true,opacity:.26,depthWrite:false});
+    for(let i=0;i<9;i++){
+     const s=new THREE.Mesh(new THREE.SphereGeometry(6+Math.random()*5,10,8),smokeMat);
+     s.position.set(12+(Math.random()-.5)*8,132+i*9,-198+(Math.random()-.5)*8);
+     s.userData={baseY:132+i*9,baseX:12+(Math.random()-.5)*8,phase:Math.random()*Math.PI*2,speed:.5+Math.random()*.5};
+     scene.add(s);doomSmoke.push(s);
+    }
+
+    // Watchtower spires — slim black silhouettes on the outer ring,
+    // each crowned with a single ember beacon (emissive only, no light).
+    const watchBeaconMat=new THREE.MeshStandardMaterial({color:0xff5a14,emissive:0xff2d05,emissiveIntensity:8,roughness:.3});
+    [[.6,124],[2.2,124],[3.8,124],[5.4,124]].forEach(([a,r])=>{
+     const x=Math.sin(a)*r,z=Math.cos(a)*r;
+     const spire=new THREE.Mesh(new THREE.CylinderGeometry(.9,2.6,36,6),MAT.black);
+     spire.position.set(x,18,z);spire.castShadow=true;scene.add(spire);
+     const beacon=new THREE.Mesh(new THREE.SphereGeometry(.85,10,8),watchBeaconMat);
+     beacon.position.set(x,37.5,z);scene.add(beacon);
+    });
+
+    // ============================================================
     // GOTHIC CATHEDRAL — HEADQUARTERS OF AI TRADING CITY
     // ============================================================
     const cathedral=new THREE.Group();scene.add(cathedral);
@@ -1938,6 +2009,33 @@ def render_tower(cfg):
     const cathedralLight=new THREE.PointLight(0xff6a22,105,150,2);cathedralLight.position.set(0,20,20);scene.add(cathedralLight);
     const cathedralRoofLight=new THREE.PointLight(0xff8b3d,80,130,2);cathedralRoofLight.position.set(0,58,0);scene.add(cathedralRoofLight);
 
+    // Gothic war banners on the front facade — dark red, gently swaying.
+    const bannerMat=new THREE.MeshStandardMaterial({color:0x4a0f08,emissive:0x200402,emissiveIntensity:1.2,roughness:.9});
+    const bannerTrimMat=new THREE.MeshStandardMaterial({color:0x8b5a22,emissive:0x2a1204,emissiveIntensity:1.5,roughness:.6});
+    const warBanners=[];
+    [-9,0,9].forEach((x,i)=>{
+     const ban=new THREE.Mesh(new THREE.BoxGeometry(2.4,10,.18),bannerMat);
+     ban.position.set(x,20,30.7);ban.geometry.translate(0,-5,0);ban.position.y=25;
+     ban.userData.phase=i*2.1;cathedral.add(ban);warBanners.push(ban);
+     const trim=new THREE.Mesh(new THREE.BoxGeometry(2.6,.5,.2),bannerTrimMat);
+     trim.position.set(x,25.1,30.7);cathedral.add(trim);
+    });
+
+    // Central forge — a molten pool in the plaza before the Cathedral,
+    // with glowing cracks radiating across the flagstones.
+    const forgePool=new THREE.Mesh(new THREE.CylinderGeometry(6,7,1.6,28),surfaceLavaMat);
+    forgePool.position.set(0,1.1,48);scene.add(forgePool);surfaceLava.push(forgePool);
+    const forgeCore=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.4,.4,24),surfaceLavaHot);
+    forgeCore.position.set(0,2.05,48);scene.add(forgeCore);surfaceLava.push(forgeCore);
+    const forgeFlame=new THREE.Mesh(new THREE.ConeGeometry(2.6,9,10),new THREE.MeshBasicMaterial({color:0xff5a10,transparent:true,opacity:.85,blending:THREE.AdditiveBlending,depthWrite:false}));
+    forgeFlame.position.set(0,6.5,48);scene.add(forgeFlame);
+    const forgeLight=new THREE.PointLight(0xff5a14,36,90,2);forgeLight.position.set(0,6,48);scene.add(forgeLight);
+    for(let i=0;i<10;i++){
+     const a=i/10*Math.PI*2+.3;
+     const crack=box(.55,.14,13+Math.random()*7,lavaHot,Math.sin(a)*13,.12,48+Math.cos(a)*13);
+     crack.rotation.y=a;
+    }
+
     // Supernatural Eye — hovering above and behind the cathedral.
     const eyeGroup=new THREE.Group();eyeGroup.position.y=132;scene.add(eyeGroup);
     const eyeRing=new THREE.Mesh(new THREE.TorusGeometry(13,1.8,18,80),new THREE.MeshStandardMaterial({color:0xff5618,emissive:0xff2f05,emissiveIntensity:9}));eyeGroup.add(eyeRing);
@@ -2025,8 +2123,10 @@ def render_tower(cfg):
      const a=Math.random()*Math.PI*2,r=12+Math.random()*190;
      pos[i*3]=Math.sin(a)*r;pos[i*3+1]=Math.random()*120;pos[i*3+2]=Math.cos(a)*r;
     }
+    const ashBaseX=pos.slice(0); // ash sway is deterministic around its start x
     const pg=new THREE.BufferGeometry();pg.setAttribute("position",new THREE.BufferAttribute(pos,3));
-    scene.add(new THREE.Points(pg,new THREE.PointsMaterial({color:0xa56f51,size:.42,transparent:true,opacity:.52,depthWrite:false})));
+    const ashPoints=new THREE.Points(pg,new THREE.PointsMaterial({color:0xa56f51,size:.42,transparent:true,opacity:.52,depthWrite:false}));
+    scene.add(ashPoints);
 
     // Orbit rings
     for(let i=0;i<4;i++){
@@ -2408,7 +2508,7 @@ def render_tower(cfg):
         if(o.children[11])o.children[11].rotation.x=stride*.35;
         if(o.children[12])o.children[12].rotation.x=-stride*.35;
       });
-     for(let i=0;i<animatedWindows.length;i+=9){const w=animatedWindows[i];w.material.emissiveIntensity=2+(Math.sin(t*2+w.userData.phase)+1)*1.5}
+     for(let i=0;i<animatedWindows.length;i+=4){const w=animatedWindows[i];w.material.emissiveIntensity=2+(Math.sin(t*2+w.userData.phase)+1)*1.5}
      cityLight.intensity=38+Math.sin(t*1.4)*6;
      cathedralLight.intensity=105+Math.sin(t*7.5)*18+Math.sin(t*13.2)*7;
      cathedralRoofLight.intensity=80+Math.sin(t*4.3)*12;
@@ -2432,6 +2532,28 @@ def render_tower(cfg):
      surfaceLava.forEach((m,i)=>{if(m.material.emissiveIntensity!==undefined)m.material.emissiveIntensity=20+Math.sin(t*4+i)*5.0;});
      lavaLight.intensity=155+Math.sin(t*1.1)*22;
      mountainLava.forEach((m,i)=>{if(m.material.emissiveIntensity!==undefined)m.material.emissiveIntensity=24+Math.sin(t*3.2+i*.7)*6.0;});
+     // ---- Mordor sky life: blood moon breathes, Doom smokes, ash falls ----
+     bloodMoon.scale.setScalar(1+Math.sin(t*.5)*.02);
+     bloodMoonHalo.material.opacity=.7+Math.sin(t*.5)*.15;
+     doomLight.intensity=90+Math.sin(t*2.4)*20;
+     doomCore.material.opacity=.8+Math.sin(t*3)*.15;
+     doomSmoke.forEach((s,i)=>{
+       const rise=((t*s.userData.speed+s.userData.phase*3)%81);
+       s.position.y=s.userData.baseY+rise;
+       s.position.x=s.userData.baseX+Math.sin(t*.3+s.userData.phase)*2;
+       s.scale.setScalar(1+rise/55);
+     });
+     const ashPos=pg.attributes.position;
+     for(let i=0;i<particleCount;i++){
+       let y=ashPos.getY(i)-(.05+(i%7)*.012);
+       if(y<0)y=118;
+       ashPos.setY(i,y);
+       ashPos.setX(i,ashBaseX[i*3]+Math.sin(t*.5+i)*1.2);
+     }
+     ashPos.needsUpdate=true;
+     warBanners.forEach((b,i)=>{b.rotation.x=Math.sin(t*.8+b.userData.phase)*.06;});
+     forgeFlame.scale.set(1+Math.sin(t*6)*.08,1+Math.sin(t*9)*.15,1+Math.sin(t*6)*.08);
+     forgeLight.intensity=36+Math.sin(t*5)*8;
     renderer.render(scene,camera);
     }
     animate();
@@ -2459,6 +2581,7 @@ def render_tower(cfg):
     st.markdown(
         """
         <style>
+        @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&display=swap');
 
         .stApp {
             background: #050403;
@@ -2476,6 +2599,7 @@ def render_tower(cfg):
 
         .city-title {
             text-align: center;
+            font-family: 'Cinzel', Georgia, serif;
             font-size: 2rem;
             font-weight: 800;
             letter-spacing: 0.28em;
@@ -2493,11 +2617,13 @@ def render_tower(cfg):
         }
 
         .info-card {
-            background: #0d0b0a;
+            background: linear-gradient(180deg, #121009 0%, #0d0b0a 18%, #0d0b0a 100%);
             border: 1px solid #30221b;
+            border-top: 2px solid #7a4a22;
             border-radius: 5px;
             padding: 0.7rem 0.9rem;
             min-height: 75px;
+            box-shadow: 0 2px 14px rgba(0, 0, 0, 0.55), inset 0 0 18px rgba(120, 45, 14, 0.05);
         }
 
         .info-label {
@@ -2530,6 +2656,8 @@ def render_tower(cfg):
             letter-spacing: 0.14em;
             text-transform: uppercase;
             font-weight: 700;
+            font-family: 'Cinzel', Georgia, serif;
+            box-shadow: inset 0 0 22px rgba(120, 45, 14, 0.10);
         }
 
 
@@ -2571,6 +2699,7 @@ def render_tower(cfg):
             text-shadow: 0 0 14px rgba(255, 90, 0, 0.65);
         }
         .tower-name {
+            font-family: 'Cinzel', Georgia, serif;
             font-size: 1.5rem;
             font-weight: 800;
             letter-spacing: 0.14em;

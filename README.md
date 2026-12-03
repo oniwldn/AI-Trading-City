@@ -221,6 +221,27 @@ turns it on.
   Oni cannot change Streamlit Secrets — a GitHub push is how Oni flips
   it. If the file is missing or unreadable the city defaults to OFF.
 
+## Look — the Mordor visuals
+
+The dashboard is a living 3D Mordor city (Three.js, `app.py`): the
+gothic Cathedral with twin spires and a glowing rose window, the
+hovering Eye, six AI district towers with crown fires, orc agents
+walking the lanes, and lava everywhere — rivers, molten pools, a lava
+moat and streams running down the surrounding mountains. On top of
+that (Dec 2026 visuals pass): **Mount Doom** on the northern horizon
+with a glowing crater and a slow smoke column, a **blood moon** with
+an ember halo, cold moonlight rim-light for silhouette depth, **falling
+ash** that drifts down over the city, swaying war banners on the
+Cathedral front, and a **central forge** pool in the plaza with glowing
+cracks radiating across the flagstones. Per-tower lava accent light
+(molten orange Nasdaq / molten gold), a breathing lava pulse, an
+animated lava divider and ember-glow banners in the Streamlit chrome.
+Headings use the Cinzel display face (Google Fonts, falls back to
+Georgia serif if it cannot load). All of it is low-poly primitives
+plus two runtime canvas sprites — no heavy assets — so load time is
+unchanged. Data panels (price, bias, War Council, AT A GLANCE, demo
+summary) are DOM overlays and stay fully legible over the scene.
+
 ## Demo trading (paper)
 
 **Demo only — no real orders, ever.** When the city is ON and the Final
