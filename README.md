@@ -298,16 +298,26 @@ plain buttons underneath it: **Last 1 hour**, **Last 4 hours**,
 **Last 12 hours**, **Today** (from midnight Brisbane time),
 **All**, and **↺ Reset zoom**. Tapping one re-renders the chart at
 exactly that range — the buttons set the range server-side, they
-are not decoration. Changing the timeframe resets the zoom to the
-full view. The scroll wheel is switched off for the chart, so
-scrolling the page can never zoom it by accident; double-clicking
-the chart still resets it, and the modebar (top-right of the
-chart) is kept. Dragging across the chart still zooms into a
-section if you want it to — Reset brings it straight back.
+are not decoration. **All / ↺ Reset zoom is the fitted default
+view: the last 60 candles, with the y-axis fitted tightly to
+them (about 6% padding), so the chart fills the panel.** Before
+this fix, Reset showed all 120 fetched candles with the y-axis
+on autorange over the whole window, and the recent candles
+filled only ~15% of the chart height — at 1H that is five days
+of candles, at 4H twenty days. Nearby trade/level lines (a
+target just above the recent highs) are included in the fit so
+they stay visible; far-away levels are left out, so they can
+never stretch the axis again. Changing the timeframe resets the
+zoom to the default view. The scroll wheel is switched off for
+the chart, so scrolling the page can never zoom it by accident;
+double-clicking the chart still resets it to the same fitted
+default view, and the modebar (top-right of the chart) is kept.
+Dragging across the chart still zooms into a section if you
+want it to — Reset brings it straight back.
 
-## Indicators — Andy's aids (EMA cloud / volume profile / killzones / pivots)
+## Indicators — Andy's aids (EMA cloud / volume profile / killzones / pivots / chart patterns)
 
-`execution/indicators.py` computes all four of Andy's indicators per
+`execution/indicators.py` computes all five of Andy's indicators per
 tower from that tower's own live OANDA candles, and each tower shows
 them in an **INDICATORS** panel plus on the trade chart:
 
@@ -368,6 +378,27 @@ them in an **INDICATORS** panel plus on the trade chart:
   confidence when it has a trend). Outside the opens the city still
   watches — it just prioritises the opens — and the panel shows the
   next session open time.
+- **Chart patterns — double top / double bottom (reversal warning).**
+  Andy's rule (2026-12-03): two pushes to almost the exact same
+  high or low, both rejected, are a good indication most times that
+  price is going to reverse in a big move. Detected on **1H**
+  candles in `execution/indicators.py`: two swing highs/lows within
+  **0.15%** of each other, at least **5 bars** apart, with a pullback
+  of at least **0.30%** between them, the second test within the last
+  **72 bars**. **FORMING** = both tests in, price rejected off the
+  second, neckline intact; **CONFIRMED** = a 1H close beyond the
+  neckline after the second test. Sanity-checked against his
+  TradingView 1H screenshot: the city finds his 3 Dec 2026 US100
+  double top on live OANDA 1H at **27,506.8** (peaks 27,513.5 and
+  27,500.0, neckline 27,200.2) — within 5 points of his 27,501.9
+  (OANDA vs Pepperstone feed). Gold found a double bottom the same
+  day at **3,638.1**. Patterns are a **reversal warning, never a
+  hard veto**: a banner in the INDICATORS panel, the level and
+  neckline drawn on the trade chart (red = top, green = bottom), and
+  in the War Council the indicators agent **abstains** (votes
+  NEUTRAL) rather than backing a new trade into the pattern — a
+  double top argues against new LONGs, a double bottom against new
+  SHORTs. It never flips the vote to the other side.
 
 ## Demo trading (paper)
 

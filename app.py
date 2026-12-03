@@ -459,6 +459,10 @@ def render_tower(cfg):
                 "next_open": None,
                 "summary": "Session-open window unavailable — market closed.",
             },
+            "patterns": {
+                "top": None, "bottom": None,
+                "summary": "Double top / double bottom unavailable — market closed.",
+            },
             "current_price": None,
         }
     else:
@@ -488,6 +492,10 @@ def render_tower(cfg):
                     "window_end": None, "next_session": None,
                     "next_open": None,
                     "summary": "Session-open window unavailable.",
+                },
+                "patterns": {
+                    "top": None, "bottom": None,
+                    "summary": "Double top / double bottom unavailable.",
                 },
                 "current_price": current_price,
             }
@@ -1077,6 +1085,7 @@ def render_tower(cfg):
                     f"Previous day/week: {indicators['previous'].get('summary', '—')}",
                     f"Key levels: {', '.join(str(k.get('label')) + ' ' + format(k.get('price'), ',.1f') for k in indicators.get('key_levels') or []) or 'NONE'}",
                     f"Nearest liquidity targets: {', '.join(str(t.get('label')) + ' ' + format(t.get('price'), ',.1f') for t in (indicators.get('liquidity_targets') or [])[:3]) or 'NONE'}",
+                    f"Chart patterns: {(indicators.get('patterns') or {}).get('summary', '—')}",
                     "EMA cloud is a confirmation vote only — the trend gate and Risk Vault still decide",
                 ]
             }
@@ -1203,6 +1212,37 @@ def render_tower(cfg):
             f" This setup is inside the {_session_open.get('session')} "
             "session-open window, when volume usually comes in most, "
             "so this vote carries extra weight."
+        )
+
+    # Double top / double bottom — Andy's reversal warning. A
+    # pattern votes AGAINST chasing new trades in its direction:
+    # a double top argues against new LONGs, a double bottom
+    # against new SHORTs. It does that by abstaining (NEUTRAL)
+    # rather than flipping to the other side — a reversal warning
+    # is not itself a trade signal — and the reasoning says so.
+    # The trend gate and Risk Vault hard gates are untouched.
+    _patterns = indicators.get("patterns") or {}
+    _pattern_top = _patterns.get("top") or {}
+    _pattern_bottom = _patterns.get("bottom") or {}
+    if _pattern_top or _pattern_bottom:
+        indicators_reason += (
+            f" Chart patterns: {_patterns.get('summary', '')}"
+        )
+    if _pattern_top and indicators_vote == "LONG":
+        indicators_vote = "NEUTRAL"
+        indicators_reason += (
+            f" A DOUBLE TOP ({_pattern_top.get('status')}) at "
+            f"{format(_pattern_top.get('level'), ',.1f')} warns of a "
+            "reversal down, so the indicators agent will not back a "
+            "new LONG into it."
+        )
+    if _pattern_bottom and indicators_vote == "SHORT":
+        indicators_vote = "NEUTRAL"
+        indicators_reason += (
+            f" A DOUBLE BOTTOM ({_pattern_bottom.get('status')}) at "
+            f"{format(_pattern_bottom.get('level'), ',.1f')} warns of a "
+            "reversal up, so the indicators agent will not back a "
+            "new SHORT into it."
         )
 
     agent_arguments = {
@@ -3151,10 +3191,13 @@ def render_tower(cfg):
     # Candlestick chart of the tower's live OANDA candles, with the
     # tower's demo (paper) trades drawn on it: entry (molten amber),
     # stop (red) and target (green) dashed lines, entry triangles
-    # and close dots. 5M by default (last ~10 hours); 15M / 1H / 4H
-    # selectable. When there are no candles yet (market closed) or
-    # Plotly is missing, the chart is skipped with a plain note —
-    # the rest of the tower still renders.
+    # and close dots. 5M by default; 15M / 1H / 4H
+    # selectable. The default / Reset view shows the last 60
+    # candles with the y-axis fitted to them, so the chart fills
+    # the panel instead of looking squished (2026-12-03 fix).
+    # When there are no candles yet (market closed) or Plotly is
+    # missing, the chart is skipped with a plain note — the rest
+    # of the tower still renders.
     # ============================================================
 
     st.markdown("### 📊 TRADE CHART · CANDLESTICKS + DEMO TRADES")
@@ -3169,18 +3212,35 @@ def render_tower(cfg):
     # in on 2026-12-03), so each tower gets plain buttons that set
     # the visible range server-side via session state — the chart
     # re-renders at exactly that range, every time. Changing the
-    # timeframe resets the zoom to the full view. The buttons are
+    # timeframe resets the zoom to the fitted default view (last
+    # 60 candles). The buttons are
     # in two rows of three so they stack cleanly on a phone.
-    # Scroll-wheel zoom is switched OFF in the chart config below,
-    # so scrolling the page can never zoom the chart by accident;
-    # double-click on the chart still resets it.
+    # TradingView-style interaction (Andy's call, 2026-12-03):
+    # scroll wheel over the chart zooms in/out around the cursor
+    # (scrollZoom True in the chart config below — it was off
+    # before because scrolling the page accidentally zoomed the
+    # chart; Andy explicitly wants wheel-zoom back), drag pans
+    # the chart (dragmode "pan" in trade_chart.py, like
+    # TradingView — the modebar's Zoom button still gives
+    # box-zoom), axis drag handles let the price axis be dragged
+    # to stretch/squash it, and double-click still resets.
+    # Plotly has NO native "scroll on the price axis stretches
+    # only the price scale" — the wheel always zooms both axes —
+    # so the vertical stretch is also given as plain ⇕ buttons
+    # below (a guaranteed control, and the one that works on a
+    # phone, where axis dragging is fiddly). Reset zoom also
+    # resets the stretch to 1:1.
     _zoom_key = f"trade_chart_zoom_{cfg['key']}"
     _zoom_tf_key = f"trade_chart_zoom_tf_{cfg['key']}"
+    _ystretch_key = f"trade_chart_ystretch_{cfg['key']}"
     if _zoom_key not in st.session_state:
         st.session_state[_zoom_key] = "ALL"
+    if _ystretch_key not in st.session_state:
+        st.session_state[_ystretch_key] = 1.0
     if st.session_state.get(_zoom_tf_key) != _chart_tf:
         st.session_state[_zoom_tf_key] = _chart_tf
         st.session_state[_zoom_key] = "ALL"
+        st.session_state[_ystretch_key] = 1.0
     _zoom_presets = [
         ("1H", "Last 1 hour"),
         ("4H", "Last 4 hours"),
@@ -3203,21 +3263,57 @@ def render_tower(cfg):
                     st.session_state[_zoom_key] = (
                         "ALL" if _preset == "RESET" else _preset
                     )
+                    if _preset == "RESET":
+                        st.session_state[_ystretch_key] = 1.0
+    # Vertical stretch — the TradingView price-axis stretch as
+    # buttons: each tap stretches (×1.25) or squashes (÷1.25) the
+    # price scale around the current price, clamped 0.5×–3×.
+    _stretch_cols = st.columns(3)
+    with _stretch_cols[0]:
+        if st.button(
+            "⇕ Stretch +",
+            key=f"trade_chart_ystretch_plus_{cfg['key']}",
+            use_container_width=True,
+        ):
+            st.session_state[_ystretch_key] = round(
+                min(3.0, st.session_state[_ystretch_key] * 1.25), 2
+            )
+    with _stretch_cols[1]:
+        if st.button(
+            "⇕ Stretch −",
+            key=f"trade_chart_ystretch_minus_{cfg['key']}",
+            use_container_width=True,
+        ):
+            st.session_state[_ystretch_key] = round(
+                max(0.5, st.session_state[_ystretch_key] / 1.25), 2
+            )
+    with _stretch_cols[2]:
+        st.caption(
+            f"Price stretch: {st.session_state[_ystretch_key]:.2f}×"
+        )
     _chart_zoom = st.session_state[_zoom_key]
+    _chart_ystretch = st.session_state[_ystretch_key]
     _zoom_caption = {
-        "ALL": "Zoom: All — full chart",
+        "ALL": "Zoom: default — last 60 candles, fitted to price",
         "1H": "Zoom: last 1 hour",
         "4H": "Zoom: last 4 hours",
         "12H": "Zoom: last 12 hours",
         "TODAY": "Zoom: today (from midnight Brisbane time)",
     }[_chart_zoom]
     st.caption(
-        f"{_zoom_caption} · Drag across the chart to zoom into a "
-        "section, double-click the chart to reset it, or tap "
-        "↺ Reset zoom above. Scrolling the page won't zoom the chart."
+        f"{_zoom_caption} · Price stretch {_chart_ystretch:.2f}× · "
+        "Scroll on the chart to zoom · Drag the chart to pan · "
+        "Drag the price-axis handles (right) to stretch the price "
+        "scale, or use ⇕ Stretch +/− · Double-click to reset. "
+        "Your zoom/pan survives the page re-running until you tap "
+        "a preset or ↺ Reset zoom."
     )
     _chart_fig = None
     if build_trade_chart is not None and not market_closed_mode:
+        # uirevision changes only when the preset, timeframe or
+        # stretch changes, so a preset/Reset lands exactly where
+        # asked while Andy's own wheel-zoom/pan survives ordinary
+        # re-renders of the page.
         _chart_fig = build_trade_chart(
             snapshot.get(_chart_tf) or [],
             demo_stats.get("recent_trades") or [],
@@ -3225,18 +3321,31 @@ def render_tower(cfg):
             accent=cfg.get("lava_accent_hex", "#ffb347"),
             levels=indicators.get("chart_levels") or [],
             zoom_preset=_chart_zoom,
+            patterns=indicators.get("patterns") or {},
+            y_stretch=_chart_ystretch,
+            uirevision=(
+                f"{cfg['key']}-{_chart_tf}-{_chart_zoom}-"
+                f"{_chart_ystretch:.2f}"
+            ),
         )
     if _chart_fig is not None:
         st.plotly_chart(
             _chart_fig,
             use_container_width=True,
-            # scrollZoom off: the wheel scrolls the page, never the
-            # chart — that was the main way the zoom got tangled.
-            # doubleClick "reset" keeps double-click-to-reset working.
+            # TradingView-style controls (Andy's call 2026-12-03):
+            # scrollZoom True — the wheel over the chart zooms
+            # in/out around the cursor; the page still scrolls
+            # normally everywhere else. showAxisDragHandles True
+            # — drag handles on the axes, so the price axis can
+            # be dragged to stretch/squash the price scale.
+            # doubleClick "reset" keeps double-click-to-reset.
+            # dragmode "pan" is set in the figure layout, so
+            # dragging the chart pans it like TradingView.
             config={
-                "scrollZoom": False,
+                "scrollZoom": True,
                 "doubleClick": "reset",
                 "displaylogo": False,
+                "showAxisDragHandles": True,
             },
         )
         st.caption(
@@ -3245,7 +3354,9 @@ def render_tower(cfg):
             "Orange line = EMA 20, violet line = EMA 50. Violet dotted lines = daily "
             "pivots, gold = POC, grey dotted = value-area high/low, cyan dotted = "
             "nearest killzone high/low, off-white = previous day high/low (PDH/PDL), "
-            "light blue = previous week high/low (PWH/PWL)."
+            "light blue = previous week high/low (PWH/PWL). "
+            "Red dashed line = double top level (dotted = its neckline), "
+            "green dashed line = double bottom level (dotted = its neckline)."
         )
     elif market_closed_mode:
         st.info("Trade chart unavailable — market closed, no live candles.")
@@ -3262,7 +3373,7 @@ def render_tower(cfg):
     # pivots — each tower's own live OANDA candles.
     # ============================================================
 
-    st.markdown("### 🧭 INDICATORS · EMA CLOUD · VOLUME PROFILE · KILLZONES · PIVOTS")
+    st.markdown("### 🧭 INDICATORS · EMA CLOUD · VOLUME PROFILE · KILLZONES · PIVOTS · CHART PATTERNS")
 
     _ema = indicators.get("ema") or {}
     _profile = indicators.get("volume_profile") or {}
@@ -3308,6 +3419,33 @@ def render_tower(cfg):
         st.warning(
             f"⚠️ EMA CLOUD FLIP — price action changing: cloud flipped to "
             f"{_ema_flip.get('direction')} {_flip_when}."
+        )
+    # Double top / double bottom — Andy's reversal warning
+    # (2026-12-03): two pushes to almost the same high/low, both
+    # rejected, usually means price reverses in a big move. Shown
+    # as a banner per pattern, with its level and neckline.
+    _patterns = indicators.get("patterns") or {}
+    _pattern_top = _patterns.get("top") or {}
+    _pattern_bottom = _patterns.get("bottom") or {}
+    if _pattern_top:
+        st.warning(
+            f"🔻 DOUBLE TOP {_pattern_top.get('status')} — "
+            f"two pushes to {_pattern_top.get('level', 0):,.1f} "
+            f"(neckline {_pattern_top.get('neckline', 0):,.1f}). "
+            "Reversal warning: do not chase new LONGs into it."
+        )
+    if _pattern_bottom:
+        st.success(
+            f"🔺 DOUBLE BOTTOM {_pattern_bottom.get('status')} — "
+            f"two pushes to {_pattern_bottom.get('level', 0):,.1f} "
+            f"(neckline {_pattern_bottom.get('neckline', 0):,.1f}). "
+            "Reversal warning: do not chase new SHORTs into it."
+        )
+    if not _pattern_top and not _pattern_bottom:
+        st.caption(
+            "Chart patterns: no double top or double bottom on the 1H "
+            "— no equal highs/lows with a pullback between them in the "
+            "last 72 bars."
         )
     # Session-open priority window — Andy's rule: the city mainly
     # watches during session opens, when volume usually comes in

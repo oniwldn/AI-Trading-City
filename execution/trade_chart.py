@@ -33,8 +33,9 @@ from datetime import datetime, timedelta, timezone
 # so "Today" on the chart means from midnight Brisbane time.
 BRISBANE_TZ = timezone(timedelta(hours=10))
 
-# Zoom presets for the buttons under each chart. "ALL" is the full
-# default view (last ~10 hours at 5M). The hour presets count back
+# Zoom presets for the buttons under each chart. "ALL" is the
+# fitted default view (last 60 candles — see DEFAULT_BARS), which
+# is also what Reset returns to. The hour presets count back
 # from the latest candle; "TODAY" starts at midnight Brisbane time.
 ZOOM_PRESETS = ("ALL", "1H", "4H", "12H", "TODAY")
 ZOOM_PRESET_HOURS = {"1H": 1, "4H": 4, "12H": 12}
@@ -50,6 +51,13 @@ TEXT_COLOUR = "#e8e4da"
 
 MAX_BARS = 120        # candles shown (5M default -> last ~10 hours)
 MAX_TRADES_DRAWN = 6  # most recent trades drawn, to avoid clutter
+DEFAULT_BARS = 60     # candles in the default / Reset view
+# Default / Reset view: the last 60 candles only. Showing all 120
+# left the chart squished — at 5M that is 10 hours, at 1H five
+# days, at 4H twenty days, and the y-axis then spans the whole
+# window's high-low, so the recent candles filled only ~15% of
+# the chart height (measured 2026-12-03). Sixty candles fill the
+# panel on phone and PC; the y-axis is fitted to them (below).
 
 
 def _float(value):
@@ -103,7 +111,8 @@ def _ema(values, period):
 
 
 def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR, levels=None,
-                      zoom_preset="ALL"):
+                      zoom_preset="ALL", patterns=None, y_stretch=1.0,
+                      uirevision=None):
     """Build the candlestick + demo-trade Plotly figure.
 
     candles: list of city candle dicts (open/high/low/close, oldest
@@ -119,13 +128,53 @@ def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR, levels=None,
         Levels wildly outside the candles' price range are
         skipped, like cross-instrument trades.
     zoom_preset: easy-zoom range for the visible x-axis — "ALL"
-        (full default view), "1H" / "4H" / "12H" (that many hours
-        back from the latest candle) or "TODAY" (from midnight
-        Brisbane time). The range is applied server-side on every
-        render, so a preset button — or Reset — always lands the
-        chart exactly where Andy asked, and a stray drag-zoom is
-        undone by the next render / double-click. Unknown values
-        fall back to "ALL".
+        (the fitted default view: last 60 candles, y-axis fitted
+        to them — this is also what Reset returns to), "1H" /
+        "4H" / "12H" (that many hours back from the latest candle)
+        or "TODAY" (from midnight Brisbane time). The range is
+        applied server-side on every render, so a preset button —
+        or Reset — always lands the chart exactly where Andy asked,
+        and a stray drag-zoom is undone by the next render /
+        double-click. Unknown values fall back to "ALL".
+
+    The y-axis is fitted to the candles actually visible, plus
+        ~6% padding — not to all 120 fetched candles. Before this,
+        "ALL" left the axis on autorange over the whole window, so
+        the recent candles filled only ~15% of the chart height.
+        Trade / indicator / pattern lines that cross the visible
+        window and sit near the candles' range are included in the
+        fit so a target just above the recent highs stays visible;
+        far-away levels (e.g. a weekly low hundreds of points off)
+        are left out, so they can never stretch the axis again.
+    patterns: optional double top / double bottom dict from
+        execution.indicators ({"top": pattern-or-None, "bottom":
+        pattern-or-None}) — the two equal highs/lows and the
+        neckline are drawn (red for a top, green for a bottom),
+        clipped to the candles on screen. A pattern whose level
+        is wildly outside the candles' range is skipped, like
+        the trade lines.
+    y_stretch: vertical stretch factor for the fitted y-axis
+        (TradingView-style price-axis stretch — Andy's control).
+        1.0 is the fitted view; >1 stretches the axis (candles
+        look shorter / more room above and below), <1 squashes it
+        (candles fill more of the height). Clamped to 0.5–3.0.
+        Applied around the centre of the fitted range, so the
+        price stays centred while it stretches.
+    uirevision: Plotly "UI revision" string. While it stays the
+        same across re-renders, Plotly keeps the user's own
+        wheel-zoom / pan instead of snapping back to the
+        server-side ranges — so Andy's zoom survives the app
+        re-running (e.g. after tapping another button). The
+        dashboard passes one that changes whenever the preset,
+        timeframe or stretch changes, so a preset button or
+        Reset still lands exactly where asked.
+
+    Interaction (TradingView-style, set in app.py's plotly
+    config + layout): scroll wheel over the chart zooms in/out
+    around the cursor, drag pans the chart (dragmode "pan"),
+    the modebar still offers box-zoom, axis drag handles let
+    the price axis be dragged to stretch/squash it, and
+    double-click resets to the preset view.
 
     Returns a plotly.graph_objects.Figure, or None when there are no
     usable candles or Plotly is not installed.
@@ -153,13 +202,18 @@ def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR, levels=None,
     first_time, last_time = times[0], times[-1]
 
     # --- Easy zoom: visible x-range from the preset. ---
-    # "ALL" leaves the axis alone (full default view). Hour presets
-    # count back from the latest candle; "TODAY" starts at midnight
-    # Brisbane time. The start is clamped to the first candle, so a
-    # preset can never show an empty chart.
+    # "ALL" is the fitted default view: the last DEFAULT_BARS
+    # candles. Hour presets count back from the latest candle;
+    # "TODAY" starts at midnight Brisbane time. The start is
+    # clamped to the first candle, so a preset can never show an
+    # empty chart. The x-range is always set explicitly now, so
+    # double-click-to-reset in the browser restores this same
+    # good view instead of the old squished full-window one.
     _zoom = str(zoom_preset or "ALL").upper()
     _x_range = None
-    if _zoom in ZOOM_PRESET_HOURS:
+    if _zoom == "ALL":
+        _x_range = [times[max(0, len(times) - DEFAULT_BARS)], last_time]
+    elif _zoom in ZOOM_PRESET_HOURS:
         _start = last_time - timedelta(hours=ZOOM_PRESET_HOURS[_zoom])
         _x_range = [max(_start, first_time), last_time]
     elif _zoom == "TODAY":
@@ -169,6 +223,16 @@ def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR, levels=None,
         )
         _start = _midnight_brisbane.astimezone(timezone.utc)
         _x_range = [max(_start, first_time), last_time]
+    if _x_range is None:
+        # Unknown preset: fall back to the fitted default, same as ALL.
+        _x_range = [times[max(0, len(times) - DEFAULT_BARS)], last_time]
+
+    # Prices from trade / indicator / pattern lines, collected
+    # while they are drawn below as (price, x_start, x_end).
+    # They feed the fitted y-axis: a line that crosses the
+    # visible window and sits near the candles' range is included
+    # so it stays on screen; far-away lines are ignored.
+    _y_extra = []
 
     fig = go.Figure(
         data=[
@@ -238,6 +302,7 @@ def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR, levels=None,
             (stop, STOP_COLOUR, f"{label} stop"),
             (target, TARGET_COLOUR, f"{label} target"),
         ):
+            _y_extra.append((price, x0, x1))
             fig.add_shape(
                 type="line",
                 x0=x0,
@@ -361,6 +426,7 @@ def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR, levels=None,
         _label = str(level.get("label") or "")
         _colour = str(level.get("color") or "#b388ff")
         _dash = str(level.get("dash") or "dash")
+        _y_extra.append((_price, first_time, last_time))
         fig.add_shape(
             type="line",
             x0=first_time,
@@ -382,6 +448,130 @@ def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR, levels=None,
             bgcolor="rgba(0,0,0,0.55)",
         )
 
+    # --- Double top / double bottom (Andy's reversal patterns). ---
+    # The two equal highs/lows and the neckline, drawn in red for
+    # a top and green for a bottom. Lines start at the first test
+    # (clipped to the candles on screen) and run to the latest
+    # candle, so a pattern formed before the visible window still
+    # shows its level and neckline. Same scale guard as the trade
+    # lines: a level wildly outside the candles on screen is
+    # skipped.
+    for _pattern in ((patterns or {}).get("top"), (patterns or {}).get("bottom")):
+        if not _pattern:
+            continue
+        _is_top = _pattern.get("kind") == "DOUBLE TOP"
+        _colour = "#ff6b6b" if _is_top else "#2ecc71"
+        _level = _float(_pattern.get("level"))
+        _neck = _float(_pattern.get("neckline"))
+        if _level is None:
+            continue
+        if _hi > 0 and (_level > _hi * 5.0 or _level < _lo / 5.0):
+            continue
+        _peak1_time = _parse_time((_pattern.get("peak1") or {}).get("time"))
+        _peak2_time = _parse_time((_pattern.get("peak2") or {}).get("time"))
+        _x0 = _peak1_time if _peak1_time is not None else first_time
+        _x0 = max(_x0, first_time)
+        _label = (
+            f"{'DOUBLE TOP' if _is_top else 'DOUBLE BOTTOM'} "
+            f"{_pattern.get('status', '')} {_level:,.1f}"
+        )
+        _y_extra.append((_level, _x0, last_time))
+        fig.add_shape(
+            type="line", x0=_x0, x1=last_time,
+            y0=_level, y1=_level,
+            line=dict(color=_colour, width=2, dash="dash"),
+            xref="x", yref="y",
+        )
+        fig.add_annotation(
+            x=last_time, y=_level, text=_label, showarrow=False,
+            xanchor="right", yanchor="bottom",
+            font=dict(color=_colour, size=10),
+            bgcolor="rgba(0,0,0,0.55)",
+        )
+        if _neck is not None and not (
+            _hi > 0 and (_neck > _hi * 5.0 or _neck < _lo / 5.0)
+        ):
+            _y_extra.append((_neck, _x0, last_time))
+            fig.add_shape(
+                type="line", x0=_x0, x1=last_time,
+                y0=_neck, y1=_neck,
+                line=dict(color=_colour, width=1, dash="dot"),
+                xref="x", yref="y",
+            )
+            fig.add_annotation(
+                x=last_time, y=_neck,
+                text=f"NECKLINE {_neck:,.1f}", showarrow=False,
+                xanchor="right", yanchor="bottom",
+                font=dict(color=_colour, size=9),
+                bgcolor="rgba(0,0,0,0.55)",
+            )
+        # Markers on the two tests, when they fall inside the
+        # visible window.
+        for _peak in ((_pattern.get("peak1") or {}), (_pattern.get("peak2") or {})):
+            _pt = _parse_time(_peak.get("time"))
+            _pp = _float(_peak.get("price"))
+            if _pt is None or _pp is None:
+                continue
+            if not (first_time <= _pt <= last_time):
+                continue
+            fig.add_trace(
+                go.Scatter(
+                    x=[_pt], y=[_pp], mode="markers",
+                    marker=dict(
+                        symbol="circle", size=11, color=_colour,
+                        line=dict(color="#000000", width=1),
+                    ),
+                    name=_label, showlegend=False,
+                    hovertemplate=f"{_label} test %{{y:,.1f}}<extra></extra>",
+                )
+            )
+
+    # --- Fitted y-axis for the visible window. ---
+    # Plotly's autorange spans every trace over all 120 fetched
+    # candles (candlesticks + EMA lines + trade markers), which is
+    # what made Reset look squished: the recent candles filled
+    # only ~15% of the height. Fit to the candles actually in the
+    # visible x-range instead, plus 6% padding, and extend the fit
+    # only to nearby line prices that cross the visible window
+    # (a target just above the recent highs stays on screen; a
+    # weekly low hundreds of points away is ignored, so it can
+    # never stretch the axis). Explicit ranges also mean the
+    # browser's double-click reset restores this same good view.
+    _vis_rows = [
+        row for row in rows
+        if _x_range[0] <= row[0] <= _x_range[1]
+    ] or rows
+    _vis_lo = min(row[3] for row in _vis_rows)
+    _vis_hi = max(row[2] for row in _vis_rows)
+    _vis_span = _vis_hi - _vis_lo
+    _y_lo, _y_hi = _vis_lo, _vis_hi
+    _tol = 0.5 * _vis_span if _vis_span > 0 else 0.0
+    for _p, _a, _b in _y_extra:
+        if _b < _x_range[0] or _a > _x_range[1]:
+            continue  # line does not cross the visible window
+        if _vis_lo - _tol <= _p <= _vis_hi + _tol:
+            _y_lo = min(_y_lo, _p)
+            _y_hi = max(_y_hi, _p)
+    _fit_span = _y_hi - _y_lo
+    if _fit_span <= 0:
+        _fit_span = abs(_y_hi) * 0.001 or 1.0
+    _fit_pad = 0.06 * _fit_span
+    _y_range = [_y_lo - _fit_pad, _y_hi + _fit_pad]
+
+    # Vertical stretch (TradingView price-axis stretch, driven by
+    # the ⇕ buttons under the chart in app.py). Expands the
+    # fitted range around its centre so the price stays centred
+    # while the scale stretches (>1) or squashes (<1).
+    try:
+        _stretch = float(y_stretch or 1.0)
+    except (TypeError, ValueError):
+        _stretch = 1.0
+    _stretch = min(3.0, max(0.5, _stretch))
+    if _stretch != 1.0:
+        _centre = (_y_range[0] + _y_range[1]) / 2.0
+        _half = (_y_range[1] - _y_range[0]) / 2.0 * _stretch
+        _y_range = [_centre - _half, _centre + _half]
+
     fig.update_layout(
         title=dict(text=title, font=dict(color=TEXT_COLOUR, size=14)),
         template="plotly_dark",
@@ -390,18 +580,31 @@ def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR, levels=None,
         font=dict(color=TEXT_COLOUR, size=11),
         height=420,
         margin=dict(l=8, r=8, t=40, b=8),
+        # dragmode "pan": TradingView-style — dragging the chart
+        # pans it (the modebar's Zoom button still gives
+        # box-zoom when Andy wants it). uirevision keeps Andy's
+        # own wheel-zoom/pan across re-renders while it is
+        # unchanged; the dashboard changes it whenever a preset,
+        # timeframe or stretch changes, so those still land
+        # exactly where asked.
+        dragmode="pan",
+        **({"uirevision": uirevision} if uirevision else {}),
         xaxis=dict(
             gridcolor=GRID_COLOUR,
             rangeslider=dict(visible=False),
             showspikes=True,
-            # The preset range above is applied here when set; when
-            # None the axis shows the full default view.
+            # Explicit range for every preset, including the
+            # fitted default — so Reset and double-click always
+            # land on the good view.
             range=_x_range,
         ),
         yaxis=dict(
             gridcolor=GRID_COLOUR,
             tickformat=",.1f",
             side="right",
+            # Fitted to the visible candles (see above) — never
+            # autorange over the whole fetched window.
+            range=_y_range,
         ),
         hovermode="x unified",
         showlegend=False,
