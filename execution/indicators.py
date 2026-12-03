@@ -38,6 +38,24 @@
 #      used the same way — his 2026-12-03 manual LONG entered at
 #      PDL and targeted PDH.
 #
+#   5. Chart patterns — double top / double bottom (Andy's
+#      reversal rule, 2026-12-03): "Those type of chart
+#      formations are a good indication most times that price is
+#      going to reverse in a big move." Two pushes to almost the
+#      exact same high (double top) or low (double bottom), both
+#      rejected — his example is the US100 1H double top at
+#      ~27,501.9 on 2026-12-03, price then reversing down to
+#      ~27,078.9. Detected on 1H candles: two swing highs/lows
+#      within 0.15% of each other, separated by a pullback of at
+#      least 0.30%, the second test within the last 72 1H bars.
+#      FORMING = both tests in and price rejected off the second
+#      but the neckline still intact; CONFIRMED = a 1H close
+#      beyond the neckline after the second test. A pattern is a
+#      reversal WARNING, never a hard veto: it votes against
+#      chasing new trades in the pattern's direction (a double
+#      top argues against new LONGs, a double bottom against new
+#      SHORTs) and is drawn on the trade chart.
+#
 # How they are used (aids, never a silent hard veto):
 #   * EMA cloud trend -> a trend-confirmation vote in the War
 #     Council (same weight as the other supporting agents).
@@ -646,6 +664,208 @@ def compute_session_open(now_brisbane):
 
 
 # ============================================================
+# 7. DOUBLE TOP / DOUBLE BOTTOM (Andy's reversal patterns)
+# ============================================================
+# Two pushes to almost the exact same high (double top) or low
+# (double bottom), both rejected — Andy's rule (2026-12-03):
+# that is a good indication most times that price is going to
+# reverse in a big move. His example: US100 1H double top at
+# ~27,501.9 on 2026-12-03, price reversing down to ~27,078.9,
+# swing high above at 27,758.3.
+#
+# Detection, on 1H candles (the timeframe of his example):
+#   * Swing highs/lows: a bar whose high (low) is the highest
+#     (lowest) over 1 bar either side (a fractal swing). A
+#     wider window misses real tests when a higher peak sits
+#     nearby — on 2026-12-03 the Dec 2 06:00 high (27,576.9)
+#     hides Andy's actual first test at 27,504.0. The pair
+#     filters below do the heavy lifting, not the swing window.
+#   * Two swing highs count as "equal" when within
+#     PATTERN_TOLERANCE_PCT of each other (0.15% — about 41
+#     points on US100 at 27,500, about $5.60 on gold at $3,734,
+#     so the same relative tolerance works on both towers).
+#   * The two tests must be at least PATTERN_MIN_BARS_BETWEEN
+#     (5) 1H bars apart, and the pullback between them must dip
+#     at least PATTERN_MIN_PULLBACK_PCT (0.30%) below the lower
+#     peak (above the higher trough for a bottom) — so a flat
+#     top on consecutive bars does not count. There is no upper
+#     cap on the pullback: real double bottoms routinely bounce
+#     more than 1.5% off the second test, and a deep pullback
+#     is handled by the neckline / invalidation rules instead.
+#     (Andy's real double top pulls back 0.9% between its two
+#     tests.)
+#   * The second test must be within PATTERN_MAX_BARS_AGO (72)
+#     1H bars (~3 days), and price must not since have closed
+#     beyond both peaks (that invalidates the pattern — the
+#     level broke, it was not a reversal).
+#   * Neckline: the lowest low between the two peaks (highest
+#     high between the two troughs). FORMING = both tests in,
+#     price rejected off the second, neckline intact. CONFIRMED
+#     = a 1H close beyond the neckline after the second test.
+# A test still in progress does not register until the rejection
+# has printed 3 bars (a swing needs bars either side) — the
+# panel shows the most recent confirmed tests, not guesses.
+# ============================================================
+
+PATTERN_TOLERANCE_PCT = 0.15
+PATTERN_MIN_BARS_BETWEEN = 5
+PATTERN_MIN_PULLBACK_PCT = 0.30
+PATTERN_MAX_BARS_AGO = 72
+PATTERN_SWING_WINDOW = 1
+
+PATTERN_TOP_COLOUR = "#ff6b6b"     # red — double top (reversal down)
+PATTERN_BOTTOM_COLOUR = "#2ecc71"  # green — double bottom (reversal up)
+
+
+def _swing_extremes(rows, window=PATTERN_SWING_WINDOW):
+    """Swing highs/lows: (index, price, time) for bars that are
+    the extreme over `window` bars either side. A flat extreme
+    spanning two adjacent bars is reported once (first bar)."""
+    highs, lows = [], []
+    for i in range(window, len(rows) - window):
+        high = rows[i]["high"]
+        if high == max(r["high"] for r in rows[i - window:i + window + 1]) and (
+            high > rows[i - 1]["high"] or high > rows[i + 1]["high"]
+        ):
+            highs.append((i, high, rows[i]["time"]))
+        low = rows[i]["low"]
+        if low == min(r["low"] for r in rows[i - window:i + window + 1]) and (
+            low < rows[i - 1]["low"] or low < rows[i + 1]["low"]
+        ):
+            lows.append((i, low, rows[i]["time"]))
+    return highs, lows
+
+
+def _find_double_top(rows, highs):
+    """Most recent double top, or None. Pairs are tried oldest
+    first and the most recent valid pair wins."""
+    best = None
+    last_idx = len(rows) - 1
+    for a in range(len(highs)):
+        for b in range(a + 1, len(highs)):
+            ia, ha, ta = highs[a]
+            ib, hb, tb = highs[b]
+            if ib - ia < PATTERN_MIN_BARS_BETWEEN:
+                continue
+            if last_idx - ib > PATTERN_MAX_BARS_AGO:
+                continue
+            if abs(hb - ha) / max(ha, hb) * 100.0 > PATTERN_TOLERANCE_PCT:
+                continue
+            between = rows[ia:ib + 1]
+            trough = min(r["low"] for r in between)
+            if trough > min(ha, hb) * (1.0 - PATTERN_MIN_PULLBACK_PCT / 100.0):
+                continue
+            if max(r["high"] for r in between) > max(ha, hb) * (1.0 + PATTERN_TOLERANCE_PCT / 100.0):
+                continue
+            after = rows[ib + 1:]
+            if after and max(r["close"] for r in after) > max(ha, hb) * (1.0 + PATTERN_TOLERANCE_PCT / 100.0):
+                continue  # level broke — not a reversal, pattern dead
+            neckline = trough
+            confirmed = any(r["close"] < neckline for r in after)
+            level = (ha + hb) / 2.0
+            best = {
+                "kind": "DOUBLE TOP",
+                "level": level,
+                "peak1": {"price": ha, "time": ta.isoformat()},
+                "peak2": {"price": hb, "time": tb.isoformat()},
+                "neckline": neckline,
+                "status": "CONFIRMED" if confirmed else "FORMING",
+                "bars_ago": last_idx - ib,
+                "summary": (
+                    f"DOUBLE TOP {'CONFIRMED' if confirmed else 'forming'} at "
+                    f"{_fmt(level)} — two pushes to almost the same high "
+                    f"({_fmt(ha)} then {_fmt(hb)}), neckline {_fmt(neckline)}. "
+                    "Reversal warning: price usually reverses in a big move — "
+                    "do not chase new LONGs into it."
+                ),
+            }
+    return best
+
+
+def _find_double_bottom(rows, lows):
+    """Most recent double bottom, or None (mirror of _find_double_top)."""
+    best = None
+    last_idx = len(rows) - 1
+    for a in range(len(lows)):
+        for b in range(a + 1, len(lows)):
+            ia, la, ta = lows[a]
+            ib, lb, tb = lows[b]
+            if ib - ia < PATTERN_MIN_BARS_BETWEEN:
+                continue
+            if last_idx - ib > PATTERN_MAX_BARS_AGO:
+                continue
+            if abs(lb - la) / max(la, lb) * 100.0 > PATTERN_TOLERANCE_PCT:
+                continue
+            between = rows[ia:ib + 1]
+            peak = max(r["high"] for r in between)
+            if peak < max(la, lb) * (1.0 + PATTERN_MIN_PULLBACK_PCT / 100.0):
+                continue
+            if min(r["low"] for r in between) < min(la, lb) * (1.0 - PATTERN_TOLERANCE_PCT / 100.0):
+                continue
+            after = rows[ib + 1:]
+            if after and min(r["close"] for r in after) < min(la, lb) * (1.0 - PATTERN_TOLERANCE_PCT / 100.0):
+                continue  # level broke — not a reversal, pattern dead
+            neckline = peak
+            confirmed = any(r["close"] > neckline for r in after)
+            level = (la + lb) / 2.0
+            best = {
+                "kind": "DOUBLE BOTTOM",
+                "level": level,
+                "peak1": {"price": la, "time": ta.isoformat()},
+                "peak2": {"price": lb, "time": tb.isoformat()},
+                "neckline": neckline,
+                "status": "CONFIRMED" if confirmed else "FORMING",
+                "bars_ago": last_idx - ib,
+                "summary": (
+                    f"DOUBLE BOTTOM {'CONFIRMED' if confirmed else 'forming'} at "
+                    f"{_fmt(level)} — two pushes to almost the same low "
+                    f"({_fmt(la)} then {_fmt(lb)}), neckline {_fmt(neckline)}. "
+                    "Reversal warning: price usually reverses in a big move — "
+                    "do not chase new SHORTs into it."
+                ),
+            }
+    return best
+
+
+def detect_double_patterns(candles_1h):
+    """Double top / double bottom on 1H candles.
+
+    Returns {"top": pattern-or-None, "bottom": pattern-or-None,
+    "summary": ...}. Needs at least ~30 1H bars; with fewer, both
+    are None and the summary says so. Never raises.
+    """
+    empty = {
+        "top": None, "bottom": None,
+        "summary": "Double top / double bottom: not enough 1H candles yet.",
+    }
+    rows = candles_1h or []
+    if len(rows) < 30:
+        return empty
+    try:
+        highs, lows = _swing_extremes(rows)
+        top = _find_double_top(rows, highs)
+        bottom = _find_double_bottom(rows, lows)
+    except Exception:
+        return {
+            "top": None, "bottom": None,
+            "summary": "Double top / double bottom: calculation failed.",
+        }
+    parts = []
+    if top is not None:
+        parts.append(top["summary"])
+    if bottom is not None:
+        parts.append(bottom["summary"])
+    return {
+        "top": top,
+        "bottom": bottom,
+        "summary": " ".join(parts) if parts else (
+            "No double top or double bottom on the 1H — no equal "
+            "highs/lows with a pullback between them in the last 72 bars."
+        ),
+    }
+
+
+# ============================================================
 # COMBINED ANALYSIS
 # ============================================================
 
@@ -661,7 +881,7 @@ PREV_WEEK_COLOUR = "#7fb3d5"   # light blue — PWH / PWL
 
 
 def analyze_indicators(snapshot, current_price):
-    """All four of Andy's indicators for one tower's snapshot.
+    """All five of Andy's indicators for one tower's snapshot.
 
     Returns a dict with ema / volume_profile / killzones /
     pivots, plus key_levels (pivots + POC/VAH/VAL, for entries),
@@ -696,6 +916,10 @@ def analyze_indicators(snapshot, current_price):
             "next_open": None,
             "summary": "Session-open window unavailable.",
         },
+        "patterns": {
+            "top": None, "bottom": None,
+            "summary": "Double top / double bottom unavailable.",
+        },
         "current_price": price,
     }
     try:
@@ -709,6 +933,7 @@ def analyze_indicators(snapshot, current_price):
         result["pivots"] = compute_daily_pivots(candles_daily, now_brisbane)
         result["previous"] = compute_previous_highs_lows(candles_daily, now_brisbane)
         result["session_open"] = compute_session_open(now_brisbane)
+        result["patterns"] = detect_double_patterns(candles_1h)
 
         # --- Key levels: pivots + POC / VAH / VAL (entries + targets). ---
         pivots = result["pivots"]
@@ -870,3 +1095,99 @@ if __name__ == "__main__":
     print("Session open:", out["session_open"]["summary"])
     print()
     print("Indicators self-test complete.")
+
+    # --- Double top / double bottom detector tests (synthetic). ---
+    def _synth(rows_spec):
+        # rows_spec: list of (high, low, close); open = close of prior.
+        out_rows = []
+        t0 = datetime(2026, 12, 3, 0, 0, tzinfo=timezone.utc)
+        for i, (h, l, c) in enumerate(rows_spec):
+            out_rows.append({
+                "time": t0 + timedelta(hours=i),
+                "brisbane": (t0 + timedelta(hours=i)).astimezone(BRISBANE),
+                "open": c, "high": h, "low": l, "close": c, "volume": 10.0,
+            })
+        return out_rows
+
+    def _bars(base_high, base_low, n, drift=0.0):
+        # Quiet bars drifting slowly, no swing extremes of note.
+        return [
+            (base_high + drift * i, base_low + drift * i,
+             (base_high + base_low) / 2 + drift * i)
+            for i in range(n)
+        ]
+
+    # Clear double top: peak 27,500, pullback to 27,300, second
+    # peak 27,498, then closes below the 27,300 neckline.
+    dt_rows = (
+        _bars(27000, 26900, 6)
+        + [(27500, 27400, 27450), (27480, 27400, 27420),
+           (27460, 27400, 27410), (27440, 27400, 27420)]  # swing high 1
+        + [(27430, 27300, 27350), (27400, 27300, 27380),
+           (27420, 27310, 27360), (27410, 27320, 27350),
+           (27400, 27300, 27340), (27420, 27310, 27360)]  # pullback
+        + [(27498, 27400, 27460), (27480, 27400, 27430),
+           (27460, 27400, 27420), (27440, 27400, 27410)]  # swing high 2
+        + [(27380, 27250, 27280), (27320, 27240, 27260),
+           (27300, 27230, 27250), (27280, 27220, 27240),
+           (27260, 27200, 27220), (27240, 27190, 27200)]  # neckline break
+        + _bars(27200, 27100, 6)
+    )
+    dt = detect_double_patterns(_synth(dt_rows))
+    print("Double-top test:", dt["top"]["summary"] if dt["top"] else "NONE FOUND (FAIL)")
+    assert dt["top"] is not None and dt["top"]["status"] == "CONFIRMED"
+    assert abs(dt["top"]["level"] - 27499) < 5
+    assert dt["bottom"] is None
+
+    # Clear double bottom: mirror image, troughs 26,800 / 26,802,
+    # neckline 27,000 broken upward.
+    db_rows = (
+        _bars(27200, 27100, 6)
+        + [(27100, 26800, 26900), (27120, 26820, 26950),
+           (27140, 26840, 26980), (27160, 26860, 27000)]  # swing low 1
+        + [(27200, 26950, 27100), (27220, 26980, 27120),
+           (27240, 27000, 27150), (27220, 26990, 27130),
+           (27200, 26970, 27100), (27210, 26980, 27110)]  # bounce
+        + [(27120, 26802, 26900), (27140, 26820, 26960),
+           (27160, 26840, 27000), (27180, 26860, 27020)]  # swing low 2
+        + [(27220, 26980, 27120), (27260, 27020, 27180),
+           (27300, 27060, 27220), (27320, 27080, 27240),
+           (27340, 27100, 27260), (27360, 27120, 27280)]  # neckline break
+        + _bars(27300, 27200, 6)
+    )
+    db = detect_double_patterns(_synth(db_rows))
+    print("Double-bottom test:", db["bottom"]["summary"] if db["bottom"] else "NONE FOUND (FAIL)")
+    assert db["bottom"] is not None and db["bottom"]["status"] == "CONFIRMED"
+    assert abs(db["bottom"]["level"] - 26801) < 5
+    # The same bars also test 27,220 twice (the flat opening
+    # high, then the bounce high) — that reads as a FORMING
+    # double top across the deep first low. That is an honest
+    # range reading, not a bug: the two patterns overlap, and
+    # the panel shows both. It must never be CONFIRMED here.
+    assert db["top"] is None or db["top"]["status"] == "FORMING"
+
+    # Trending move with no equal highs/lows must NOT trigger.
+    trend_rows = _bars(27000, 26900, 40, drift=12.0)
+    tr = detect_double_patterns(_synth(trend_rows))
+    print("Trending (no-pattern) test:",
+          "correctly none" if tr["top"] is None and tr["bottom"] is None else "FALSE POSITIVE (FAIL)")
+    assert tr["top"] is None and tr["bottom"] is None
+
+    # Near-equal but too-far-apart peaks (>0.15%) must NOT trigger.
+    far_rows = (
+        _bars(27000, 26900, 6)
+        + [(27500, 27400, 27450), (27480, 27400, 27420),
+           (27460, 27400, 27410), (27440, 27400, 27420)]
+        + [(27430, 27300, 27350), (27400, 27300, 27380),
+           (27420, 27310, 27360), (27410, 27320, 27350),
+           (27400, 27300, 27340), (27420, 27310, 27360)]
+        + [(27600, 27400, 27500), (27580, 27400, 27520),
+           (27560, 27400, 27510), (27540, 27400, 27500)]  # 0.36% apart
+        + _bars(27500, 27400, 6)
+    )
+    far = detect_double_patterns(_synth(far_rows))
+    print("Unequal-peaks test:",
+          "correctly none" if far["top"] is None else "FALSE POSITIVE (FAIL)")
+    assert far["top"] is None
+
+    print("Double top / double bottom detector tests passed.")

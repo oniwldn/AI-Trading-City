@@ -43,6 +43,34 @@ is a separate, agreed Stage 2 decision.
    manual sizing (Qty 2, $750 risk) is his own; the city keeps its
    simulated $100,000 / 1% risk model.
 
+## Chart patterns — double top / double bottom (Andy's rule, 2026-12-03)
+
+- **Rule, in his words:** "Those type of chart formations are a
+  good indication most times that price is going to reverse in a big
+  move." Two pushes to almost the exact same high (double top) or
+  low (double bottom), both rejected.
+- **Example that taught it:** US100 1H, 3 Dec 2026 — double top at
+  ~27,501.9 (his TradingView 1H, Pepperstone), price then reversing
+  down to ~27,078.9, swing high above at 27,758.3. Note the top was
+  exactly his manual trade's target (London High / PDH, 27,501.9):
+  price ran up, took the liquidity at the highs twice, and reversed.
+- **Built into the city (2026-12-03):** `execution/indicators.py`
+  detects double tops/bottoms on 1H candles (two swing highs/lows
+  within 0.15% of each other, at least 5 bars apart, pullback of at
+  least 0.30% between them; FORMING = both tests in, neckline
+  intact; CONFIRMED = a 1H close beyond the neckline). Sanity-checked
+  against his chart: the city finds the same double top on live
+  OANDA 1H at 27,506.8 (peaks 27,513.5 and 27,500.0, neckline
+  27,200.2) — within 5 points of his 27,501.9, the difference being
+  the OANDA vs Pepperstone feed.
+- **How it is used:** reversal warning, never a hard veto. It is
+  shown as a banner in the INDICATORS panel, drawn on the trade
+  chart (level + neckline), and in the War Council it votes against
+  chasing new trades in the pattern's direction — a double top makes
+  the indicators agent abstain from LONG, a double bottom from
+  SHORT. It never flips the vote to the other side: a reversal
+  warning is not itself a trade signal.
+
 ## How to use this as more manual trades arrive
 
 - Each new manual trade gets a row in `data/manual_trades.csv` and a
