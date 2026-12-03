@@ -490,6 +490,30 @@ trade_id,mode,opened_at_utc,opened_at_brisbane,session,symbol,direction,setup_ty
 DEMO-001,DEMO,2026-12-03T06:05:33+00:00,2026-12-03T16:05:33+10:00,Asia,NQ1!,LONG,LIQUIDITY_SWEEP,HIGH,24810,24760,24960,3,20.0,1000.0,CLOSED_WIN,2026-12-03T06:05:33+00:00,2026-12-03T16:05:33+10:00,24960,3.0,TARGET_HIT,SIMULATED
 ```
 
+### Pending orders — "tell the city when to trade" (added 2026-12-04)
+
+Andy can tell the city a trade he wants taken at a key level — for
+example SHORT at 27,280, stop 27,330, target 26,987. The order lives
+in `data/pending_orders.json` (same GitHub-backed persistence as the
+demo logs) and the city watches the live price: a SHORT fills when
+the bid trades up to the entry level, a LONG when it trades down to
+it. On fill the paper trade is recorded in the tower's demo log
+through the existing recorder — setup `ANDY_CALL`, source
+`PENDING_ORDER_<id>_<feed>` — and the order is marked FILLED with
+the fill time/price and the demo trade id. A fill is never recorded
+twice (reconciled against the demo log by order id), and if the
+tower already has an open demo trade the fill waits and retries.
+Orders are added and cancelled from the "OPEN PENDING ORDERS"
+dropdown on each tower (direction, entry, stop, target, note; the
+stop must sit on the correct side of the entry and the target on
+the opposite side, or the order is refused). Cancelling marks an
+order CANCELLED — orders are never deleted. Fills respect the
+city on/off switch (no fills while the city is OFF). Demo only —
+a pending order can never place a real order. First directed
+trade: Nasdaq DEMO-002, SHORT entered live 00:17 on 4 Dec 2026
+(entry 27,233, stop 27,330, target 26,987), called by Andy after
+price touched the 27,280 zone.
+
 ### Persistent demo log (hardened 2026-12-03 — see History below)
 
 The log files live in this repo (`data/demo_trades.csv`,
