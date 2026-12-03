@@ -3700,20 +3700,21 @@ def render_tower(cfg):
 
     _key_levels = indicators.get("key_levels") or []
     if _key_levels:
-        st.write("**Key levels — daily pivots + POC / value area (entries validate against these; also targets)**")
-        st.dataframe(
-            [
-                {
-                    "Level": k.get("label"),
-                    "Price": f"{k['price']:,.1f}" if isinstance(k.get("price"), (int, float)) else "—",
-                    "Kind": k.get("kind"),
-                    "Use": k.get("use"),
-                }
-                for k in _key_levels
-            ],
-            use_container_width=True,
-            hide_index=True,
-        )
+        with st.expander("OPEN KEY LEVELS", expanded=False):
+            st.write("**Key levels — daily pivots + POC / value area (entries validate against these; also targets)**")
+            st.dataframe(
+                [
+                    {
+                        "Level": k.get("label"),
+                        "Price": f"{k['price']:,.1f}" if isinstance(k.get("price"), (int, float)) else "—",
+                        "Kind": k.get("kind"),
+                        "Use": k.get("use"),
+                    }
+                    for k in _key_levels
+                ],
+                use_container_width=True,
+                hide_index=True,
+            )
 
     _liq = indicators.get("liquidity_targets") or []
     if _liq:
@@ -3742,99 +3743,78 @@ def render_tower(cfg):
     # the tower demo log and tracked to target (+R) or stop (-1R).
     # ============================================================
 
-    st.markdown("### 📈 DEMO TRADING · PAPER TRADES ONLY — NO REAL ORDERS")
+    with st.expander("OPEN DEMO TRADING", expanded=False):
 
-    st.caption(
-        "Every plan the Final Decision approves is recorded as a demo "
-        "trade and tracked against live price. This is the Stage 1 "
-        "data-collection record — wins, losses and open trades are "
-        "what gets tweaked for Stage 2."
-    )
-
-    # Persistent-log status: the log lives in the GitHub repo, so
-    # it survives app sleeps and redeploys — but only once a
-    # GitHub token is in Streamlit Secrets (GITHUB_TOKEN). Until
-    # then the log is local-only and a redeploy can still wipe it.
-    # A failed push is now shown, not hidden (2026-12-03 fix —
-    # the Nasdaq SHORT at 23:01 was lost to a silent push failure).
-    if not _PERSISTENT_LOG_STATE.get("token"):
         st.caption(
-            "⚠️ Demo log is local-only until a GitHub token "
-            "(GITHUB_TOKEN) is added in Streamlit Secrets — "
-            "trades recorded now can be lost on a redeploy."
-        )
-    elif _persist_status.get("ok") is False:
-        st.caption(
-            "⚠️ Demo log NOT saved to GitHub yet "
-            f"({_persist_status.get('detail', 'push failed')}) — "
-            "recorded locally, retrying next refresh. If the app "
-            "restarts before it saves, this trade can be lost."
-        )
-    else:
-        st.caption(
-            "💾 Demo log saved to GitHub — survives app sleeps "
-            "and redeploys."
+            "Every plan the Final Decision approves is recorded as a demo "
+            "trade and tracked against live price. This is the Stage 1 "
+            "data-collection record — wins, losses and open trades are "
+            "what gets tweaked for Stage 2."
         )
 
-    demo_col1, demo_col2, demo_col3, demo_col4, demo_col5, demo_col6, demo_col7 = st.columns(7)
-    with demo_col1:
-        st.metric("TOTAL", demo_stats["total"])
-    with demo_col2:
-        st.metric("OPEN", demo_stats["open"])
-    with demo_col3:
-        st.metric("WINS", demo_stats["wins"])
-    with demo_col4:
-        st.metric("LOSSES", demo_stats["losses"])
-    with demo_col5:
-        st.metric("WIN RATE", f"{demo_stats['win_rate']}%" if demo_stats["win_rate"] is not None else "—")
-    with demo_col6:
-        st.metric("AVG R", f"{demo_stats['avg_r']}R" if demo_stats["avg_r"] is not None else "—")
-    with demo_col7:
-        st.metric("TOTAL R", f"{demo_stats['total_r']}R")
-
-    if demo_recorded:
-        if "GitHub push FAILED" in str(_demo_reason):
-            st.warning(
-                f"New demo trade recorded: {demo_recorded} (paper "
-                f"only) — but {_demo_reason}."
+        # Persistent-log status: the log lives in the GitHub repo, so
+        # it survives app sleeps and redeploys — but only once a
+        # GitHub token is in Streamlit Secrets (GITHUB_TOKEN). Until
+        # then the log is local-only and a redeploy can still wipe it.
+        # A failed push is now shown, not hidden (2026-12-03 fix —
+        # the Nasdaq SHORT at 23:01 was lost to a silent push failure).
+        if not _PERSISTENT_LOG_STATE.get("token"):
+            st.caption(
+                "⚠️ Demo log is local-only until a GitHub token "
+                "(GITHUB_TOKEN) is added in Streamlit Secrets — "
+                "trades recorded now can be lost on a redeploy."
+            )
+        elif _persist_status.get("ok") is False:
+            st.caption(
+                "⚠️ Demo log NOT saved to GitHub yet "
+                f"({_persist_status.get('detail', 'push failed')}) — "
+                "recorded locally, retrying next refresh. If the app "
+                "restarts before it saves, this trade can be lost."
             )
         else:
-            st.success(
-                f"New demo trade recorded: {demo_recorded} "
-                "(paper only)."
+            st.caption(
+                "💾 Demo log saved to GitHub — survives app sleeps "
+                "and redeploys."
             )
 
-    for closed_trade in demo_closed:
-        st.info(
-            f"Demo trade {closed_trade['trade_id']} closed: "
-            f"{closed_trade['status']} "
-            f"({closed_trade['outcome_r']}R, "
-            f"{closed_trade['close_reason']})."
-        )
+        demo_col1, demo_col2, demo_col3, demo_col4, demo_col5, demo_col6, demo_col7 = st.columns(7)
+        with demo_col1:
+            st.metric("TOTAL", demo_stats["total"])
+        with demo_col2:
+            st.metric("OPEN", demo_stats["open"])
+        with demo_col3:
+            st.metric("WINS", demo_stats["wins"])
+        with demo_col4:
+            st.metric("LOSSES", demo_stats["losses"])
+        with demo_col5:
+            st.metric("WIN RATE", f"{demo_stats['win_rate']}%" if demo_stats["win_rate"] is not None else "—")
+        with demo_col6:
+            st.metric("AVG R", f"{demo_stats['avg_r']}R" if demo_stats["avg_r"] is not None else "—")
+        with demo_col7:
+            st.metric("TOTAL R", f"{demo_stats['total_r']}R")
 
-    if demo_stats["open_trades"]:
-        st.write("**Open demo trades**")
-        st.dataframe(
-            [
-                {
-                    "ID": t.get("trade_id"),
-                    "Opened": t.get("opened_at_brisbane", "")[:16],
-                    "Direction": t.get("direction"),
-                    "Setup": t.get("setup_type"),
-                    "Entry": t.get("entry"),
-                    "Stop": t.get("stop"),
-                    "Target": t.get("target"),
-                    "Current R": t.get("current_r"),
-                    "Source": t.get("source"),
-                }
-                for t in demo_stats["open_trades"]
-            ],
-            use_container_width=True,
-            hide_index=True,
-        )
+        if demo_recorded:
+            if "GitHub push FAILED" in str(_demo_reason):
+                st.warning(
+                    f"New demo trade recorded: {demo_recorded} (paper "
+                    f"only) — but {_demo_reason}."
+                )
+            else:
+                st.success(
+                    f"New demo trade recorded: {demo_recorded} "
+                    "(paper only)."
+                )
 
-    if demo_stats["recent_trades"]:
-        with st.expander(f"OPEN DEMO TRADE LOG ({cfg['demo_log_label']})"):
+        for closed_trade in demo_closed:
+            st.info(
+                f"Demo trade {closed_trade['trade_id']} closed: "
+                f"{closed_trade['status']} "
+                f"({closed_trade['outcome_r']}R, "
+                f"{closed_trade['close_reason']})."
+            )
+
+        if demo_stats["open_trades"]:
+            st.write("**Open demo trades**")
             st.dataframe(
                 [
                     {
@@ -3845,18 +3825,39 @@ def render_tower(cfg):
                         "Entry": t.get("entry"),
                         "Stop": t.get("stop"),
                         "Target": t.get("target"),
-                        "Status": t.get("status"),
-                        "R": t.get("outcome_r"),
-                        "Reason": t.get("close_reason"),
+                        "Current R": t.get("current_r"),
                         "Source": t.get("source"),
                     }
-                    for t in demo_stats["recent_trades"]
+                    for t in demo_stats["open_trades"]
                 ],
                 use_container_width=True,
                 hide_index=True,
             )
-    else:
-        st.info("No demo trades recorded yet — one is recorded automatically when the Final Decision approves a plan.")
+
+        if demo_stats["recent_trades"]:
+            with st.expander(f"OPEN DEMO TRADE LOG ({cfg['demo_log_label']})"):
+                st.dataframe(
+                    [
+                        {
+                            "ID": t.get("trade_id"),
+                            "Opened": t.get("opened_at_brisbane", "")[:16],
+                            "Direction": t.get("direction"),
+                            "Setup": t.get("setup_type"),
+                            "Entry": t.get("entry"),
+                            "Stop": t.get("stop"),
+                            "Target": t.get("target"),
+                            "Status": t.get("status"),
+                            "R": t.get("outcome_r"),
+                            "Reason": t.get("close_reason"),
+                            "Source": t.get("source"),
+                        }
+                        for t in demo_stats["recent_trades"]
+                    ],
+                    use_container_width=True,
+                    hide_index=True,
+                )
+        else:
+            st.info("No demo trades recorded yet — one is recorded automatically when the Final Decision approves a plan.")
 
 
     # ============================================================
@@ -3909,87 +3910,87 @@ def render_tower(cfg):
     # ============================================================
     # HISTORICAL MEMORY CONTROL
     # ============================================================
-    st.markdown("### 🧠 HISTORICAL MEMORY · VERIFIED TRADE DATABASE")
+    with st.expander("OPEN HISTORICAL MEMORY", expanded=False):
 
-    memory_col1, memory_col2, memory_col3, memory_col4 = st.columns([2.5, 1, 1, 1])
-    with memory_col1:
-        uploaded_history = st.file_uploader(
-            "LOAD HISTORICAL TRADES",
-            type=["csv"],
-            help="Add record_status=VERIFIED only when the trade/outcome is genuinely verified. Study cases remain non-statistical.",
-            key=f"historical_trade_uploader_{cfg['key']}",
-        )
-        if uploaded_history is not None:
-            upload_signature = f"{uploaded_history.name}:{len(uploaded_history.getvalue())}"
-            if st.session_state.get("history_upload_signature") != upload_signature:
-                try:
-                    count = save_uploaded_history(uploaded_history)
-                    st.session_state["history_upload_signature"] = upload_signature
-                    st.success(f"Historical memory loaded: {count} records. Reloading Council memory…")
-                    st.rerun()
-                except Exception as exc:
-                    st.error(f"Could not load historical CSV: {exc}")
+        memory_col1, memory_col2, memory_col3, memory_col4 = st.columns([2.5, 1, 1, 1])
+        with memory_col1:
+            uploaded_history = st.file_uploader(
+                "LOAD HISTORICAL TRADES",
+                type=["csv"],
+                help="Add record_status=VERIFIED only when the trade/outcome is genuinely verified. Study cases remain non-statistical.",
+                key=f"historical_trade_uploader_{cfg['key']}",
+            )
+            if uploaded_history is not None:
+                upload_signature = f"{uploaded_history.name}:{len(uploaded_history.getvalue())}"
+                if st.session_state.get("history_upload_signature") != upload_signature:
+                    try:
+                        count = save_uploaded_history(uploaded_history)
+                        st.session_state["history_upload_signature"] = upload_signature
+                        st.success(f"Historical memory loaded: {count} records. Reloading Council memory…")
+                        st.rerun()
+                    except Exception as exc:
+                        st.error(f"Could not load historical CSV: {exc}")
 
-    with memory_col2:
-        st.metric("TOTAL", len(historical_trades))
-    with memory_col3:
-        st.metric("VERIFIED", len(verified_records))
-    with memory_col4:
-        st.metric("STUDY", len(study_records))
+        with memory_col2:
+            st.metric("TOTAL", len(historical_trades))
+        with memory_col3:
+            st.metric("VERIFIED", len(verified_records))
+        with memory_col4:
+            st.metric("STUDY", len(study_records))
 
-    stat1, stat2, stat3, stat4, stat5 = st.columns(5)
-    with stat1:
-        st.metric("VERIFIED WINS", verified_wins)
-    with stat2:
-        st.metric("VERIFIED LOSSES", verified_losses)
-    with stat3:
-        st.metric("VERIFIED WIN RATE", f"{verified_win_rate}%" if verified_win_rate is not None else "—")
-    with stat4:
-        st.metric("VERIFIED AVG R", f"{verified_avg_r}R" if verified_avg_r is not None else "—")
-    with stat5:
-        st.metric("SIMILAR SETUPS", match_sample)
+        stat1, stat2, stat3, stat4, stat5 = st.columns(5)
+        with stat1:
+            st.metric("VERIFIED WINS", verified_wins)
+        with stat2:
+            st.metric("VERIFIED LOSSES", verified_losses)
+        with stat3:
+            st.metric("VERIFIED WIN RATE", f"{verified_win_rate}%" if verified_win_rate is not None else "—")
+        with stat4:
+            st.metric("VERIFIED AVG R", f"{verified_avg_r}R" if verified_avg_r is not None else "—")
+        with stat5:
+            st.metric("SIMILAR SETUPS", match_sample)
 
-    if memory_matches:
-        with st.expander("OPEN HISTORICAL MATCHES"):
-            display_rows = []
-            for row in memory_matches[:15]:
-                display_rows.append({
-                    "Date": row.get("date", ""),
-                    "Evidence": evidence_label(row),
-                    "Direction": row.get("direction", ""),
-                    "Outcome": row.get("outcome", ""),
-                    "R": row.get("r", ""),
-                    "Similarity": f"{row.get('similarity', 0)}%",
-                    "Setup": row.get("setup_type", ""),
-                })
-            st.dataframe(display_rows, use_container_width=True, hide_index=True)
-    else:
-        st.info("No historical records are similar enough to the current setup yet.")
+        if memory_matches:
+            with st.expander("OPEN HISTORICAL MATCHES"):
+                display_rows = []
+                for row in memory_matches[:15]:
+                    display_rows.append({
+                        "Date": row.get("date", ""),
+                        "Evidence": evidence_label(row),
+                        "Direction": row.get("direction", ""),
+                        "Outcome": row.get("outcome", ""),
+                        "R": row.get("r", ""),
+                        "Similarity": f"{row.get('similarity', 0)}%",
+                        "Setup": row.get("setup_type", ""),
+                    })
+                st.dataframe(display_rows, use_container_width=True, hide_index=True)
+        else:
+            st.info("No historical records are similar enough to the current setup yet.")
 
-    if verified_matches:
-        st.success(
-            f"Verified evidence for this setup: {verified_matches} comparable records · "
-            f"{match_win_rate}% win rate · "
-            f"average {avg_match_r}R."
-        )
-    elif match_sample:
-        st.warning(
-            f"{match_sample} similar historical records found, but none are explicitly marked VERIFIED. "
-            "No historical win rate is being calculated from them."
-        )
-    else:
-        st.info(
-            "Historical memory is online but has no comparable records. "
-            "The Journal will not manufacture historical statistics."
-        )
+        if verified_matches:
+            st.success(
+                f"Verified evidence for this setup: {verified_matches} comparable records · "
+                f"{match_win_rate}% win rate · "
+                f"average {avg_match_r}R."
+            )
+        elif match_sample:
+            st.warning(
+                f"{match_sample} similar historical records found, but none are explicitly marked VERIFIED. "
+                "No historical win rate is being calculated from them."
+            )
+        else:
+            st.info(
+                "Historical memory is online but has no comparable records. "
+                "The Journal will not manufacture historical statistics."
+            )
 
 
-    with st.expander("HISTORICAL CSV FORMAT"):
-        st.code(
-            "date,direction,outcome,r,setup_type,htf_bias,zone_type,liquidity_sweep,displacement,fvg,fvg_retest,record_status,source\n"
-            "2026-01-15,LONG,WIN,3.0,LIQUIDITY_SWEEP,BULLISH,DEMAND,BULLISH_SWEEP,VERY_STRONG,BULLISH_FVG,NONE,VERIFIED,TradingView trade export",
-            language="csv",
-        )
+        with st.expander("HISTORICAL CSV FORMAT"):
+            st.code(
+                "date,direction,outcome,r,setup_type,htf_bias,zone_type,liquidity_sweep,displacement,fvg,fvg_retest,record_status,source\n"
+                "2026-01-15,LONG,WIN,3.0,LIQUIDITY_SWEEP,BULLISH,DEMAND,BULLISH_SWEEP,VERY_STRONG,BULLISH_FVG,NONE,VERIFIED,TradingView trade export",
+                language="csv",
+            )
 
 
     # ============================================================
