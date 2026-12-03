@@ -42,6 +42,7 @@
 
 import csv
 import os
+import threading
 from datetime import datetime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -173,8 +174,24 @@ def _read_all_rows(log_path=None):
         return list(csv.DictReader(handle))
 
 
+# Process-wide re-entrant write lock (2026-12-03 fix): Streamlit
+# runs each visitor session in its own thread, and two sessions
+# writing the same log at once interleaved truncate/write and lost
+# rows (repro: 8 concurrent writers kept 1 of 8 rows). Every
+# read-modify-write in this module holds this lock across the read
+# AND the write, so a second session can never read a half-written
+# file or overwrite a row it never saw.
+_WRITE_LOCK = threading.RLock()
+
+
 def _write_rows(rows, log_path=None):
     """Rewrite the whole log (creates data/ and the header)."""
+    with _WRITE_LOCK:
+        _write_rows_locked(rows, log_path)
+
+
+def _write_rows_locked(rows, log_path=None):
+    """_write_rows body; runs under _WRITE_LOCK (re-entrant)."""
     path = _resolve_path(log_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open(
@@ -190,19 +207,71 @@ def _write_rows(rows, log_path=None):
     # local disk is wiped on sleep/redeploy, which lost DEMO-001.
     # The dashboard registers a hook (execution/github_log) that
     # pushes the file back to the repo after every local write.
-    # Best-effort only: a failed hook must never break recording.
+    # The hook runs SYNCHRONOUSLY and returns (ok, detail); the
+    # result is stored per file so the dashboard can show it and
+    # retry a failed push on the next render. A failed hook must
+    # never break recording — but it must never be silent either
+    # (the 23:01 Nasdaq SHORT was lost exactly that way: the old
+    # daemon-thread hook failed unnoticed and nothing retried it).
     _hook = _PERSIST_HOOK
     if _hook is not None:
         try:
-            _hook(path)
-        except Exception:
-            pass
+            result = _hook(path)
+        except Exception as exc:
+            result = (False, f"persist hook raised: {exc}")
+        _LAST_PERSIST[str(path)] = _persist_result(result)
+
+
+def _persist_result(result):
+    """Normalise a hook return to {"ok", "detail", "at"}."""
+    utc_now, _ = _now()
+    if isinstance(result, tuple) and len(result) == 2:
+        ok, detail = bool(result[0]), str(result[1])
+    elif result is None:
+        # Old-style hook: fired and forgot. Treat as unverified,
+        # never as confirmed — success must be proven, not assumed.
+        ok, detail = None, "push started in background (unverified)"
+    else:
+        ok, detail = bool(result), str(result)
+    return {"ok": ok, "detail": detail, "at": utc_now}
 
 
 # --- Persistent-log hook (see execution/github_log.py) --------
 # Set by the dashboard (app.py) only. main.py / local runs leave
 # it unset and behave exactly as before: local file only.
 _PERSIST_HOOK = None
+
+# Last persist-hook result per log file: {"ok": True/False/None,
+# "detail": str, "at": utc iso}. The dashboard reads this to show
+# whether the last write actually reached GitHub, and retries a
+# failed push on the next render.
+_LAST_PERSIST = {}
+
+
+def last_persist_status(log_path=None):
+    """Last persist result for a log file ({} when never written)."""
+    return dict(_LAST_PERSIST.get(str(_resolve_path(log_path)), {}))
+
+
+def retry_persist(log_path=None):
+    """Re-run the persist hook synchronously for the current local
+    file (used by the dashboard when the last push failed).
+
+    Returns (ok, detail); (False, reason) when no hook is set or
+    the local file does not exist. Never raises.
+    """
+    path = _resolve_path(log_path)
+    if _PERSIST_HOOK is None:
+        return False, "no persist hook registered"
+    if not path.exists():
+        return False, "local log file does not exist"
+    try:
+        result = _PERSIST_HOOK(path)
+    except Exception as exc:
+        result = (False, f"persist hook raised: {exc}")
+    _LAST_PERSIST[str(path)] = _persist_result(result)
+    status = _LAST_PERSIST[str(path)]
+    return bool(status["ok"]), status["detail"]
 
 
 def set_persist_hook(fn):
@@ -269,6 +338,19 @@ def record_demo_trade(trade_plan, source="SIMULATED", symbol=None,
     if entry == stop:
         return None, "entry equals stop (zero risk distance)"
 
+    # Hold the write lock across read + append + write: two
+    # sessions approving at once must not read the same empty log
+    # and overwrite each other's row (see _WRITE_LOCK).
+    with _WRITE_LOCK:
+        return _record_demo_trade_locked(
+            trade_plan, source, symbol, log_path,
+            direction, entry, stop, target,
+        )
+
+
+def _record_demo_trade_locked(trade_plan, source, symbol, log_path,
+                              direction, entry, stop, target):
+    """record_demo_trade body; runs under _WRITE_LOCK."""
     all_rows = _read_all_rows(log_path)
     rows = _rows_for_symbol(all_rows, symbol)
 
@@ -344,6 +426,15 @@ def record_demo_trade(trade_plan, source="SIMULATED", symbol=None,
     )
 
     _write_rows(all_rows, log_path)
+    persist = _LAST_PERSIST.get(str(_resolve_path(log_path)), {})
+    if persist.get("ok") is True:
+        return trade_id, "recorded; GitHub push verified"
+    if persist.get("ok") is False:
+        return (
+            trade_id,
+            "recorded locally; GitHub push FAILED "
+            f"({persist.get('detail', 'unknown')}) — will retry",
+        )
     return trade_id, "recorded"
 
 
@@ -384,6 +475,15 @@ def update_demo_trades(current_price, timestamp=None, log_path=None,
         utc_now = str(timestamp)
         brisbane_now = utc_now
 
+    with _WRITE_LOCK:
+        return _update_demo_trades_locked(
+            price, utc_now, brisbane_now, log_path, symbol
+        )
+
+
+def _update_demo_trades_locked(price, utc_now, brisbane_now,
+                               log_path, symbol):
+    """update_demo_trades body; runs under _WRITE_LOCK."""
     rows = _read_all_rows(log_path)
     closed = []
     changed = False
