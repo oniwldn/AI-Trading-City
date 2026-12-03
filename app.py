@@ -4221,8 +4221,35 @@ GOLD_TOWER = {
     "get_demo_source": _gold_source.get_demo_source,
 }
 
-_tab_nasdaq, _tab_gold = st.tabs(["NASDAQ TOWER · US100", "GOLD TOWER · XAU/USD"])
+def render_journal():
+    """Render the weekly trading journal tab (shared, not per-tower).
+
+    Reads JOURNAL.md from the repo root and renders it in the app so
+    Andy can read the journal from his phone. The Saturday coaching
+    review appends a new entry to this file (and to the same journal
+    as a document in Muse) each week — entries are appended, never
+    rewritten. Read-only here: the app never edits the journal.
+    """
+    st.markdown("### 📖 WEEKLY JOURNAL · EVERY DEMO TRADE, BROKEN DOWN TOGETHER")
+    st.caption(
+        "The shared record for the Saturday-morning sit-down (~08:20 Brisbane, "
+        "after the Friday New York close). Demo / paper trading only — "
+        "nothing here is a live trade. New entries are appended weekly; "
+        "earlier weeks are never rewritten."
+    )
+    _journal_path = PROJECT_ROOT / "JOURNAL.md"
+    try:
+        _journal_text = _journal_path.read_text(encoding="utf-8")
+    except Exception:
+        st.warning("Journal file (JOURNAL.md) could not be read right now — try reloading the app.")
+        return
+    st.markdown(_journal_text)
+
+
+_tab_nasdaq, _tab_gold, _tab_journal = st.tabs(["NASDAQ TOWER · US100", "GOLD TOWER · XAU/USD", "📖 JOURNAL"])
 with _tab_nasdaq:
     render_tower(NASDAQ_TOWER)
 with _tab_gold:
     render_tower(GOLD_TOWER)
+with _tab_journal:
+    render_journal()
