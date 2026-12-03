@@ -1,0 +1,8 @@
+title,country,date,time,impact,forecast,previous
+# Manual high-impact news events — fallback when the Forex Factory feed is down.
+# The city reads this file ONLY if the live feed cannot be fetched and the
+# in-app cache is stale. Add rows by hand; never invent an event, forecast
+# or time — copy them from the official calendar (Forex Factory).
+# date: YYYY-MM-DD | time: HH:MM 24-hour UTC | impact: High only (same
+# high-impact USD filter as the feed). Example row (not real — delete before use):
+# CPI m/m,USD,2026-12-10,13:30,High,0.3%,0.2%
