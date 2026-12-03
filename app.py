@@ -79,6 +79,8 @@ from execution.demo_trader import (
     update_demo_trades,
     demo_summary,
     set_persist_hook,
+    last_persist_status,
+    retry_persist,
 )
 # Persistent demo log (2026-12-03): the Streamlit deployment's
 # local disk is wiped on sleep/redeploy, which lost DEMO-001.
@@ -111,9 +113,11 @@ def _ensure_persistent_demo_logs():
     merges them into the local files demo_trader reads, so a fresh
     deploy starts from the last saved log. When a GitHub token is
     configured (Streamlit Secrets: GITHUB_TOKEN), registers a hook
-    so every later local write is pushed back to the repo in a
-    daemon thread. Without a token the log stays local-only and
-    the demo section says so.
+    so every later local write is pushed back to the repo
+    SYNCHRONOUSLY, with retries and a read-back verification
+    (2026-12-03 fix — the old daemon-thread hook failed silently
+    and lost the Nasdaq SHORT at 23:01). Without a token the log
+    stays local-only and the demo section says so.
     """
     if _PERSISTENT_LOG_STATE["synced"] or _github_log is None:
         return
@@ -126,21 +130,24 @@ def _ensure_persistent_demo_logs():
         )
         if token:
             def _persist_hook(log_path, _token=token):
-                def _push():
-                    try:
-                        _github_log.push_log_to_github(
-                            log_path,
-                            f"data/{Path(log_path).name}",
-                            token=_token,
-                            message=(
-                                "Demo log update: "
-                                f"{Path(log_path).name}"
-                            ),
-                        )
-                    except Exception:
-                        pass
-
-                threading.Thread(target=_push, daemon=True).start()
+                # SYNCHRONOUS, verified push (2026-12-03 fix): the
+                # old daemon-thread hook failed silently and lost
+                # the Nasdaq SHORT at 23:01 while gold landed.
+                # A slow network can stall this render briefly,
+                # but only on a trade open/close, and a failed
+                # push is now visible and retried — never silent.
+                try:
+                    return _github_log.push_log_to_github(
+                        log_path,
+                        f"data/{Path(log_path).name}",
+                        token=_token,
+                        message=(
+                            "Demo log update: "
+                            f"{Path(log_path).name}"
+                        ),
+                    )
+                except Exception as exc:
+                    return False, f"persist push raised: {exc}"
 
             set_persist_hook(_persist_hook)
     except Exception:
@@ -620,6 +627,7 @@ def render_tower(cfg):
     # ============================================================
 
     demo_recorded = None
+    _demo_reason = ""
     demo_closed = []
 
     # Master switch: only record a new demo trade while the city is
@@ -652,6 +660,16 @@ def render_tower(cfg):
         log_path=_demo_log_path,
         symbol=_demo_symbol,
     )
+
+    # Persistent-log retry (2026-12-03 fix): if the last push of
+    # this tower's log failed, try again now — the local file still
+    # holds the trade in this process, so a transient GitHub blip
+    # no longer means a silently lost trade. Bounded by the same
+    # push budget as the hook itself.
+    _persist_status = last_persist_status(_demo_log_path)
+    if _persist_status.get("ok") is False:
+        _retry_ok, _retry_detail = retry_persist(_demo_log_path)
+        _persist_status = last_persist_status(_demo_log_path)
 
 
     # HELPERS
@@ -3735,16 +3753,25 @@ def render_tower(cfg):
     # it survives app sleeps and redeploys — but only once a
     # GitHub token is in Streamlit Secrets (GITHUB_TOKEN). Until
     # then the log is local-only and a redeploy can still wipe it.
-    if _PERSISTENT_LOG_STATE.get("token"):
-        st.caption(
-            "💾 Demo log saved to GitHub — survives app sleeps "
-            "and redeploys."
-        )
-    else:
+    # A failed push is now shown, not hidden (2026-12-03 fix —
+    # the Nasdaq SHORT at 23:01 was lost to a silent push failure).
+    if not _PERSISTENT_LOG_STATE.get("token"):
         st.caption(
             "⚠️ Demo log is local-only until a GitHub token "
             "(GITHUB_TOKEN) is added in Streamlit Secrets — "
             "trades recorded now can be lost on a redeploy."
+        )
+    elif _persist_status.get("ok") is False:
+        st.caption(
+            "⚠️ Demo log NOT saved to GitHub yet "
+            f"({_persist_status.get('detail', 'push failed')}) — "
+            "recorded locally, retrying next refresh. If the app "
+            "restarts before it saves, this trade can be lost."
+        )
+    else:
+        st.caption(
+            "💾 Demo log saved to GitHub — survives app sleeps "
+            "and redeploys."
         )
 
     demo_col1, demo_col2, demo_col3, demo_col4, demo_col5, demo_col6, demo_col7 = st.columns(7)
@@ -3764,7 +3791,16 @@ def render_tower(cfg):
         st.metric("TOTAL R", f"{demo_stats['total_r']}R")
 
     if demo_recorded:
-        st.success(f"New demo trade recorded: {demo_recorded} (paper only).")
+        if "GitHub push FAILED" in str(_demo_reason):
+            st.warning(
+                f"New demo trade recorded: {demo_recorded} (paper "
+                f"only) — but {_demo_reason}."
+            )
+        else:
+            st.success(
+                f"New demo trade recorded: {demo_recorded} "
+                "(paper only)."
+            )
 
     for closed_trade in demo_closed:
         st.info(
