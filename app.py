@@ -160,6 +160,20 @@ try:
     from execution.indicators import analyze_indicators
 except Exception:  # pragma: no cover - indicators module missing
     analyze_indicators = None
+# Trade-history learning is optional at import time too: it only
+# reads history CSVs and displays what was learned. The tower must
+# never fail to render because the learning module is missing, and
+# nothing it learns ever becomes a vote, rule or gate.
+try:
+    from execution.trade_history import (
+        analyze_histories,
+        load_all_histories,
+        normalise_symbol,
+    )
+except Exception:  # pragma: no cover - trade-history module missing
+    analyze_histories = None
+    load_all_histories = None
+    normalise_symbol = None
 from data.city_state import is_city_on
 
 
@@ -3938,6 +3952,119 @@ def render_tower(cfg):
             "2026-01-15,LONG,WIN,3.0,LIQUIDITY_SWEEP,BULLISH,DEMAND,BULLISH_SWEEP,VERY_STRONG,BULLISH_FVG,NONE,VERIFIED,TradingView trade export",
             language="csv",
         )
+
+
+    # ============================================================
+    # LEARNING FROM TRADE HISTORY
+    # ============================================================
+    # Recorded learning only (Andy, 2026-12-03): the city studies
+    # trade histories — his manual trades and histories shared by
+    # other traders — and displays what they teach. Nothing learned
+    # here becomes a rule, gate or veto, and the War Council never
+    # reads this section for a vote. Demo (paper) trades are the
+    # city's own history and are never included in these stats.
+
+    st.markdown("### 📚 LEARNING FROM TRADE HISTORY · SETUP PATTERNS ONLY — NO RULE CHANGES")
+
+    st.caption(
+        "What past trades teach about setups — not a rule, not a gate. "
+        "Win rates are only shown once at least 5 decided trades exist; "
+        "until then the sample size is shown instead. "
+        "Demo (paper) trades are never counted here."
+    )
+
+    _history = None
+    _history_stats = None
+    if load_all_histories is not None:
+        try:
+            _history = load_all_histories(PROJECT_ROOT)
+            _history_stats = analyze_histories(_history["records"])
+        except Exception:
+            _history = None
+            _history_stats = None
+
+    if _history is None or _history_stats is None:
+        st.info("Trade-history learning is unavailable right now — the tower is unaffected.")
+    else:
+        _tower_family = normalise_symbol(cfg["symbol"]) if normalise_symbol else cfg["symbol"]
+        _tower_records = [r for r in _history["records"] if r["symbol_family"] == _tower_family]
+        _tower_stats = analyze_histories(_tower_records) if _tower_records else None
+        _overall = _history_stats["overall"]
+
+        _learn1, _learn2, _learn3, _learn4 = st.columns(4)
+        with _learn1:
+            st.metric("TOTAL RECORDS", _overall["n"])
+        with _learn2:
+            st.metric("WITH OUTCOME", _overall["decided"])
+        with _learn3:
+            st.metric(
+                "WIN RATE (ALL)",
+                f"{_overall['win_rate']}%" if _overall["win_rate"] is not None else "—",
+                help=f"Decided trades: {_overall['decided']} (need 5+ for a rate)",
+            )
+        with _learn4:
+            st.metric(
+                "AVG R (ALL)",
+                f"{_overall['avg_r']}R" if _overall["avg_r"] is not None else "—",
+                help=f"Trades with R recorded: {_overall['avg_r_n']}",
+            )
+
+        if _tower_stats is not None:
+            _ts = _tower_stats["overall"]
+            _ts_wr = f"{_ts['win_rate']}%" if _ts["win_rate"] is not None else "— (too few decided)"
+            _ts_r = f"{_ts['avg_r']}R (n={_ts['avg_r_n']})" if _ts["avg_r"] is not None else "—"
+            st.write(
+                f"**{cfg['symbol']} in this library:** {_ts['n']} record(s) · "
+                f"{_ts['decided']} decided · win rate {_ts_wr} · avg R {_ts_r}"
+            )
+            _tag_rows = []
+            for _tag, _tstat in _tower_stats["by_setup_tag"].items():
+                _tag_rows.append({
+                    "Setup pattern": _tag,
+                    "Trades": _tstat["n"],
+                    "Decided": _tstat["decided"],
+                    "Win rate": f"{_tstat['win_rate']}%" if _tstat["win_rate"] is not None else "—",
+                    "Avg R": f"{_tstat['avg_r']}R" if _tstat["avg_r"] is not None else "—",
+                })
+            if _tag_rows:
+                st.write("**Setup patterns — this tower's symbol**")
+                st.dataframe(_tag_rows, use_container_width=True, hide_index=True)
+            _sess_rows = []
+            for _sess, _sstat in _tower_stats["by_session"].items():
+                _sess_rows.append({
+                    "Session": _sess,
+                    "Trades": _sstat["n"],
+                    "Decided": _sstat["decided"],
+                    "Win rate": f"{_sstat['win_rate']}%" if _sstat["win_rate"] is not None else "—",
+                    "Avg R": f"{_sstat['avg_r']}R" if _sstat["avg_r"] is not None else "—",
+                })
+            if _sess_rows:
+                st.write("**By session — this tower's symbol**")
+                st.dataframe(_sess_rows, use_container_width=True, hide_index=True)
+        else:
+            st.info(f"No {_tower_family} trades in the history library yet — learning for this tower is setup patterns from other symbols only.")
+
+        if _history_stats["target_levels"]:
+            _levels = ", ".join(
+                f"{item['level']} (×{item['n']})" for item in _history_stats["target_levels"]
+            )
+            st.write(f"**Most common targets:** {_levels}")
+
+        for _gap in _history["gaps"]:
+            st.warning(_gap)
+
+        _source_line = " · ".join(
+            f"{name}: {count}" for name, count in _history["sources"].items()
+        )
+        st.caption(
+            f"Sources — {_source_line}. "
+            "Add more with the template (data/trade_history_template.csv) "
+            "in data/trade_histories/. Demo trades are never included."
+        )
+        if _history["errors"]:
+            with st.expander("IMPORT NOTES"):
+                for _err in _history["errors"]:
+                    st.write(f"- {_err}")
 
 
     # ============================================================

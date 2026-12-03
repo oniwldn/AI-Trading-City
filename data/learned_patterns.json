@@ -1,0 +1,434 @@
+{
+  "generated_at_brisbane": "2026-12-03T12:50:46.383547+00:00",
+  "sources": {
+    "manual_trades.csv": 1,
+    "trade_study_cases.csv": 17
+  },
+  "total_records": 18,
+  "errors": [],
+  "gaps": [
+    "17 of 18 records have no recorded outcome \u2014 setup patterns only, excluded from win-rate and average-R math.",
+    "Only 1 decided trade(s) in the whole library \u2014 win rates need at least 5 decided trades before they mean anything.",
+    "No decided gold (XAUUSD) trade yet \u2014 gold learning is setup-only."
+  ],
+  "learning": {
+    "overall": {
+      "n": 18,
+      "decided": 1,
+      "wins": 1,
+      "losses": 0,
+      "breakeven": 0,
+      "win_rate": null,
+      "win_rate_note": "n=1 decided",
+      "avg_r": 3.12,
+      "avg_r_n": 1,
+      "total_r": 3.12
+    },
+    "by_setup_tag": {
+      "accumulation": {
+        "n": 1,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "asia_high": {
+        "n": 3,
+        "decided": 1,
+        "wins": 1,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=1 decided",
+        "avg_r": 3.12,
+        "avg_r_n": 1,
+        "total_r": 3.12
+      },
+      "asia_low": {
+        "n": 2,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "displacement": {
+        "n": 1,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "distribution": {
+        "n": 2,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "double_top": {
+        "n": 2,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "fibonacci": {
+        "n": 3,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "fvg": {
+        "n": 12,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "fvg_retest": {
+        "n": 3,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "killzone": {
+        "n": 1,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "liquidity_sweep": {
+        "n": 1,
+        "decided": 1,
+        "wins": 1,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=1 decided",
+        "avg_r": 3.12,
+        "avg_r_n": 1,
+        "total_r": 3.12
+      },
+      "london_high": {
+        "n": 1,
+        "decided": 1,
+        "wins": 1,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=1 decided",
+        "avg_r": 3.12,
+        "avg_r_n": 1,
+        "total_r": 3.12
+      },
+      "manipulation": {
+        "n": 2,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "opening_range": {
+        "n": 4,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "order_block": {
+        "n": 3,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "range": {
+        "n": 3,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "retest": {
+        "n": 4,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "structure": {
+        "n": 1,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "zone": {
+        "n": 3,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      }
+    },
+    "by_session": {
+      "ASIA": {
+        "n": 1,
+        "decided": 1,
+        "wins": 1,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=1 decided",
+        "avg_r": 3.12,
+        "avg_r_n": 1,
+        "total_r": 3.12
+      }
+    },
+    "by_symbol": {
+      "EURJPY": {
+        "n": 1,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "EURUSD": {
+        "n": 5,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      },
+      "US100": {
+        "n": 6,
+        "decided": 1,
+        "wins": 1,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=1 decided",
+        "avg_r": 3.12,
+        "avg_r_n": 1,
+        "total_r": 3.12
+      },
+      "XAUUSD": {
+        "n": 6,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      }
+    },
+    "by_direction": {
+      "LONG": {
+        "n": 6,
+        "decided": 1,
+        "wins": 1,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=1 decided",
+        "avg_r": 3.12,
+        "avg_r_n": 1,
+        "total_r": 3.12
+      },
+      "SHORT": {
+        "n": 4,
+        "decided": 0,
+        "wins": 0,
+        "losses": 0,
+        "breakeven": 0,
+        "win_rate": null,
+        "win_rate_note": "n=0 decided",
+        "avg_r": null,
+        "avg_r_n": 0,
+        "total_r": null
+      }
+    },
+    "target_levels": [
+      {
+        "level": "London High",
+        "n": 1
+      }
+    ],
+    "setup_tag_frequency": [
+      {
+        "tag": "fvg",
+        "n": 12
+      },
+      {
+        "tag": "opening_range",
+        "n": 4
+      },
+      {
+        "tag": "retest",
+        "n": 4
+      },
+      {
+        "tag": "asia_high",
+        "n": 3
+      },
+      {
+        "tag": "zone",
+        "n": 3
+      },
+      {
+        "tag": "range",
+        "n": 3
+      },
+      {
+        "tag": "order_block",
+        "n": 3
+      },
+      {
+        "tag": "fibonacci",
+        "n": 3
+      },
+      {
+        "tag": "fvg_retest",
+        "n": 3
+      },
+      {
+        "tag": "manipulation",
+        "n": 2
+      },
+      {
+        "tag": "distribution",
+        "n": 2
+      },
+      {
+        "tag": "double_top",
+        "n": 2
+      },
+      {
+        "tag": "asia_low",
+        "n": 2
+      },
+      {
+        "tag": "liquidity_sweep",
+        "n": 1
+      },
+      {
+        "tag": "london_high",
+        "n": 1
+      },
+      {
+        "tag": "killzone",
+        "n": 1
+      },
+      {
+        "tag": "accumulation",
+        "n": 1
+      },
+      {
+        "tag": "displacement",
+        "n": 1
+      },
+      {
+        "tag": "structure",
+        "n": 1
+      }
+    ],
+    "min_decided_for_win_rate": 5,
+    "note": "Learning only. No stat here changes a trading rule or gate. Setup-only cases (no outcome) count towards pattern frequency but never towards win rate or average R."
+  }
+}
