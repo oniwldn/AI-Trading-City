@@ -67,7 +67,7 @@ reported in the panel's IMPORT NOTES, never silently dropped or
 guessed. Regenerate `data/learned_patterns.json` with
 `python3 execution/trade_history.py` from the repo root.
 
-The weekly coaching review (Sundays ~19:50 Brisbane, from 6 Dec 2026)
-reviews the week's demo trades and these learned histories, and brings
-at most 1–2 suggestions. Suggestions only — nothing changes without
-Andy's approval.
+The weekly coaching review (Saturday mornings ~08:20 Brisbane, from
+5 Dec 2026) reviews the week's demo trades and these learned
+histories, and brings at most 1–2 suggestions. Suggestions only —
+nothing changes without Andy's approval.
