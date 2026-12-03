@@ -358,6 +358,57 @@ LIVE_TICK_URL = start_live_tick_bridge()
 # run on OANDA only, by Andy's call 2026-12-03.)
 
 
+def _fvg_zones_with_status(candles, max_bars_back=100):
+    """Nephew_Sam_-style FVG zones: detection + fill/inversion status.
+
+    Detection is the same 3-candle gap as agents.fvg_detector
+    (candle 1 high < candle 3 low = bullish, candle 1 low >
+    candle 3 high = bearish), over at most the last
+    ``max_bars_back`` candles per timeframe.
+
+    Fill rule — candle CLOSE through only: a zone is OPEN until
+    a later candle CLOSES through its near edge (bullish below
+    its lower bound, bearish above its upper bound). A wick
+    touching the zone does NOT fill it. A closed-through zone
+    flips to an iFVG (support <-> resistance) and stays listed
+    with its flipped role. If price later closes back through
+    the far edge, the zone is FILLED (fully consumed) and is
+    dropped from the list. Display-only: never feeds the setup
+    engine, the trend gate or the War Council.
+    """
+    window = list(candles or [])[-max_bars_back:]
+    zones = []
+    for fvg in analyze_fvgs(window):
+        lo, hi = fvg["lower_bound"], fvg["upper_bound"]
+        bullish = fvg["type"] == "BULLISH_FVG"
+        status = "OPEN"
+        for c in window[fvg["candle"]:]:
+            close = c.get("close") if isinstance(c, dict) else None
+            if close is None:
+                continue
+            if status == "OPEN":
+                if bullish and close < lo:
+                    status = "IFVG"
+                elif not bullish and close > hi:
+                    status = "IFVG"
+            elif status == "IFVG":
+                if bullish and close > hi:
+                    status = "FILLED"
+                    break
+                elif not bullish and close < lo:
+                    status = "FILLED"
+                    break
+        if status == "OPEN":
+            role = "SUPPORT" if bullish else "RESISTANCE"
+        elif status == "IFVG":
+            role = "RESISTANCE" if bullish else "SUPPORT"
+        else:
+            role = "—"
+        zones.append({**fvg, "status": status, "role": role})
+    return zones
+
+
+
 def render_tower(cfg):
     """Render one tower of the combined city (one instrument).
 
@@ -3565,6 +3616,129 @@ def render_tower(cfg):
         st.info("Trade chart unavailable — market closed, no live candles.")
     else:
         st.info("Trade chart unavailable — chart library not installed.")
+    # ============================================================
+    # KEY ZONES — FVGs (1H/4H), high-volume levels, potential
+    # liquidity sweep zones. Display-only: no gate, no vote, no
+    # rule — the same live data the Indicators section already
+    # computes, gathered in one place above it.
+    # ============================================================
+
+    with st.expander("OPEN KEY ZONES", expanded=False):
+        _kz_price = current_price if isinstance(current_price, (int, float)) else None
+
+        def _kz_where(_level):
+            if _kz_price is None or _level is None:
+                return "—"
+            if _kz_price > _level:
+                return "BELOW"
+            if _kz_price < _level:
+                return "ABOVE"
+            return "AT"
+
+        def _kz_dist(_level):
+            if _kz_price is None or _level is None:
+                return "—"
+            return f"{abs(_kz_price - _level):,.1f}"
+
+        def _kz_zone_where(_lo, _hi):
+            if _kz_price is None or _lo is None or _hi is None:
+                return "—"
+            if _kz_price > _hi:
+                return "BELOW"
+            if _kz_price < _lo:
+                return "ABOVE"
+            return "AT"
+
+        def _kz_zone_dist(_lo, _hi):
+            if _kz_price is None or _lo is None or _hi is None:
+                return "—"
+            if _lo <= _kz_price <= _hi:
+                return "INSIDE"
+            return f"{min(abs(_kz_price - _lo), abs(_kz_price - _hi)):,.1f}"
+
+        # --- Fair Value Gaps, 1H and 4H (Nephew_Sam_ style) ---
+        st.write("**Fair Value Gaps — 1H / 4H (most recent 3 open or inverted per timeframe)**")
+        st.caption(
+            "Nephew_Sam_ style: a gap fills only when a candle CLOSES through it — a wick touching it does not fill it. "
+            "A closed-through zone flips to an iFVG (support ↔ resistance); a zone price closes back through is filled and removed. "
+            "Last 100 bars per timeframe."
+        )
+        _fvg_rows = []
+        for _tf in ("4H", "1H"):
+            try:
+                _tf_zones = _fvg_zones_with_status(snapshot.get(_tf) or [])
+            except Exception:
+                _tf_zones = []
+            _tf_zones = [z for z in _tf_zones if z.get("status") != "FILLED"]
+            for _f in _tf_zones[-3:]:
+                _lo, _hi = _f.get("lower_bound"), _f.get("upper_bound")
+                _fvg_rows.append({
+                    "TF": _tf,
+                    "Direction": "BULLISH" if _f.get("type") == "BULLISH_FVG" else "BEARISH",
+                    "Zone": f"{_lo:,.1f} – {_hi:,.1f}" if isinstance(_lo, (int, float)) and isinstance(_hi, (int, float)) else "—",
+                    "Size": f"{_f['size']:,.1f}" if isinstance(_f.get("size"), (int, float)) else "—",
+                    "Strength": _f.get("strength") or "—",
+                    "Status": "iFVG" if _f.get("status") == "IFVG" else "OPEN",
+                    "Role": _f.get("role") or "—",
+                    "Where": _kz_zone_where(_lo, _hi),
+                    "Distance": _kz_zone_dist(_lo, _hi),
+                })
+        if _fvg_rows:
+            st.dataframe(_fvg_rows, use_container_width=True, hide_index=True)
+        else:
+            st.caption("No open or inverted 1H / 4H FVGs on the candles in hand.")
+
+        # --- High-volume levels (today's volume profile) ---
+        st.write("**High-volume levels — today's volume profile**")
+        _vp = indicators.get("volume_profile") or {}
+        _vp_rows = []
+        for _label, _value in (("POC", _vp.get("poc")), ("VAH", _vp.get("vah")), ("VAL", _vp.get("val"))):
+            if isinstance(_value, (int, float)):
+                _vp_rows.append({
+                    "Level": _label,
+                    "Price": f"{_value:,.1f}",
+                    "Where": _kz_where(_value),
+                    "Distance": _kz_dist(_value),
+                })
+        if _vp_rows:
+            st.dataframe(_vp_rows, use_container_width=True, hide_index=True)
+            if _vp.get("method"):
+                st.caption(f"Volume profile: {_vp['method'].lower()} · {_vp.get('bars', 0)} M15 bars today.")
+        else:
+            st.caption("Volume profile unavailable — not enough of today's candles yet.")
+
+        # --- Potential liquidity sweep zones ---
+        st.write("**Potential liquidity sweep zones — nearest levels price could run to and sweep**")
+        _sweep = []
+        for _t in indicators.get("liquidity_targets") or []:
+            _p = _t.get("price")
+            if isinstance(_p, (int, float)):
+                _sweep.append({"Level": _t.get("label"), "Price": _p, "Kind": "KILLZONE", "Session": _t.get("session") or "—"})
+        for _k in indicators.get("key_levels") or []:
+            if _k.get("kind") == "PREVIOUS HIGH/LOW":
+                _p = _k.get("price")
+                if isinstance(_p, (int, float)):
+                    _sweep.append({"Level": _k.get("label"), "Price": _p, "Kind": "PREV HIGH/LOW", "Session": "—"})
+        _above = sorted([r for r in _sweep if _kz_price is not None and r["Price"] > _kz_price], key=lambda r: r["Price"])[:3]
+        _below = sorted([r for r in _sweep if _kz_price is not None and r["Price"] < _kz_price], key=lambda r: -r["Price"])[:3]
+        _sweep_rows = []
+        for _r in _above + _below:
+            _sweep_rows.append({
+                "Level": _r["Level"],
+                "Price": f"{_r['Price']:,.1f}",
+                "Where": "ABOVE" if _r["Price"] > _kz_price else "BELOW",
+                "Distance": _kz_dist(_r["Price"]),
+                "Kind": _r["Kind"],
+                "Session": _r["Session"],
+            })
+        if _sweep_rows:
+            st.dataframe(_sweep_rows, use_container_width=True, hide_index=True)
+        else:
+            st.caption("No sweep-zone levels in hand — killzone and previous high/low levels unavailable.")
+        st.caption("Display only — these zones are not gates, votes or rules; the city never trades off them alone.")
+
+
+
 
 
     # ============================================================
