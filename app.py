@@ -1471,6 +1471,43 @@ def render_tower(cfg):
     windowDim:new THREE.MeshStandardMaterial({color:0xd47a3d,emissive:0x9a320c,emissiveIntensity:4.5,roughness:.38})
     };
 
+    // ---- BARAD-DUR STONE — procedural cracked obsidian (runtime canvas, no assets) ----
+    // Near-black basalt flecked with ash and split by hairline lava cracks, so the
+    // towers read as real weathered rock instead of flat colour.
+    function basaltTexture(){
+     const c=document.createElement("canvas");c.width=c.height=256;
+     const g=c.getContext("2d");
+     g.fillStyle="#0b0908";g.fillRect(0,0,256,256);
+     for(let i=0;i<2600;i++){
+       const v=Math.random();
+       g.fillStyle=v>.82?"rgba(70,52,40,0.5)":(v>.5?"rgba(28,22,19,0.6)":"rgba(4,3,3,0.55)");
+       g.fillRect(Math.random()*256,Math.random()*256,1+Math.random()*2.2,1+Math.random()*2.2);
+     }
+     // Vertical strata lines.
+     for(let i=0;i<26;i++){
+       g.strokeStyle="rgba(0,0,0,0.55)";g.lineWidth=.6+Math.random()*1.4;g.beginPath();
+       const x=Math.random()*256;g.moveTo(x,0);
+       g.bezierCurveTo(x+8,85,x-8,170,x+4,256);g.stroke();
+     }
+     // Hairline glowing cracks.
+     for(let i=0;i<14;i++){
+       g.strokeStyle=i%3===0?"rgba(255,80,15,0.85)":"rgba(120,30,5,0.7)";g.lineWidth=.7+Math.random()*.8;g.beginPath();
+       let x=Math.random()*256,y=Math.random()*120;g.moveTo(x,y);
+       for(let k=0;k<5;k++){x+=(Math.random()-.5)*22;y+=14+Math.random()*22;g.lineTo(x,y);}
+       g.stroke();
+     }
+     const tex=new THREE.CanvasTexture(c);
+     tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(2,3);
+     return tex;
+    }
+    const basaltTex=basaltTexture();
+    const basaltMat=new THREE.MeshStandardMaterial({map:basaltTex,color:0x9a938c,roughness:.82,metalness:.22});
+    const obsidianMat=new THREE.MeshStandardMaterial({color:0x070606,roughness:.28,metalness:.62});
+    const blackRock=new THREE.MeshStandardMaterial({color:0x100d0b,roughness:.9,metalness:.12});
+    const ironBand=new THREE.MeshStandardMaterial({color:0x171512,metalness:.85,roughness:.32});
+    const lavaCrackMat=new THREE.MeshStandardMaterial({color:0xff4a08,emissive:0xd02a02,emissiveIntensity:7,roughness:.3});
+    const eyeGlowMat=new THREE.MeshStandardMaterial({color:0x2a0601,emissive:0xff2a05,emissiveIntensity:11,roughness:.2});
+
     const animatedWindows=[];
     const agentBuildings=[];
     const agentOrbs=[];
@@ -1554,13 +1591,20 @@ def render_tower(cfg):
     districts.forEach((d,idx)=>{
      const x=Math.sin(d.angle)*d.r,z=Math.cos(d.angle)*d.r;
      const w=10+Math.random()*4,dep=10+Math.random()*4,h=d.h+Math.random()*8;
-     const b=box(w,h,dep,MAT.stone2,x,h/2,z);
+     const b=box(w,h,dep,basaltMat,x,h/2,z);
      addWindows(b,w,h,dep,10,4);addSideWindows(x,h/2,z,w,h,dep,9,3);
-     // stepped crown
-     box(w*.72,3,w*.72,MAT.black,x,h+1.5,z);
-     cyl(.65,.95,2.5,MAT.window,x,h+4.2,z,10);
-     // antenna
-     cyl(.1,.28,6,MAT.iron,x,h+8,z,8);
+     // Iron tier band + a crown of black spikes (Barad-dur silhouette).
+     box(w*.78,1.6,w*.78,ironBand,x,h+.8,z);
+     for(let k=0;k<4;k++){
+       const a=k*Math.PI/2+Math.PI/4;
+       const sx=x+Math.cos(a)*w*.32,sz=z+Math.sin(a)*w*.32;
+       const spike=new THREE.Mesh(new THREE.ConeGeometry(1.1,7+Math.random()*3,5),obsidianMat);
+       spike.position.set(sx,h+5,sz);spike.castShadow=true;scene.add(spike);
+     }
+     const crown=new THREE.Mesh(new THREE.ConeGeometry(w*.34,9,4),obsidianMat);
+     crown.position.set(x,h+6,z);crown.rotation.y=Math.PI/4;crown.castShadow=true;scene.add(crown);
+     // Thin lava crack running up the front face.
+     const crack=box(.5,h*.7,.15,lavaCrackMat,x,h*.42,z+dep/2+.08);
      b.userData.agentKey=d.key;agentBuildings.push({mesh:b,name:d.name,key:d.key});
     });
 
@@ -1586,10 +1630,10 @@ def render_tower(cfg):
      createTowerTopFire(x,z,d.h+9.5,1.0);
     });
 
-    // Cathedral twin towers, pinnacles and central spire.
+    // Barad-dur twin trading towers (Nasdaq / Gold) — crown fires at their spires.
+    // (The central tower carries the Eye, not a fire.)
     createTowerTopFire(-20,0,72,1.35);
     createTowerTopFire(20,0,72,1.35);
-    createTowerTopFire(0,0,118,1.7);
     for(const x of [-28,28,-12,12]) createTowerTopFire(x,0,69,0.65);
 
     // ============================================================
@@ -1634,33 +1678,13 @@ def render_tower(cfg):
     moltenPlate(45,-42,95,7,-.22);
 
     // ============================================================
-    // MOUNTAIN LAVA — molten streams descending the surrounding peaks
+    // MOUNTAIN LAVA — removed with the mountain ring (Andy: strip the
+    // surrounding peaks back). Only Mount Doom keeps lava flows now;
+    // its streams push into mountainLava below, so the array stays.
     // ============================================================
     const mountainLavaMat=new THREE.MeshStandardMaterial({color:0xff3005,emissive:0xff1700,emissiveIntensity:24,roughness:.18});
     const mountainLavaHot=new THREE.MeshBasicMaterial({color:0xffbd28,transparent:true,opacity:.96,blending:THREE.AdditiveBlending,depthWrite:false});
     const mountainLava=[];
-
-    // Mirror the existing 26 mountain ring with visible lava scars/flows.
-    for(let i=0;i<26;i++){
-     const a=i/26*Math.PI*2+.02;
-     const r=150+Math.random()*55;
-     const h=28+Math.random()*58;
-     const x=Math.sin(a)*r,z=Math.cos(a)*r;
-     if(i%2!==0) continue;
-     const side=(i%4===0?1:-1);
-     const topX=x+side*(3+Math.random()*5), topZ=z-side*(3+Math.random()*5);
-     const baseX=Math.sin(a)*(r-7)+side*2, baseZ=Math.cos(a)*(r-7)-side*2;
-     const curve=new THREE.CatmullRomCurve3([
-       new THREE.Vector3(topX,h*.82,topZ),
-       new THREE.Vector3(x+side*8,h*.62,z-side*5),
-       new THREE.Vector3(x+side*5,h*.38,z-side*2),
-       new THREE.Vector3(baseX,5,baseZ)
-     ]);
-     const flow=new THREE.Mesh(new THREE.TubeGeometry(curve,42,2.3+Math.random()*1.2,8,false),mountainLavaMat);scene.add(flow);mountainLava.push(flow);
-     const hot=new THREE.Mesh(new THREE.TubeGeometry(curve,42,0.75+Math.random()*.35,7,false),mountainLavaHot);scene.add(hot);mountainLava.push(hot);
-     // Small molten pool at the foot of the flow.
-     const foot=new THREE.Mesh(new THREE.CylinderGeometry(2.5+Math.random()*2.5,3.5+Math.random()*2.5,.65,24),surfaceLavaMat);foot.position.set(baseX,.55,baseZ);scene.add(foot);mountainLava.push(foot);
-    }
 
     // ============================================================
     // TORCH NETWORK — FIRE THROUGHOUT THE CITY
@@ -1807,13 +1831,16 @@ def render_tower(cfg):
      createTorch(Math.sin(a)*r,Math.cos(a)*r,.55);
     }
 
-    // Dense outer city
+    // Dense outer city — black spiked rooftops, not brown boxes.
     for(let i=0;i<48;i++){
      const a=Math.random()*Math.PI*2,r=92+Math.random()*45;
      const h=8+Math.random()*26,w=4+Math.random()*7,d=4+Math.random()*7;
-     const b=box(w,h,d,Math.random()>.45?MAT.stone:MAT.stone2,Math.sin(a)*r,h/2,Math.cos(a)*r);
+     const b=box(w,h,d,Math.random()>.45?basaltMat:blackRock,Math.sin(a)*r,h/2,Math.cos(a)*r);
      addWindows(b,w,h,d,6,3);
-     if(Math.random()>.6)cyl(.1,.8,h*.35,MAT.iron,b.position.x,h+.8,b.position.z,8);
+     if(Math.random()>.45){
+       const sp=new THREE.Mesh(new THREE.ConeGeometry(Math.min(w,d)*.32,5+Math.random()*4,4),obsidianMat);
+       sp.position.set(b.position.x,h+2.5,b.position.z);sp.rotation.y=Math.PI/4;sp.castShadow=true;scene.add(sp);
+     } else if(Math.random()>.6)cyl(.1,.8,h*.35,MAT.iron,b.position.x,h+.8,b.position.z,8);
     }
 
     // Bridges / elevated causeways
@@ -1828,32 +1855,28 @@ def render_tower(cfg):
     }
 
     // ============================================================
-    // MORDOR TERRAIN — BLACK MOUNTAINS, SPIRES AND RUINS
+    // MORDOR TERRAIN — peaks stripped back (Andy). No mountain ring:
+    // just two very low, far, dark ridges on the horizon so the skyline
+    // stays clean around the city. Only Mount Doom rises behind it.
     // ============================================================
     const mountainMat=new THREE.MeshStandardMaterial({color:0x18110e,roughness:1,metalness:.02});
     const mountainRock=new THREE.MeshStandardMaterial({color:0x2b1c17,roughness:.95});
-    for(let i=0;i<26;i++){
-      const a=i/26*Math.PI*2 + Math.random()*.12;
-      const r=150+Math.random()*55;
-      const h=28+Math.random()*58;
-      const w=13+Math.random()*25;
-      const m=new THREE.Mesh(new THREE.ConeGeometry(w, h, 7), i%3===0?mountainRock:mountainMat);
-      m.position.set(Math.sin(a)*r,h/2-1,Math.cos(a)*r);
-      m.rotation.y=Math.random()*Math.PI;
-      m.castShadow=true;scene.add(m);
-      if(i%4===0){
-        const cap=new THREE.Mesh(new THREE.ConeGeometry(w*.42, h*.35, 5),lavaDark);
-        cap.position.set(m.position.x,h*.68,m.position.z);cap.rotation.y=Math.random()*Math.PI;scene.add(cap);
-      }
+    for(let i=0;i<3;i++){
+      const a=2.6+i*1.9, r=265+Math.random()*20;
+      const ridge=new THREE.Mesh(new THREE.ConeGeometry(55+Math.random()*25,14+Math.random()*8,7),mountainMat);
+      ridge.position.set(Math.sin(a)*r,5,Math.cos(a)*r);
+      ridge.rotation.y=Math.random()*Math.PI;ridge.castShadow=true;scene.add(ridge);
     }
-
-    // Ancient ruined towers around the outer ring.
-    for(let i=0;i<24;i++){
-      const a=i/24*Math.PI*2+.08, r=112+Math.random()*22;
-      const h=9+Math.random()*20;
+    // A few jagged broken black spires on the outer plain — ruins, not peaks.
+    for(let i=0;i<8;i++){
+      const a=i/8*Math.PI*2+.3, r=112+Math.random()*22;
+      const h=9+Math.random()*16;
       const x=Math.sin(a)*r,z=Math.cos(a)*r;
-      cyl(2.2+Math.random()*1.8,3+Math.random()*2,h,mountainRock,x,h/2,z,7);
-      for(let k=0;k<3;k++) cyl(.18,.25,3,mountainMat,x+Math.cos(a+k)*2.2,h+1+k*1.7,z-Math.sin(a+k)*2.2,6);
+      const spire=new THREE.Mesh(new THREE.ConeGeometry(2.2+Math.random()*1.6,h,5),blackRock);
+      spire.position.set(x,h/2,z);spire.rotation.set((Math.random()-.5)*.22,Math.random()*Math.PI,(Math.random()-.5)*.22);
+      spire.castShadow=true;scene.add(spire);
+      const tip=new THREE.Mesh(new THREE.ConeGeometry(.7,4,5),obsidianMat);
+      tip.position.set(x,h+1.5,z);tip.rotation.z=(Math.random()-.5)*.3;scene.add(tip);
     }
 
     // ============================================================
@@ -1889,6 +1912,18 @@ def render_tower(cfg):
      s.userData={baseY:132+i*9,baseX:12+(Math.random()-.5)*8,phase:Math.random()*Math.PI*2,speed:.5+Math.random()*.5};
      scene.add(s);doomSmoke.push(s);
     }
+    // Eruption: a lava fountain jetting from the crater, plus bursting embers.
+    const doomFountain=new THREE.Mesh(new THREE.ConeGeometry(7,42,12),new THREE.MeshBasicMaterial({color:0xff5a10,transparent:true,opacity:.8,blending:THREE.AdditiveBlending,depthWrite:false}));
+    doomFountain.position.set(12,148,-198);scene.add(doomFountain);
+    const doomFountainCore=new THREE.Mesh(new THREE.ConeGeometry(3.2,30,10),new THREE.MeshBasicMaterial({color:0xffd02a,transparent:true,opacity:.95,blending:THREE.AdditiveBlending,depthWrite:false}));
+    doomFountainCore.position.set(12,142,-198);scene.add(doomFountainCore);
+    const doomEruption=[];
+    for(let i=0;i<26;i++){
+     const e=new THREE.Mesh(new THREE.SphereGeometry(.5+Math.random()*.7,6,6),new THREE.MeshBasicMaterial({color:0xff7a20,transparent:true,opacity:.9,blending:THREE.AdditiveBlending,depthWrite:false}));
+     e.position.set(12+(Math.random()-.5)*10,130+Math.random()*8,-198+(Math.random()-.5)*10);
+     e.userData={phase:Math.random()*Math.PI*2,speed:.6+Math.random()*1.1,baseY:e.position.y,baseX:e.position.x,baseZ:e.position.z};
+     scene.add(e);doomEruption.push(e);
+    }
 
     // Watchtower spires — slim black silhouettes on the outer ring,
     // each crowned with a single ember beacon (emissive only, no light).
@@ -1902,16 +1937,22 @@ def render_tower(cfg):
     });
 
     // ============================================================
-    // GOTHIC CATHEDRAL — HEADQUARTERS OF AI TRADING CITY
+    // BARAD-DUR — THE DARK TOWER, HEADQUARTERS OF AI TRADING CITY
+    // Black spiked towers in the Eye of Sauron style, carved and
+    // ornamented at the same density as Oni's avatar work: layered
+    // stonework, filigree bands, fine spikes, glowing cracks.
     // ============================================================
     const cathedral=new THREE.Group();scene.add(cathedral);
 
-    const cathedralStone=new THREE.MeshStandardMaterial({color:0x51443c,roughness:.78,metalness:.08});
-    const cathedralDark=new THREE.MeshStandardMaterial({color:0x211b19,roughness:.9});
-    const cathedralTrim=new THREE.MeshStandardMaterial({color:0x8b7567,roughness:.62,metalness:.12});
+    // Ornate black stonework: basalt texture, obsidian, iron filigree.
+    const cathedralStone=basaltMat;
+    const cathedralDark=blackRock;
+    const cathedralTrim=ironBand;
     const cathedralGold=new THREE.MeshStandardMaterial({color:0x8b3d18,emissive:0x351005,emissiveIntensity:2.2,roughness:.45});
     const cathedralWindow=new THREE.MeshStandardMaterial({color:0xffc07a,emissive:0xff4d12,emissiveIntensity:10,roughness:.18});
     const cathedralWindowDim=new THREE.MeshStandardMaterial({color:0xff9a4c,emissive:0xd83b08,emissiveIntensity:6,roughness:.25});
+    const filigreeMat=new THREE.MeshStandardMaterial({color:0x1c1713,metalness:.85,roughness:.3,emissive:0x1a0802,emissiveIntensity:1.4});
+    const carveMat=new THREE.MeshStandardMaterial({color:0x241a14,roughness:.7,metalness:.3});
 
     function cadd(g,mat,x=0,y=0,z=0){
      const m=new THREE.Mesh(g,mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;cathedral.add(m);return m;
@@ -1923,6 +1964,36 @@ def render_tower(cfg):
      const base=cwindow(x,y,z,w,h*.68,rot,cathedralWindow);
      const top=cadd(new THREE.ConeGeometry(w*.5,h*.34,3),cathedralWindow,x,y+h*.48,z);top.rotation.y=Math.PI/2+rot;return [base,top];
     }
+    // Carved filigree band: a thin iron ring studded with tiny spikes,
+    // wrapped around a tower tier like a bracelet.
+    function filigreeBand(x,y,z,r,seg=8){
+     const ring=cadd(new THREE.TorusGeometry(r,.35,8,48),filigreeMat,x,y,z);
+     ring.rotation.x=Math.PI/2;ring.rotation.y=0;
+     for(let k=0;k<seg;k++){
+       const a=k/seg*Math.PI*2;
+       const s=cadd(new THREE.ConeGeometry(.5,2.6,4),obsidianMat,x+Math.cos(a)*r,y+1.2,z+Math.sin(a)*r);
+       s.rotation.z=-Math.cos(a)*.25;s.rotation.x=Math.sin(a)*.25;
+     }
+     return ring;
+    }
+    // Vertical rib: a raised fin running up a tower face.
+    function towerRib(x,y,z,h,w=.9,rot=0){
+     const rib=cadd(new THREE.BoxGeometry(w,h,.7),carveMat,x,y,z);
+     rib.rotation.y=rot;return rib;
+    }
+    // Glowing lava crack running up a tower face.
+    function lavaCrack(x,y,z,h,rot=0){
+     const c=cadd(new THREE.BoxGeometry(.42,h,.18),lavaCrackMat,x,y,z);
+     c.rotation.y=rot;c.rotation.z=(Math.random()-.5)*.06;return c;
+    }
+    // Ring of fine spikes crowning a tower.
+    function spikeCrown(x,y,z,r,n=10,h=6){
+     for(let k=0;k<n;k++){
+       const a=k/n*Math.PI*2;
+       const s=cadd(new THREE.ConeGeometry(.85,h+Math.random()*2.5,5),obsidianMat,x+Math.cos(a)*r,y+h/2,z+Math.sin(a)*r);
+       s.rotation.z=-Math.cos(a)*.18;s.rotation.x=Math.sin(a)*.18;
+     }
+    }
     function buttress(x,z,rot){
      const g=new THREE.Group();g.position.set(x,0,z);g.rotation.y=rot;
      const b=new THREE.Mesh(new THREE.BoxGeometry(2.8,16,4.2),cathedralStone);b.position.y=8;b.rotation.z=-.12;b.castShadow=true;g.add(b);
@@ -1931,94 +2002,142 @@ def render_tower(cfg):
     }
     function cathedralTorch(x,z,s=1){createTorch(x,z,s);}
 
-    // Broad cathedral nave and transepts.
-    cadd(new THREE.BoxGeometry(30,25,58),cathedralStone,0,12.5,0);
-    cadd(new THREE.BoxGeometry(46,20,20),cathedralStone,0,10,0);
+    // ---- BARAD-DUR BASE — stepped black plinth, buttress fins, carved frieze ----
+    cadd(new THREE.CylinderGeometry(34,40,6,8),cathedralDark,0,3,0).rotation.y=Math.PI/8;
+    cadd(new THREE.CylinderGeometry(30,35,5,8),basaltMat,0,8,0).rotation.y=Math.PI/8;
+    cadd(new THREE.TorusGeometry(31,1.1,8,64),filigreeMat,0,10.6,0).rotation.x=Math.PI/2;
+    cadd(new THREE.CylinderGeometry(26,30,5,8),cathedralDark,0,13,0).rotation.y=Math.PI/8;
+    // Buttress fins splayed around the base, each tipped with a spike.
+    for(let k=0;k<8;k++){
+     const a=k/8*Math.PI*2+Math.PI/8;
+     const fin=cadd(new THREE.BoxGeometry(3.2,20,7),carveMat,Math.cos(a)*28,10,Math.sin(a)*28);
+     fin.rotation.y=-a+Math.PI/2;fin.rotation.z=Math.cos(a)*.16;fin.rotation.x=-Math.sin(a)*.16;
+     cadd(new THREE.ConeGeometry(1.4,6,4),obsidianMat,Math.cos(a)*28,22,Math.sin(a)*28).rotation.y=Math.PI/4;
+    }
+    // Carved frieze: a ring of small pointed arches around the plinth.
+    for(let k=0;k<16;k++){
+     const a=k/16*Math.PI*2;
+     const arch=cadd(new THREE.BoxGeometry(2.2,4.5,.5),cathedralWindowDim,Math.cos(a)*30.5,6,Math.sin(a)*30.5);
+     arch.rotation.y=-a+Math.PI/2;
+     const tip=cadd(new THREE.ConeGeometry(1.1,2.2,3),cathedralWindow,Math.cos(a)*30.5,9.2,Math.sin(a)*30.5);
+     tip.rotation.y=-a;
+    }
 
-    // Layered nave roof and steep gothic ridge.
-    cadd(new THREE.ConeGeometry(22,19,4),cathedralDark,0,34,0).rotation.y=Math.PI/4;
-    cadd(new THREE.BoxGeometry(7,22,48),cathedralDark,0,43,0);
-    cadd(new THREE.ConeGeometry(6.4,13,4),cathedralStone,0,60,0).rotation.y=Math.PI/4;
+    // ---- THE DARK TOWER — five tapering tiers, ribs, filigree, lava cracks ----
+    const tiers=[
+     {rt:15.5,rb:19,h:22,y:25},
+     {rt:12.5,rb:15.5,h:22,y:47},
+     {rt:9.5,rb:12.5,h:22,y:69},
+     {rt:7,rb:9.5,h:20,y:90},
+     {rt:5,rb:7,h:18,y:109},
+    ];
+    tiers.forEach((t,i)=>{
+     cadd(new THREE.CylinderGeometry(t.rt,t.rb,t.h,8),basaltMat,0,t.y,0).rotation.y=Math.PI/8;
+     filigreeBand(0,t.y+t.h/2,0,t.rb+.4,8);
+     // Vertical ribs around the shaft.
+     for(let k=0;k<8;k++){
+       const a=k/8*Math.PI*2+Math.PI/8;
+       towerRib(Math.cos(a)*(t.rt+t.rb)/2*.92,t.y,Math.sin(a)*(t.rt+t.rb)/2*.92,t.h*.96,.8,-a+Math.PI/2);
+     }
+     // Glowing lava cracks on two faces per tier.
+     lavaCrack(Math.sin(.5)*(t.rt+t.rb)/2*.95,t.y,Math.cos(.5)*(t.rt+t.rb)/2*.95,t.h*.8,0);
+     lavaCrack(-Math.sin(2.4)*(t.rt+t.rb)/2*.95,t.y,-Math.cos(2.4)*(t.rt+t.rb)/2*.95,t.h*.7,0);
+     // Slit windows spiralling up the shaft.
+     for(let r=0;r<3;r++){
+       const a=.6+i*.9+r*2.1;
+       cwindow(Math.sin(a)*t.rt*.98,t.y-6+r*6,Math.cos(a)*t.rt*.98,1.1,4.5,-a+Math.PI,cathedralWindowDim);
+     }
+    });
+    // Crown platform + ring of great spikes.
+    cadd(new THREE.CylinderGeometry(6.5,5.5,4,8),ironBand,0,120,0).rotation.y=Math.PI/8;
+    spikeCrown(0,122,0,5.6,12,9);
+    cadd(new THREE.ConeGeometry(2.2,10,6),obsidianMat,0,127,0);
 
-    // Massive twin bell towers.
+    // ---- TWIN TRADING TOWERS — Nasdaq (left) and Gold (right), black spiked spires ----
     const towerXs=[-20,20];
     towerXs.forEach((x,idx)=>{
-     cadd(new THREE.BoxGeometry(13,43,15),cathedralStone,x,21.5,0);
-     cadd(new THREE.BoxGeometry(15,4,17),cathedralTrim,x,43.5,0);
-     cadd(new THREE.ConeGeometry(10,22,4),cathedralDark,x,56,0).rotation.y=Math.PI/4;
-     cadd(new THREE.ConeGeometry(4.7,7,4),cathedralGold,x,69,0).rotation.y=Math.PI/4;
-     // bell openings
-     for(let side=-1;side<=1;side+=2){
-       pointedWindow(x+side*6.58,35,0,3.5,9,Math.PI/2);
+     // Stepped base + tapering shaft.
+     cadd(new THREE.CylinderGeometry(8.5,10,5,8),cathedralDark,x,2.5,0).rotation.y=Math.PI/8;
+     cadd(new THREE.CylinderGeometry(6.2,8.2,26,8),basaltMat,x,18,0).rotation.y=Math.PI/8;
+     cadd(new THREE.CylinderGeometry(4.8,6.2,22,8),basaltMat,x,42,0).rotation.y=Math.PI/8;
+     filigreeBand(x,31,0,8.4,8);
+     filigreeBand(x,53,0,6.4,8);
+     // Ribs + lava cracks.
+     for(let k=0;k<6;k++){
+       const a=k/6*Math.PI*2+Math.PI/6;
+       towerRib(x+Math.cos(a)*7.4,18,Math.sin(a)*7.4,26*.9,.7,-a+Math.PI/2);
      }
-     // warm slit windows
-     for(let row=0;row<5;row++) pointedWindow(x,11+row*6,7.66,3.1,6,0,);
+     lavaCrack(x+3.2,30,6.4,20,0);
+     lavaCrack(x-3.2,44,-5.6,16,Math.PI);
+     // Warm slit windows up the shaft, front face, hugging the taper.
+     [[10,8.0],[17,7.6],[24,7.2],[31,6.8],[38,6.4],[45,6.0]].forEach(([y,z])=>pointedWindow(x,y,z,2.6,5,0));
+     // Bell openings near the crown.
+     for(let side=-1;side<=1;side+=2){
+       pointedWindow(x+side*5.6,48,0,3.2,8,Math.PI/2);
+     }
+     // Spiked crown.
+     cadd(new THREE.CylinderGeometry(5.6,4.9,3.5,8),ironBand,x,54.5,0).rotation.y=Math.PI/8;
+     spikeCrown(x,56,0,4.9,8,8);
+     cadd(new THREE.ConeGeometry(2.4,11,6),obsidianMat,x,62,0);
     });
 
-    // Central spire and smaller pinnacles.
-    cadd(new THREE.CylinderGeometry(3.2,5.5,24,8),cathedralTrim,0,67,0);
-    cadd(new THREE.ConeGeometry(7.5,30,8),cathedralDark,0,94,0);
-    cadd(new THREE.ConeGeometry(1.4,9,6),cathedralGold,0,113,0);
+    // Smaller spiked pinnacles flanking the Dark Tower.
     for(const x of [-28,28,-12,12]){
-     cadd(new THREE.ConeGeometry(2.2,12,6),cathedralDark,x,55,0);
-     cadd(new THREE.ConeGeometry(.55,5,6),cathedralGold,x,63.5,0);
+     cadd(new THREE.CylinderGeometry(2.6,3.6,16,6),basaltMat,x,8,0);
+     spikeCrown(x,16,0,3,5,5);
+     cadd(new THREE.ConeGeometry(1.2,6,5),obsidianMat,x,21,0);
     }
 
-    // Giant glowing rose window on the front facade.
-    const rose=new THREE.Group();rose.position.set(0,27.5,29.35);cathedral.add(rose);
-    const roseOuter=new THREE.Mesh(new THREE.TorusGeometry(7.3,.9,12,48),cathedralTrim);rose.add(roseOuter);
-    const roseGlow=new THREE.Mesh(new THREE.CircleGeometry(6.5,32),cathedralWindow);roseGlow.rotation.y=Math.PI;rose.add(roseGlow);
-    for(let i=0;i<12;i++){
-     const spoke=new THREE.Mesh(new THREE.BoxGeometry(.32,12,.2),cathedralGold);spoke.rotation.z=i*Math.PI/6;spoke.position.z=.12;rose.add(spoke);
+    // ---- THE GREAT GATE — black doors with lava-lit seams, pointed arch ----
+    cadd(new THREE.BoxGeometry(14,20,2),cathedralDark,0,10,33.5);
+    cadd(new THREE.BoxGeometry(5.2,15,.5),lavaCrackMat,-2.9,8,34.6);
+    cadd(new THREE.BoxGeometry(5.2,15,.5),lavaCrackMat,2.9,8,34.6);
+    cadd(new THREE.BoxGeometry(.5,15,.6),cathedralWindow,-0,8,34.7);
+    // Pointed arch over the gate, ringed with filigree studs.
+    const gateArch=cadd(new THREE.TorusGeometry(7.2,1.1,10,32,Math.PI),filigreeMat,0,19,34.2);
+    gateArch.rotation.z=Math.PI;
+    for(let k=0;k<7;k++){
+     const a=Math.PI*(k/6);
+     cadd(new THREE.ConeGeometry(.7,2.8,4),obsidianMat,Math.cos(a)*7.2,19+Math.sin(a)*7.2,34.4).rotation.z=-Math.cos(a)*.3;
     }
-    const roseCore=new THREE.Mesh(new THREE.CircleGeometry(2.1,24),cathedralWindowDim);roseCore.rotation.y=Math.PI;roseCore.position.z=.15;rose.add(roseCore);
-
-    // Tall pointed windows down the nave and transepts.
-    for(let y=9;y<=29;y+=5){
-     pointedWindow(-11,y,29.35,4.2,7,0);
-     pointedWindow(11,y,29.35,4.2,7,0);
+    // Eye sigil above the gate: a small flaming eye in an iron ring.
+    const sigil=new THREE.Group();sigil.position.set(0,30,17.6);cathedral.add(sigil);
+    const sigilRing=new THREE.Mesh(new THREE.TorusGeometry(3.4,.5,10,40),eyeGlowMat);sigil.add(sigilRing);
+    const sigilEye=new THREE.Mesh(new THREE.SphereGeometry(1.7,20,12),eyeGlowMat);sigilEye.scale.set(1,.45,.4);sigil.add(sigilEye);
+    const sigilPupil=new THREE.Mesh(new THREE.SphereGeometry(.5,12,8),new THREE.MeshBasicMaterial({color:0xffe0a0}));sigilPupil.scale.set(.35,1,.3);sigilPupil.position.z=1.1;sigil.add(sigilPupil);
+    // Ornate facade panels: carved diamond inlay flanking the gate.
+    for(const sx of [-1,1]){
+     for(let r=0;r<3;r++){
+       const dia=cadd(new THREE.BoxGeometry(2.4,2.4,.4),carveMat,sx*11,8+r*6,33.8);
+       dia.rotation.z=Math.PI/4;
+       const gem=cadd(new THREE.BoxGeometry(.9,.9,.5),cathedralWindowDim,sx*11,8+r*6,34.1);
+       gem.rotation.z=Math.PI/4;
+     }
     }
-    for(let x of [-15,-7,7,15]) pointedWindow(x,14,10.2,3.3,7,0);
+    // Tall pointed windows up the Dark Tower's front, hugging the taper.
+    const towerFrontZ=[[22,17.5],[32,16],[42,14.5],[52,13],[62,11.5],[72,10],[82,8.8],[92,7.6],[102,6.6]];
+    towerFrontZ.forEach(([y,z])=>{
+     pointedWindow(-4.5,y,z,3.2,6,0);
+     pointedWindow(4.5,y,z,3.2,6,0);
+    });
 
-    // Huge cathedral entrance and glowing doors.
-    cadd(new THREE.BoxGeometry(11,16,1.5),cathedralDark,0,8,30.2);
-    cadd(new THREE.BoxGeometry(4.5,11,.4),cathedralWindowDim,-2.4,6,31.05);
-    cadd(new THREE.BoxGeometry(4.5,11,.4),cathedralWindowDim,2.4,6,31.05);
-    const doorArch=cadd(new THREE.TorusGeometry(5.4,1.0,10,32,Math.PI),cathedralTrim,0,14,30.8);doorArch.rotation.z=Math.PI;
-
-    // Flying buttresses — strong gothic silhouette.
-    for(let z=-21;z<=21;z+=10){
-     buttress(-17,z,-.45);buttress(17,z,.45);
-    }
-    for(let x=-14;x<=14;x+=7){
-     buttress(x,-29.5,Math.PI);buttress(x,29.5,0);
-    }
-
-    // Gargoyle-like roof ornaments.
-    for(let i=0;i<12;i++){
-     const a=i/12*Math.PI*2;
-     const x=Math.sin(a)*25,z=Math.cos(a)*25;
-     const g=cadd(new THREE.ConeGeometry(1.4,3.8,5),cathedralDark,x,32+Math.random()*4,z);
-     g.rotation.x=Math.cos(a)*.55;g.rotation.z=Math.sin(a)*.55;
-    }
-
-    // Cathedral firelight: torches, entrance glow and a warm halo.
-    for(const x of [-14,-7,7,14]){cathedralTorch(x,33,.9);cathedralTorch(x,-33,.9);}
-    cathedralTorch(-10,34,1.05);cathedralTorch(10,34,1.05);
-    cathedralTorch(-6,33,1.1);cathedralTorch(6,33,1.1);
+    // Dark Tower firelight: torches along the gate approach, entrance glow and a warm halo.
+    for(const x of [-14,-7,7,14]){cathedralTorch(x,40,.9);cathedralTorch(x,-33,.9);}
+    cathedralTorch(-10,41,1.05);cathedralTorch(10,41,1.05);
+    cathedralTorch(-6,40,1.1);cathedralTorch(6,40,1.1);
     const cathedralLight=new THREE.PointLight(0xff6a22,105,150,2);cathedralLight.position.set(0,20,20);scene.add(cathedralLight);
     const cathedralRoofLight=new THREE.PointLight(0xff8b3d,80,130,2);cathedralRoofLight.position.set(0,58,0);scene.add(cathedralRoofLight);
 
-    // Gothic war banners on the front facade — dark red, gently swaying.
+    // Gothic war banners on the tower face above the gate — dark red, gently swaying.
     const bannerMat=new THREE.MeshStandardMaterial({color:0x4a0f08,emissive:0x200402,emissiveIntensity:1.2,roughness:.9});
     const bannerTrimMat=new THREE.MeshStandardMaterial({color:0x8b5a22,emissive:0x2a1204,emissiveIntensity:1.5,roughness:.6});
     const warBanners=[];
     [-9,0,9].forEach((x,i)=>{
      const ban=new THREE.Mesh(new THREE.BoxGeometry(2.4,10,.18),bannerMat);
-     ban.position.set(x,20,30.7);ban.geometry.translate(0,-5,0);ban.position.y=25;
+     ban.position.set(x,20,17.8);ban.geometry.translate(0,-5,0);ban.position.y=25;
      ban.userData.phase=i*2.1;cathedral.add(ban);warBanners.push(ban);
      const trim=new THREE.Mesh(new THREE.BoxGeometry(2.6,.5,.2),bannerTrimMat);
-     trim.position.set(x,25.1,30.7);cathedral.add(trim);
+     trim.position.set(x,25.1,17.9);cathedral.add(trim);
     });
 
     // Central forge — a molten pool in the plaza before the Cathedral,
@@ -2036,17 +2155,24 @@ def render_tower(cfg):
      crack.rotation.y=a;
     }
 
-    // Supernatural Eye — hovering above and behind the cathedral.
-    const eyeGroup=new THREE.Group();eyeGroup.position.y=132;scene.add(eyeGroup);
+    // THE EYE OF SAURON — seated on the Dark Tower's crown, watching the city.
+    // A great flaming eye: iron ring, molten core, and a vertical slit pupil.
+    const eyeGroup=new THREE.Group();eyeGroup.position.set(0,141,0);scene.add(eyeGroup);
+    const eyeHalo=glowSprite("rgba(255,60,10,0.6)","rgba(120,15,0,0.25)",64,0.9);
+    eyeHalo.position.set(0,0,0);eyeGroup.add(eyeHalo);
     const eyeRing=new THREE.Mesh(new THREE.TorusGeometry(13,1.8,18,80),new THREE.MeshStandardMaterial({color:0xff5618,emissive:0xff2f05,emissiveIntensity:9}));eyeGroup.add(eyeRing);
-    const eyeCore=new THREE.Mesh(new THREE.SphereGeometry(6.8,36,18),new THREE.MeshStandardMaterial({color:0x1a0401,emissive:0xff3507,emissiveIntensity:9}));eyeCore.scale.y=.32;eyeGroup.add(eyeCore);
-    const pupil=new THREE.Mesh(new THREE.SphereGeometry(2.2,24,12),new THREE.MeshBasicMaterial({color:0xffe0a0}));pupil.scale.y=.3;pupil.position.z=6.3;eyeGroup.add(pupil);
-    const eyeLight=new THREE.PointLight(0xff3a0a,70,230,2);eyeLight.position.set(0,132,10);scene.add(eyeLight);
+    const eyeInnerRing=new THREE.Mesh(new THREE.TorusGeometry(9.5,1.1,14,64),new THREE.MeshStandardMaterial({color:0x2a0601,emissive:0xff3a08,emissiveIntensity:7}));eyeGroup.add(eyeInnerRing);
+    const eyeCore=new THREE.Mesh(new THREE.SphereGeometry(6.8,36,18),new THREE.MeshStandardMaterial({color:0x1a0401,emissive:0xff3507,emissiveIntensity:9}));eyeCore.scale.set(1,.62,.32);eyeGroup.add(eyeCore);
+    // Vertical slit pupil — the Eye's gaze.
+    const pupil=new THREE.Mesh(new THREE.SphereGeometry(2.4,24,12),new THREE.MeshBasicMaterial({color:0xffe0a0}));pupil.scale.set(.32,1,.3);pupil.position.z=5.2;eyeGroup.add(pupil);
+    const pupilGlow=glowSprite("rgba(255,220,140,0.85)","rgba(255,120,20,0.3)",16,0.95);
+    pupilGlow.position.set(0,0,6);eyeGroup.add(pupilGlow);
+    const eyeLight=new THREE.PointLight(0xff3a0a,70,230,2);eyeLight.position.set(0,141,10);scene.add(eyeLight);
 
-    // Eye beams fall around the cathedral like searchlights.
+    // Eye beams fall around the Dark Tower like searchlights.
     for(let i=0;i<9;i++){
-     const beam=new THREE.Mesh(new THREE.CylinderGeometry(.06,.9,125,12,1,true),new THREE.MeshBasicMaterial({color:0xe9430d,transparent:true,opacity:.052,side:THREE.DoubleSide,depthWrite:false}));
-     beam.position.set(0,75,0);beam.rotation.z=(i-4)*.075;beam.rotation.x=(i%2?.08:-.08);scene.add(beam);
+     const beam=new THREE.Mesh(new THREE.CylinderGeometry(.06,.9,140,12,1,true),new THREE.MeshBasicMaterial({color:0xe9430d,transparent:true,opacity:.052,side:THREE.DoubleSide,depthWrite:false}));
+     beam.position.set(0,71,0);beam.rotation.z=(i-4)*.075;beam.rotation.x=(i%2?.08:-.08);scene.add(beam);
     }
 
     // Lava rivers — long arteries flowing between the districts.
@@ -2449,7 +2575,7 @@ def render_tower(cfg):
 
     // Camera
     let spherical={radius:185,theta:.72,phi:1.02};
-    const target=new THREE.Vector3(0,48,0);
+    const target=new THREE.Vector3(0,62,0);
     let dragging=false,lastX=0,lastY=0;
     function updateCamera(){
      const x=spherical.radius*Math.sin(spherical.phi)*Math.sin(spherical.theta);
@@ -2542,6 +2668,17 @@ def render_tower(cfg):
        s.position.y=s.userData.baseY+rise;
        s.position.x=s.userData.baseX+Math.sin(t*.3+s.userData.phase)*2;
        s.scale.setScalar(1+rise/55);
+     });
+     // Doom eruption: fountain pulses, embers burst up and rain back down.
+     doomFountain.scale.set(1+Math.sin(t*3.1)*.12,1+Math.sin(t*5.2)*.22,1+Math.sin(t*3.1)*.12);
+     doomFountainCore.scale.set(1+Math.sin(t*4.3)*.15,1+Math.sin(t*6.1)*.25,1+Math.sin(t*4.3)*.15);
+     doomEruption.forEach((e,i)=>{
+       const d=e.userData;
+       const cyc=((t*d.speed+d.phase)%3)/3;
+       e.position.y=d.baseY+cyc*38;
+       e.position.x=d.baseX+Math.sin(t*.8+d.phase)*3*cyc;
+       e.position.z=d.baseZ+Math.cos(t*.7+d.phase)*3*cyc;
+       e.material.opacity=.9*(1-cyc);
      });
      const ashPos=pg.attributes.position;
      for(let i=0;i<particleCount;i++){

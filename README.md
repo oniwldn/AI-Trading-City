@@ -223,21 +223,28 @@ turns it on.
 
 ## Look — the Mordor visuals
 
-The dashboard is a living 3D Mordor city (Three.js, `app.py`): the
-gothic Cathedral with twin spires and a glowing rose window, the
-hovering Eye, six AI district towers with crown fires, orc agents
-walking the lanes, and lava everywhere — rivers, molten pools, a lava
-moat and streams running down the surrounding mountains. On top of
-that (Dec 2026 visuals pass): **Mount Doom** on the northern horizon
-with a glowing crater and a slow smoke column, a **blood moon** with
-an ember halo, cold moonlight rim-light for silhouette depth, **falling
-ash** that drifts down over the city, swaying war banners on the
-Cathedral front, and a **central forge** pool in the plaza with glowing
-cracks radiating across the flagstones. Per-tower lava accent light
-(molten orange Nasdaq / molten gold), a breathing lava pulse, an
-animated lava divider and ember-glow banners in the Streamlit chrome.
-Headings use the Cinzel display face (Google Fonts, falls back to
-Georgia serif if it cannot load). All of it is low-poly primitives
+The dashboard is a living 3D Mordor city (Three.js, `app.py`): **Barad-dûr**,
+the Dark Tower — five tapering tiers of cracked black basalt, iron
+filigree bands, vertical ribs, glowing lava cracks and slit windows,
+crowned with a ring of great spikes and the **Eye of Sauron** itself
+seated on top (flaming ring, molten core, vertical slit pupil, sweeping
+searchlight beams). Flanking it, the two **black spiked trading towers**
+(Nasdaq left, Gold right) with spiked crowns, and six black spiked AI
+district towers with crown fires, orc agents walking the lanes, and
+lava everywhere — rivers, molten pools and a lava moat. The surrounding
+mountain peaks were stripped back on purpose: the skyline is clean
+around the city, with only **Mount Doom** left on the northern horizon,
+now properly erupting — lava fountain jetting from the crater, bursting
+embers, a glowing summit and a slow smoke column. On top of that (Dec
+2026 visuals pass): a **blood moon** with an ember halo, cold moonlight
+rim-light for silhouette depth, **falling ash** that drifts down over
+the city, swaying war banners on the tower face above the Great Gate,
+an Eye sigil above the gate, and a **central forge** pool in the plaza
+with glowing cracks radiating across the flagstones. Per-tower lava
+accent light (molten orange Nasdaq / molten gold), a breathing lava
+pulse, an animated lava divider and ember-glow banners in the Streamlit
+chrome. Headings use the Cinzel display face (Google Fonts, falls back
+to Georgia serif if it cannot load). All of it is low-poly primitives
 plus two runtime canvas sprites — no heavy assets — so load time is
 unchanged. Data panels (price, bias, War Council, AT A GLANCE, demo
 summary) are DOM overlays and stay fully legible over the scene.
