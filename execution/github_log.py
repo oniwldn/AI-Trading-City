@@ -187,8 +187,13 @@ def fetch_remote_csv(remote_path, token=None, timeout=_TIMEOUT_SECS):
     """Download a CSV log from the repo; return its text or None.
 
     Reads the public raw URL, so it works with no token at all.
-    Returns None when the file does not exist yet (404) or the
-    fetch fails — the caller treats that as 'no remote log'.
+    Returns None ONLY when the file does not exist yet (HTTP 404)
+    — the caller treats that as 'no remote log'. Any other failure
+    (network error, timeout, HTTP 5xx, ...) RAISES, so callers can
+    tell 'fetch failed' apart from 'file not there yet': the old
+    code returned None for both, which made the startup sync report
+    a failed fetch as 'no-remote' (success) and the dashboard
+    silently rendered a stale local log (2026-12-04 fix).
     """
     url = (
         f"https://raw.githubusercontent.com/{GITHUB_OWNER}/"
@@ -203,8 +208,10 @@ def fetch_remote_csv(remote_path, token=None, timeout=_TIMEOUT_SECS):
             request, timeout=timeout
         ) as response:
             return response.read().decode("utf-8")
-    except Exception:
-        return None
+    except urllib.error.HTTPError as err:
+        if err.code == 404:
+            return None
+        raise
 
 
 # ============================================================
