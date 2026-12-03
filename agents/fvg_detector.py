@@ -29,6 +29,17 @@ from market_data import get_market_snapshot
 
 
 # ============================================================
+# FVG STRENGTH THRESHOLDS (price points)
+# ============================================================
+# Nasdaq defaults: 50 / 20 (original NAS100 scale at ~24,800).
+# Gold tower: 7.4 / 3.0 (same relative size at ~$3,666).
+# The combined app sets these per tower before running the engines.
+
+FVG_STRONG_MIN = 50
+FVG_MEDIUM_MIN = 20
+
+
+# ============================================================
 # FVG DETECTOR
 # ============================================================
 
@@ -101,12 +112,13 @@ def evaluate_fvg_strength(fvg):
 
     size = fvg["size"]
 
-    # NQ1! scale (retargeted 2026-12-03): original NAS100 thresholds
-    # 50 / 20 points, correct again at ~24,800.
-    if size >= 50:
+    # Scale thresholds (points): original NAS100 50 / 20, correct at
+    # ~24,800. Gold uses 7.4 / 3.0 (same relative size at ~$3,666).
+    # The combined app sets these per tower before running the engines.
+    if size >= FVG_STRONG_MIN:
         return "STRONG"
 
-    if size >= 20:
+    if size >= FVG_MEDIUM_MIN:
         return "MODERATE"
 
     return "SMALL"

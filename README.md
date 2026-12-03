@@ -158,15 +158,19 @@ Then open http://127.0.0.1:8501 in a browser on the same machine.
 
 ### Phone + PC access (hosted, not localhost)
 
-The dashboard can be opened on a phone and a PC from one link via
+One dashboard, two towers — the Nasdaq tower (US100) and the gold
+tower (XAU/USD) live in the same app as two tabs. It can be opened
+on a phone and a PC from one link via
 **Streamlit Community Cloud (free)** — deploy it from this GitHub repo:
 
 1. Push this repo to GitHub (branch `master`, `app.py` at the root).
 2. Sign in at https://share.streamlit.io with GitHub, create an app from
-   the repo, and in Advanced settings paste your secrets
-   (`TWELVE_DATA_API_KEY`, plus `TELEGRAM_BOT_TOKEN` / `WEBHOOK_SECRET`
-   if you use them). Community Cloud makes secrets available as
-   environment variables, which is how the app reads them.
+   the repo (main file `app.py`), and in Advanced settings paste your
+   secret (`OANDA_API_TOKEN` — the only one the app needs, shared by
+   both towers — plus `TELEGRAM_BOT_TOKEN` / `WEBHOOK_SECRET` if you
+   use them). Community Cloud makes secrets available as environment
+   variables, which is how the app reads them. There is no Twelve Data
+   fallback: both towers run on OANDA only.
 3. Open the resulting `https://<your-app>.streamlit.app` link on phone
    and PC. The "AT A GLANCE" block at the top shows live price, bias,
    setup, War Council verdict and the demo-trade summary in plain text,
@@ -179,7 +183,8 @@ an emailed link) to keep it private. This dashboard shows demo-trade and
 simulated-account data, so keep it private. Apps sleep after 12 hours
 without a visitor (30–60s to wake) — it is not true 24/7 always-on, and
 the demo-trade log file is per-deployment storage that can reset when the
-app restarts or redeploys, so download `data/demo_trades.csv` regularly
+app restarts or redeploys, so download `data/demo_trades.csv` (Nasdaq)
+and `data/demo_trades_xauusd.csv` (gold) regularly
 if the hosted copy is the one collecting data. The local run above stays
 the durable record.
 
