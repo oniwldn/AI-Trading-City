@@ -424,14 +424,13 @@ def render_tower(cfg):
             "1H": [],
             "M30": [],
             "M15": [],
-            "15M": [],
             "5M": [],
         }
 
         structure = {
             "4H": {"bias": None},
             "1H": {"bias": None},
-            "15M": {"bias": None},
+            "5M": {"bias": None},
         }
         setup = {}
         entry_validation = {}
@@ -449,10 +448,10 @@ def render_tower(cfg):
         setup = build_setup(snapshot)
         entry_validation = validate_entry(snapshot)
 
-        sweeps = analyze_liquidity(snapshot.get("15M") or snapshot.get("M15") or [])
-        displacements = analyze_displacement(snapshot.get("15M") or snapshot.get("M15") or [])
-        fvgs = analyze_fvgs(snapshot.get("15M") or snapshot.get("M15") or [])
-        retests = analyze_fvg_retests(snapshot.get("15M") or snapshot.get("M15") or [])
+        sweeps = analyze_liquidity(snapshot["5M"])
+        displacements = analyze_displacement(snapshot["5M"])
+        fvgs = analyze_fvgs(snapshot["5M"])
+        retests = analyze_fvg_retests(snapshot["5M"])
 
         historical_map = analyze_key_levels(snapshot)
         reaction_structure = analyze_reaction_structure(snapshot)
@@ -474,10 +473,10 @@ def render_tower(cfg):
     setup_quality = setup.get("setup_quality")
     validation_status = entry_validation.get("validation_status")
 
-    # market_structure.py returns 4H / 1H / 15M directly.
+    # market_structure.py returns 4H / 1H / 5M directly.
     four_hour = structure.get("4H", {})
     one_hour = structure.get("1H", {})
-    fifteen_minute = structure.get("15M", {})
+    five_minute = structure.get("5M", {})
     active_zone = setup.get("active_zone")
 
     if market_closed_mode:
@@ -487,13 +486,13 @@ def render_tower(cfg):
             "reason": "MARKET CLOSED — WAITING FOR LIVE DATA",
             "trend_4h": None,
             "trend_1h": None,
-            "trend_15m": None,
+            "trend_5m": None,
         }
     else:
         trend_gate = check_trend_alignment(
             four_hour.get("bias"),
             one_hour.get("bias"),
-            fifteen_minute.get("bias"),
+            five_minute.get("bias"),
         )
 
     # ============================================================
@@ -712,9 +711,9 @@ def render_tower(cfg):
         else f"{overall_bias or 'MIXED'} bias; waiting for stronger alignment or confirmation"
     )
     market_watch = (
-        "Continuation from the active zone and whether the 15M reaction holds"
+        "Continuation from the active zone and whether the 5M reaction holds"
         if active_zone
-        else "A meaningful HTF supply/demand zone and a confirmed 15M reaction"
+        else "A meaningful HTF supply/demand zone and a confirmed 5M reaction"
     )
 
 
@@ -984,7 +983,7 @@ def render_tower(cfg):
         "setup_quality": setup_quality,
         "four_hour_bias": four_hour.get("bias"),
         "one_hour_bias": one_hour.get("bias"),
-        "fifteen_minute_bias": fifteen_minute.get("bias"),
+        "five_minute_bias": five_minute.get("bias"),
         "liquidity": bullish_sweep or bearish_sweep or {},
         "displacement": bullish_displacement or bearish_displacement or {},
         "fvg": bullish_fvg or bearish_fvg or {},
@@ -1066,7 +1065,7 @@ def render_tower(cfg):
                 "details": [
                     f"Market: {snapshot.get('market', cfg['market'])} · Price: {current_price}",
                     f"HTF alignment: {'CONFIRMED' if htf_aligned else 'NOT CONFIRMED'}",
-                    f"4H / 1H / 15M: {four_hour.get('bias')} / {one_hour.get('bias')} / {fifteen_minute.get('bias')}",
+                    f"4H / 1H / 5M: {four_hour.get('bias')} / {one_hour.get('bias')} / {five_minute.get('bias')}",
                     f"Active zone: {active_zone_text}",
                     f"Reaction: {reaction_text}",
                     f"Setup: {setup_type or 'NO SETUP'} · Quality: {setup_quality or 'NONE'}",
@@ -1075,13 +1074,13 @@ def render_tower(cfg):
             },
             "structure": {
                 "name": "MARKET STRUCTURE",
-                "role": "4H / 1H / 15M structure, BOS and HTF alignment",
+                "role": "4H / 1H / 5M structure, BOS and HTF alignment",
                 "status": "ANALYSING",
                 "signal": overall_bias or "MIXED",
                 "details": [
                     f"4H: {four_hour.get('bias')} / {four_hour.get('confidence')}",
                     f"1H: {one_hour.get('bias')} / {one_hour.get('confidence')}",
-                    f"15M: {fifteen_minute.get('bias')} / {fifteen_minute.get('confidence')}",
+                    f"5M: {five_minute.get('bias')} / {five_minute.get('confidence')}",
                     f"Active zone: {(active_zone or {}).get('timeframe', 'NONE')} {(active_zone or {}).get('type', '')}"
                 ]
             },
@@ -1218,14 +1217,14 @@ def render_tower(cfg):
         "Higher-timeframe alignment or a meaningful active zone is missing, so conviction is limited."
     )
     structure_reason = (
-        f"4H {four_hour.get('bias')} and 1H {one_hour.get('bias')} structure are aligned; 15M is {fifteen_minute.get('bias')}."
+        f"4H {four_hour.get('bias')} and 1H {one_hour.get('bias')} structure are aligned; 5M is {five_minute.get('bias')}."
         if four_hour.get('bias') == one_hour.get('bias') and four_hour.get('bias') in {"BULLISH", "BEARISH"}
         else "Higher-timeframe structure is not fully aligned."
     )
     liquidity_reason = (
         f"{(bullish_sweep or bearish_sweep).get('type','SWEEP')} detected with {(bullish_sweep or bearish_sweep).get('strength','UNKNOWN')} rejection."
         if (bullish_sweep or bearish_sweep) else
-        "No confirmed liquidity sweep is present in the current 15M sample."
+        "No confirmed liquidity sweep is present in the current 5M sample."
     )
     fvg_reason = (
         f"{(bullish_fvg or bearish_fvg).get('type','FVG')} is present after {(bullish_displacement or bearish_displacement or {}).get('strength','UNKNOWN')} displacement; retest is optional."
@@ -1589,8 +1588,8 @@ def render_tower(cfg):
     <div class="live-cell"><div class="live-label">BRISBANE CLOCK</div><div class="live-value" id="liveTime">—</div><div class="live-sub" id="liveSession">MARKET SESSION</div></div>
     <div class="live-cell"><div class="live-label">4H TREND</div><div class="live-value" id="live4H">—</div><div class="live-sub">HARD TRADE GATE</div></div>
     <div class="live-cell"><div class="live-label">1H TREND</div><div class="live-value" id="live1H">—</div><div class="live-sub">HARD TRADE GATE</div></div>
-    <div class="live-cell"><div class="live-label">15M TREND</div><div class="live-value" id="live15M">—</div><div class="live-sub">TREND GATE</div></div>
-    <div class="live-cell live-focus"><div class="live-label">ALIGNMENT</div><div class="live-value" id="liveAlignment">—</div><div class="live-sub" id="liveAlignmentSub">4H + 1H + 15M</div></div>
+    <div class="live-cell"><div class="live-label">5M TREND</div><div class="live-value" id="live5M">—</div><div class="live-sub">ENTRY GATE</div></div>
+    <div class="live-cell live-focus"><div class="live-label">ALIGNMENT</div><div class="live-value" id="liveAlignment">—</div><div class="live-sub" id="liveAlignmentSub">4H + 1H + 5M</div></div>
     <div class="live-cell"><div class="live-label">M30 / M15 REACTION</div><div class="live-value" id="liveReaction">—</div><div class="live-sub">REACTION STRUCTURE</div></div>
     <div class="live-cell live-scenario live-focus"><div class="live-label">LOOK-AHEAD · FUTURE SCENARIO</div><div class="live-value" id="liveScenarios">—</div><div class="live-sub" id="liveScenarioTop">NO QUALIFIED SCENARIO</div></div>
     <div class="live-cell live-focus"><div class="live-label">WAR COUNCIL · FINAL STATE</div><div class="live-value" id="liveFinal">—</div><div class="live-sub" id="liveFinalSub">DETERMINISTIC DECISION</div></div>
@@ -1599,7 +1598,7 @@ def render_tower(cfg):
     <div id="instructions">DRAG · ROTATE<br>SCROLL · ZOOM<br>THE CITY IS ALIVE<br>LIVE COMMAND DECK · SNAPSHOT<br>__TOWER_SPIRE__</div>
     <div id="liveLeftRail">
     <div class="rail-card"><div class="rail-title">LIVE MARKET</div><div class="rail-value" id="railPrice">—</div><div class="rail-sub" id="railSpread">BID / ASK / SPREAD</div></div><div class="rail-card"><div class="rail-title">ACCOUNT PNL</div><div class="rail-value" id="railPnl">—</div><div class="rail-sub" id="railPnlSub">FLOATING PNL · EQUITY</div></div>
-    <div class="rail-card"><div class="rail-title">TREND GATE</div><div class="rail-value" id="railTrends">4H — · 1H — · 15M —</div><div class="rail-sub" id="railAlignment">WAITING FOR ALIGNMENT</div></div>
+    <div class="rail-card"><div class="rail-title">TREND GATE</div><div class="rail-value" id="railTrends">4H — · 1H — · 5M —</div><div class="rail-sub" id="railAlignment">WAITING FOR ALIGNMENT</div></div>
     <div class="rail-card"><div class="rail-title">REACTION</div><div class="rail-value" id="railReaction">M30 — · M15 —</div><div class="rail-sub">REACTION STRUCTURE</div></div>
     <div class="rail-card"><div class="rail-title">LOOK-AHEAD</div><div class="rail-value" id="railScenario">0 FUTURE SCENARIOS</div><div class="rail-sub" id="railScenarioDetail">NO QUALIFIED SCENARIO</div></div>
     <div class="rail-card"><div class="rail-title">FINAL STATE</div><div class="rail-value" id="railFinal">WAIT</div><div class="rail-sub" id="railFinalSub">DETERMINISTIC DECISION</div></div>
@@ -1638,9 +1637,9 @@ def render_tower(cfg):
     <div class="war-gate-row">
     <div class="war-gate-tf"><div class="war-gate-tf-label">4H</div><div class="war-gate-tf-value" id="warGate4H">—</div></div>
     <div class="war-gate-tf"><div class="war-gate-tf-label">1H</div><div class="war-gate-tf-value" id="warGate1H">—</div></div>
-    <div class="war-gate-tf"><div class="war-gate-tf-label">15M</div><div class="war-gate-tf-value" id="warGate15M">—</div></div>
+    <div class="war-gate-tf"><div class="war-gate-tf-label">5M</div><div class="war-gate-tf-value" id="warGate5M">—</div></div>
     </div>
-    <div class="war-gate-reason" id="warGateReason">Waiting for 4H / 1H / 15M structure.</div>
+    <div class="war-gate-reason" id="warGateReason">Waiting for 4H / 1H / 5M structure.</div>
     </div>
     <div class="council-decision" id="councilDecision">NO CONSENSUS</div>
     <div class="council-summary" id="councilSummary">Six agents are assessing the market.</div>
@@ -1685,7 +1684,12 @@ def render_tower(cfg):
     const scene=new THREE.Scene();
     scene.background=new THREE.Color(0x120c09);
     scene.fog=new THREE.FogExp2(0x241209,0.0031);
-    const camera=new THREE.PerspectiveCamera(44,root.clientWidth/root.clientHeight,.1,900);
+    // Initial view: fully zoomed out (Andy's call 2026-12-03) — the widest
+    // field of view and the maximum orbit radius, so the whole city, both
+    // trading towers, the Eye and Mount Doom are in frame on first load.
+    // Drag / scroll still zooms and orbits in from here; the wheel clamp
+    // below (100–300) means this IS the farthest the camera can go.
+    const camera=new THREE.PerspectiveCamera(52,root.clientWidth/root.clientHeight,.1,900);
     const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.8));
     renderer.setSize(root.clientWidth,root.clientHeight);
@@ -2605,12 +2609,12 @@ def render_tower(cfg):
 
     function updateWarCouncilGate(){
       const gate=DATA.trend_gate||{};
-      const values=[gate.trend_4h,gate.trend_1h,gate.trend_15m];
+      const values=[gate.trend_4h,gate.trend_1h,gate.trend_5m];
       const state=document.getElementById("warGateState");
       const reason=document.getElementById("warGateReason");
       const direction=gate.direction||null;
       const allKnown=values.every(v=>v==="BULLISH"||v==="BEARISH");
-      ["4H","1H","15M"].forEach((tf,i)=>{
+      ["4H","1H","5M"].forEach((tf,i)=>{
         const el=document.getElementById(`warGate${tf}`);
         if(!el)return;
         const v=values[i]||"—";
@@ -2624,7 +2628,7 @@ def render_tower(cfg):
       if(allKnown && gate.aligned){
         state.textContent=`TRADE READY · ${direction||"—"}`;
         state.classList.add("gate-pass");
-        if(reason)reason.textContent="4H + 1H + 15M aligned. War Council may assess the setup.";
+        if(reason)reason.textContent="4H + 1H + 5M aligned. War Council may assess the setup.";
       }else if(allKnown){
         state.textContent="BLOCKED";
         state.classList.add("gate-block");
@@ -2632,7 +2636,7 @@ def render_tower(cfg):
       }else{
         state.textContent="ANALYSING";
         state.classList.add("gate-neutral");
-        if(reason)reason.textContent=gate.reason||"Waiting for valid 4H / 1H / 15M trend data.";
+        if(reason)reason.textContent=gate.reason||"Waiting for valid 4H / 1H / 5M trend data.";
       }
     }
 
@@ -2653,7 +2657,7 @@ def render_tower(cfg):
 
       setText("live4H",gate.trend_4h||DATA.four_hour_bias||"—");
       setText("live1H",gate.trend_1h||DATA.one_hour_bias||"—");
-      setText("live15M",gate.trend_15m||DATA.fifteen_minute_bias||"—");
+      setText("live5M",gate.trend_5m||DATA.five_minute_bias||"—");
       setText("liveAlignment",gate.aligned?`PASS · ${gate.direction||"—"}`:"BLOCKED");
       setText("liveAlignmentSub",gate.reason||"HARD GATE");
       setText("liveReaction",`${(reaction.M30||{}).bias||"—"} / ${(reaction.M15||{}).bias||"—"}`);
@@ -2679,7 +2683,7 @@ def render_tower(cfg):
       setText("railPnlSub",`FLOATING PNL · EQ ${fmtMoney(live.account_equity,live.account_currency)}`);
       const railPnl=document.getElementById("railPnl");
       if(railPnl){railPnl.classList.remove("rail-good","rail-bad","rail-neutral");railPnl.classList.add(Number(live.account_pnl)>0?"rail-good":Number(live.account_pnl)<0?"rail-bad":"rail-neutral");}
-      setText("railTrends",`4H ${gate.trend_4h||"—"} · 1H ${gate.trend_1h||"—"} · 15M ${gate.trend_15m||"—"}`);
+      setText("railTrends",`4H ${gate.trend_4h||"—"} · 1H ${gate.trend_1h||"—"} · 5M ${gate.trend_5m||"—"}`);
       setText("railAlignment",gate.aligned?`ALIGNMENT PASS · ${gate.direction||"—"}`:(gate.reason||"ALIGNMENT BLOCKED"));
       setText("railReaction",`M30 ${(reaction.M30||{}).bias||"—"} · M15 ${(reaction.M15||{}).bias||"—"}`);
       setText("railScenario",`${la.scenario_count||0} FUTURE SCENARIOS`);
@@ -2695,7 +2699,7 @@ def render_tower(cfg):
 
       stateClass(document.getElementById("live4H"),gate.trend_4h==="BULLISH",gate.trend_4h==="BEARISH");
       stateClass(document.getElementById("live1H"),gate.trend_1h==="BULLISH",gate.trend_1h==="BEARISH");
-      stateClass(document.getElementById("live15M"),gate.trend_15m==="BULLISH",gate.trend_15m==="BEARISH");
+      stateClass(document.getElementById("live5M"),gate.trend_5m==="BULLISH",gate.trend_5m==="BEARISH");
       stateClass(document.getElementById("liveAlignment"),!!gate.aligned,!gate.aligned);
       stateClass(document.getElementById("liveFinal"),status.includes("APPROVED")||status.includes("TRADE READY"),status.includes("BLOCKED")||status.includes("NO_TRADE")||status.includes("NO TRADE"));
       document.getElementById("liveAlignment")?.classList.toggle("live-pulse",!!gate.aligned);
@@ -2860,8 +2864,9 @@ def render_tower(cfg):
       if(Math.hypot(e.clientX-pointerDownX,e.clientY-pointerDownY)<6)pickAgent(e);
     });
 
-    // Camera
-    let spherical={radius:185,theta:.72,phi:1.02};
+    // Camera — loads fully zoomed out: radius 300 is the wheel-zoom maximum,
+    // so the whole city is visible on first load. Same orbit angle as before.
+    let spherical={radius:300,theta:.72,phi:1.02};
     const target=new THREE.Vector3(0,62,0);
     let dragging=false,lastX=0,lastY=0;
     function updateCamera(){
@@ -3214,7 +3219,7 @@ def render_tower(cfg):
         f"**{snapshot.get('market', cfg['market'])} {_glance_price}** · feed: {snapshot.get('source', active_source_label)}  \n"
         f"Bias: **{overall_bias or '—'}** · direction: {direction or '—'} · "
         f"setup: {setup_type or '—'} ({setup_quality or '—'})  \n"
-        f"Trend gate 4H/1H/15M: **{'PASS' if trend_gate.get('aligned') else 'BLOCKED'}** · "
+        f"Trend gate 4H/1H/5M: **{'PASS' if trend_gate.get('aligned') else 'BLOCKED'}** · "
         f"War Council: **{_glance_verdict}**  \n"
         f"Final decision: **{frontend_trade_state}**  \n"
         f"Demo paper trades: **{_glance_demo}** (paper only — no real orders)",
@@ -3241,7 +3246,7 @@ def render_tower(cfg):
     backend_cols = st.columns(8)
     backend_items = [
         (active_source_label, "MARKET CLOSED" if market_closed_mode else "CONNECTED"),
-        ("4H / 1H / 15M", "PASS" if trend_gate.get("aligned") else "BLOCKED"),
+        ("4H / 1H / 5M", "PASS" if trend_gate.get("aligned") else "BLOCKED"),
         ("KEY LEVELS", "ONLINE" if historical_map.get("timeframes") else "OFFLINE"),
         ("M30 / M15", reaction_structure.get("overall_reaction_state", "—")),
         ("LOOK-AHEAD", f"{len(look_ahead_scenarios)} SCENARIOS"),
@@ -3889,9 +3894,9 @@ def render_tower(cfg):
         st.markdown(
             f"""
             <div class="info-card">
-                <div class="info-label">15M Tower</div>
-                <div class="info-value">{fifteen_minute.get("bias")}</div>
-                <div class="info-detail">{fifteen_minute.get("confidence")}</div>
+                <div class="info-label">5M Tower</div>
+                <div class="info-value">{five_minute.get("bias")}</div>
+                <div class="info-detail">{five_minute.get("confidence")}</div>
             </div>
             """,
             unsafe_allow_html=True,

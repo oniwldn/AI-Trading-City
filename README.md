@@ -38,28 +38,17 @@ in any copies or substantial portions.
   source on Windows; a hardcoded simulated scenario
   (`data/market_data.py`, ~24,800 scale) is for testing only and
   is never presented as live data. The feed produces the same snapshot
-  shape (Daily / 4H / 1H / M30 / M15 / 5M candles + a 15M alias of the
-  M15 candles + current bid/ask,
+  shape (Daily / 4H / 1H / M30 / M15 / 5M candles + current bid/ask,
   UTC + Brisbane times) whichever source is used, so the engines do
   not change. US100 trades nearly 24h: OANDA US Nas 100 Sun–Fri
   17:01–15:59 Chicago time — in Brisbane, roughly Mon 09:01 to
   Sat 07:59, daily break roughly 07:59–09:01.
-- **Agents** (`agents/`) — market structure (4H / 1H / 15M), liquidity sweeps,
+- **Agents** (`agents/`) — market structure (4H / 1H / 5M), liquidity sweeps,
   displacement, fair value gaps (FVG) and FVG retests, key levels, trend
   alignment, look-ahead scenarios, historical pattern matching and trade study.
-- **Hard gates** — a trade can only be approved when 4H + 1H + 15M trends all
+- **Hard gates** — a trade can only be approved when 4H + 1H + 5M trends all
   agree, price is at a valid higher-timeframe zone, it reacts from a required
   key level, and at least 2 confirmations are present.
-- **Timeframe rules (Andy 2026-12-03)** — the required chart conditions are
-  **4H + 1H + 15M**: all three must agree for a setup to be approved. 15M
-  replaced 5M as the third condition timeframe; the trend gate, market
-  structure, liquidity sweeps, displacement, FVGs, FVG retests and key-level
-  reactions are all computed on 15M candles. **5M is used only for entry
-  timing** — the 5M execution engine (`agents/execution_engine.py`) times
-  the entry once the 4H/1H/15M conditions are met — and as a chart view
-  option in the dashboard dropdown. 5M agreement is NOT a required condition
-  and a 5M disagreement can no longer block a trade. The OANDA feeds already
-  fetch M15 candles; snapshots carry a `15M` alias of them.
 - **War Council** (`app.py`) — the seven agents vote with weighted evidence;
   the Risk Vault is a hard gate that a majority can never override. The
   seventh agent is Indicators (Andy's EMA cloud trend vote, with extra
@@ -259,7 +248,10 @@ embers, a glowing summit and a slow smoke column. On top of that (Dec
 rim-light for silhouette depth, **falling ash** that drifts down over
 the city, swaying war banners on the tower face above the Great Gate,
 an Eye sigil above the gate, and a **central forge** pool in the plaza
-with glowing cracks radiating across the flagstones. Per-tower lava
+with glowing cracks radiating across the flagstones. The city view loads
+fully zoomed out (widest field of view, maximum orbit radius), so the
+whole city, both trading towers, the Eye and Mount Doom are in frame on
+first load — drag or scroll to zoom in from there. Per-tower lava
 accent light (molten orange Nasdaq / molten gold), a breathing lava
 pulse, an animated lava divider and ember-glow banners in the Streamlit
 chrome. Headings use the Cinzel display face (Google Fonts, falls back
@@ -362,7 +354,7 @@ them in an **INDICATORS** panel plus on the trade chart:
   (SHORT vote); inside it is neutral. The cloud trend is a
   **trend-confirmation vote in the War Council** (weight 1.00, same
   as the other supporting agents) — it can add conviction but can
-  never override the trend gate (4H + 1H + 15M must agree) or the Risk
+  never override the trend gate (4H + 1H + 5M must agree) or the Risk
   Vault hard gate.
 - **EMA cloud flip — price action changing.** When the cloud flips
   direction — EMA 20 crossing EMA 50, long-to-short or short-to-long
