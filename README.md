@@ -200,12 +200,34 @@ venv/bin/python agents/market_structure.py  # market structure, same fallback
 venv/bin/python execution/demo_trader.py    # demo-trade recorder self-test
 ```
 
+## City on/off switch — "fire up Mordor"
+
+The city is **OFF by default**. It only records demo trades when Andy
+turns it on.
+
+- **Turn it on:** Andy says **"fire up Mordor"** — Oni flips
+  `data/city_state.json` to `{"city_on": true}` and pushes to GitHub;
+  Streamlit redeploys and the dashboard shows
+  "🔥 MORDOR LIVE — LOOKING FOR TRADES".
+- **Turn it off:** Andy says **"shut down Mordor"** — Oni flips the
+  flag back to `false` and pushes; the dashboard shows
+  "🌑 MORDOR DORMANT — SAY 'FIRE UP MORDOR' TO START LOOKING FOR TRADES".
+- While OFF the dashboard still shows live prices, bias, War Council
+  and the 3D city — it just never records a new demo trade, even on
+  `TRADE_APPROVED`. A demo trade already open when the city is switched
+  off still closes out normally against the live bid, so nothing is
+  stranded mid-trade. `main.py` obeys the same flag.
+- The flag lives in the repo (`data/city_state.py` reads it) because
+  Oni cannot change Streamlit Secrets — a GitHub push is how Oni flips
+  it. If the file is missing or unreadable the city defaults to OFF.
+
 ## Demo trading (paper)
 
-**Demo only — no real orders, ever.** When the Final Decision returns
-`TRADE_APPROVED`, the plan is recorded as a demo trade in
+**Demo only — no real orders, ever.** When the city is ON and the Final
+Decision returns `TRADE_APPROVED`, the plan is recorded as a demo trade in
 `data/demo_trades.csv` and shown in the dashboard ("DEMO TRADING" panel,
-with totals, win rate and average R).
+with totals, win rate and average R). While the city is OFF, nothing is
+recorded even on `TRADE_APPROVED` — see "City on/off switch" above.
 
 Log format (`data/demo_trades.csv`):
 

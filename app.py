@@ -79,6 +79,7 @@ from execution.demo_trader import (
     update_demo_trades,
     demo_summary,
 )
+from data.city_state import is_city_on
 
 
 # ============================================================
@@ -291,6 +292,11 @@ def render_tower(cfg):
     _reaction_engine.SYMBOL = cfg["mt5_symbol"]
     _demo_trader.DEMO_TRADES_PATH = PROJECT_ROOT / "data" / cfg["demo_log"]
 
+    # Master on/off switch (data/city_state.json). OFF by default:
+    # the city watches live prices but records no new demo trades
+    # until Andy says "fire up Mordor".
+    city_on = is_city_on()
+
     with LIVE_BRIDGE_LOCK:
         snapshot = cfg["get_market_snapshot"]()
 
@@ -407,6 +413,8 @@ def render_tower(cfg):
         frontend_trade_state = "MARKET CLOSED — WAITING"
     elif not trend_gate.get("aligned"):
         frontend_trade_state = "BLOCKED — TREND GATE"
+    elif not city_on:
+        frontend_trade_state = "DORMANT — CITY OFF"
     elif final_decision.get("final_decision") == "TRADE_APPROVED":
         frontend_trade_state = "TRADE APPROVED — MANUAL"
     else:
@@ -427,8 +435,13 @@ def render_tower(cfg):
     demo_recorded = None
     demo_closed = []
 
+    # Master switch: only record a new demo trade while the city is
+    # ON. update_demo_trades() below still runs while OFF, so any
+    # trade already open when the city is switched off closes out
+    # normally instead of being stranded.
     if (
-        not market_closed_mode
+        city_on
+        and not market_closed_mode
         and final_decision.get("final_decision") == "TRADE_APPROVED"
     ):
         demo_recorded, _demo_reason = record_demo_trade(
@@ -2537,6 +2550,26 @@ def render_tower(cfg):
         .tower-banner {
             padding: 0.35rem 0.2rem 0.1rem 0.2rem;
         }
+        .city-state-banner {
+            text-align: center;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+            padding: 0.55rem 0.5rem;
+            border-radius: 8px;
+            margin: 0.5rem 0 0.2rem 0;
+        }
+        .city-state-dormant {
+            color: #8f8a80;
+            background: rgba(120, 110, 100, 0.12);
+            border: 1px solid rgba(160, 150, 135, 0.35);
+        }
+        .city-state-live {
+            color: #ffd9a0;
+            background: rgba(255, 90, 0, 0.12);
+            border: 1px solid rgba(255, 90, 0, 0.55);
+            box-shadow: 0 0 18px rgba(255, 90, 0, 0.35);
+            text-shadow: 0 0 14px rgba(255, 90, 0, 0.65);
+        }
         .tower-name {
             font-size: 1.5rem;
             font-weight: 800;
@@ -2571,6 +2604,21 @@ def render_tower(cfg):
         f"<span class='tower-sub'>{cfg['tower_sub']}</span></div>",
         unsafe_allow_html=True,
     )
+
+    if city_on:
+        st.markdown(
+            "<div class='city-state-banner city-state-live'>"
+            "🔥 MORDOR LIVE — LOOKING FOR TRADES"
+            "</div>",
+            unsafe_allow_html=True,
+        )
+    else:
+        st.markdown(
+            "<div class='city-state-banner city-state-dormant'>"
+            "🌑 MORDOR DORMANT — SAY 'FIRE UP MORDOR' TO START LOOKING FOR TRADES"
+            "</div>",
+            unsafe_allow_html=True,
+        )
 
     st.markdown(
         '<div class="city-title">THE CATHEDRAL</div>',

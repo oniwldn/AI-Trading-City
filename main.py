@@ -8,6 +8,7 @@ from data.market_data import get_market_snapshot
 from agents.setup_engine import build_setup
 from agents.entry_validator import validate_entry
 from risk.trade_validator import validate_trade
+from data.city_state import is_city_on
 from execution.demo_trader import (
     record_demo_trade,
     update_demo_trades,
@@ -355,8 +356,18 @@ def run_command_centre():
     if isinstance(demo_price, dict):
         demo_price = demo_price.get("bid")
 
+    # Master switch: only record a new demo trade while the city is
+    # ON. update_demo_trades() below still runs while OFF, so any
+    # trade already open closes out normally instead of stranding.
+    city_on = is_city_on()
+    print(
+        "City switch: "
+        + ("ON — MORDOR LIVE" if city_on else "OFF — MORDOR DORMANT (no new demo trades)")
+    )
+
     if (
-        entry["validation_status"] == "ENTRY_VALIDATED"
+        city_on
+        and entry["validation_status"] == "ENTRY_VALIDATED"
         and risk_result is not None
         and risk_result["valid"]
     ):
@@ -378,6 +389,8 @@ def run_command_centre():
             print(f"Demo trade recorded: {demo_id}")
         else:
             print(f"Demo trade not recorded: {demo_reason}")
+    elif not city_on:
+        print("Demo trade: none (city is OFF — say 'fire up Mordor' to trade)")
     else:
         print("Demo trade: none (no validated trade plan)")
 
