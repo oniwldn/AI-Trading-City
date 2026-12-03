@@ -1,0 +1,283 @@
+# AI Trading City — Trade Chart (candlesticks + demo-trade overlays)
+#
+# DEMO / PAPER TRADING ONLY — this module only DRAWS charts. It never
+# places, modifies or closes a real broker order.
+#
+# One Plotly candlestick chart per tower, built from the live OANDA
+# candles the tower already fetches, with the tower's demo (paper)
+# trades drawn on it:
+#   * entry line  — molten orange (the tower accent), dashed
+#   * stop line   — red, dashed
+#   * target line — green, dashed
+#   * entry marker — triangle (up = LONG, down = SHORT) at open time
+#   * close marker — circle at close time/price (green = win,
+#     red = loss); open trades have no close marker yet.
+#
+# Lines span the trade's own lifetime (opened -> closed, or opened ->
+# last candle for an open trade), clipped to the candles shown, so
+# old trades do not stretch lines across the whole chart.
+#
+# Plotly is imported lazily inside build_trade_chart(): if Plotly is
+# not installed the function returns None and the dashboard falls
+# back to a plain close-price line chart, so the app never crashes
+# over a missing chart library. Plotly is a declared dependency
+# (requirements.txt), so Streamlit Cloud installs it on deploy.
+#
+# Mordor look: dark background, lava accents, Cinzel is the
+# dashboard's heading font — the chart itself uses a clean sans
+# face so prices stay readable on phone and PC.
+
+from datetime import datetime, timezone
+
+# Colours (Mordor palette, kept readable on a dark background).
+ENTRY_COLOUR = "#ffb347"   # molten amber — entry
+STOP_COLOUR = "#ff5252"    # red — stop
+TARGET_COLOUR = "#2ecc71"  # green — target
+UP_COLOUR = "#ff8c42"      # molten orange — up candle
+DOWN_COLOUR = "#c0392b"    # dark red — down candle
+GRID_COLOUR = "#2a2a33"
+TEXT_COLOUR = "#e8e4da"
+
+MAX_BARS = 120        # candles shown (5M default -> last ~10 hours)
+MAX_TRADES_DRAWN = 6  # most recent trades drawn, to avoid clutter
+
+
+def _float(value):
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
+def _parse_time(value):
+    """ISO timestamp (or raw epoch seconds) -> aware UTC datetime, or None."""
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        try:
+            return datetime.fromtimestamp(float(value), tz=timezone.utc)
+        except (TypeError, ValueError, OSError, OverflowError):
+            return None
+    text = str(value).strip()
+    if not text:
+        return None
+    try:
+        if text.endswith("Z"):
+            text = text[:-1] + "+00:00"
+        parsed = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(timezone.utc)
+
+
+def _candle_time(candle):
+    """Best timestamp for one city candle dict."""
+    for key in ("raw_timestamp", "utc_time", "time", "server_time"):
+        parsed = _parse_time(candle.get(key))
+        if parsed is not None:
+            return parsed
+    return None
+
+
+def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR):
+    """Build the candlestick + demo-trade Plotly figure.
+
+    candles: list of city candle dicts (open/high/low/close, oldest
+        first) — e.g. snapshot["5M"] from the tower's OANDA feed.
+    trades: list of demo-trade dicts (entry/stop/target, direction,
+        opened_at_utc, closed_at_utc, close_price, status, trade_id)
+        — e.g. demo_summary()["recent_trades"].
+    title: chart title (tower name).
+    accent: molten accent colour for the entry lines / up candles.
+
+    Returns a plotly.graph_objects.Figure, or None when there are no
+    usable candles or Plotly is not installed.
+    """
+    rows = []
+    for candle in candles or []:
+        stamp = _candle_time(candle)
+        open_ = _float(candle.get("open"))
+        high = _float(candle.get("high"))
+        low = _float(candle.get("low"))
+        close = _float(candle.get("close"))
+        if stamp is None or None in (open_, high, low, close):
+            continue
+        rows.append((stamp, open_, high, low, close))
+    rows = rows[-MAX_BARS:]
+    if len(rows) < 2:
+        return None
+
+    try:
+        import plotly.graph_objects as go
+    except ImportError:
+        return None
+
+    times = [row[0] for row in rows]
+    first_time, last_time = times[0], times[-1]
+
+    fig = go.Figure(
+        data=[
+            go.Candlestick(
+                x=times,
+                open=[row[1] for row in rows],
+                high=[row[2] for row in rows],
+                low=[row[3] for row in rows],
+                close=[row[4] for row in rows],
+                increasing_line_color=UP_COLOUR,
+                decreasing_line_color=DOWN_COLOUR,
+                increasing_fillcolor=UP_COLOUR,
+                decreasing_fillcolor=DOWN_COLOUR,
+                name="Price",
+            )
+        ]
+    )
+
+    # --- Demo trades, most recent first (dedupe by trade_id). ---
+    seen = set()
+    drawn = 0
+    for trade in trades or []:
+        if drawn >= MAX_TRADES_DRAWN:
+            break
+        trade_id = str(trade.get("trade_id") or "")
+        if trade_id in seen:
+            continue
+        seen.add(trade_id)
+        entry = _float(trade.get("entry"))
+        stop = _float(trade.get("stop"))
+        target = _float(trade.get("target"))
+        if entry is None or stop is None or target is None:
+            continue
+        opened = _parse_time(trade.get("opened_at_utc"))
+        closed = _parse_time(trade.get("closed_at_utc"))
+        if opened is None:
+            continue
+        # Clip the line span to the candles actually shown.
+        x0 = max(opened, first_time)
+        x1 = closed if closed is not None else last_time
+        if x1 < x0:
+            x1 = last_time
+        x1 = min(x1, last_time)
+        if x1 <= x0:
+            # Trade opened before the visible window: still draw its
+            # levels across the visible window so the levels show.
+            x0, x1 = first_time, last_time
+
+        direction = str(trade.get("direction") or "").upper()
+        status = str(trade.get("status") or "").upper()
+        is_open = status == "OPEN"
+        label = trade_id or ("OPEN" if is_open else "TRADE")
+
+        for price, colour, name in (
+            (entry, accent, f"{label} entry"),
+            (stop, STOP_COLOUR, f"{label} stop"),
+            (target, TARGET_COLOUR, f"{label} target"),
+        ):
+            fig.add_shape(
+                type="line",
+                x0=x0,
+                x1=x1,
+                y0=price,
+                y1=price,
+                line=dict(color=colour, width=2, dash="dash"),
+                xref="x",
+                yref="y",
+            )
+            # Label only the entry line, at its right-hand end, so
+            # the chart does not fill with text.
+            if name.endswith("entry"):
+                fig.add_annotation(
+                    x=x1,
+                    y=price,
+                    text=f"{label} · ENTRY {price:,.1f}",
+                    showarrow=False,
+                    xanchor="right",
+                    yanchor="bottom",
+                    font=dict(color=colour, size=10),
+                    bgcolor="rgba(0,0,0,0.55)",
+                )
+
+        # Entry marker: triangle up for LONG, down for SHORT.
+        fig.add_trace(
+            go.Scatter(
+                x=[opened if opened >= first_time else first_time],
+                y=[entry],
+                mode="markers",
+                marker=dict(
+                    symbol="triangle-up" if direction == "LONG" else "triangle-down",
+                    size=12,
+                    color=accent,
+                    line=dict(color="#000000", width=1),
+                ),
+                name=f"{label} entry",
+                showlegend=False,
+                hovertemplate=f"{label} {direction} entry %{{y:,.1f}}<extra></extra>",
+            )
+        )
+
+        # Close marker, only for closed trades with a close price.
+        close_price = _float(trade.get("close_price"))
+        if not is_open and closed is not None and close_price is not None:
+            outcome = _float(trade.get("outcome_r"))
+            close_colour = (
+                TARGET_COLOUR
+                if (outcome or 0) > 0
+                else STOP_COLOUR
+            )
+            fig.add_trace(
+                go.Scatter(
+                    x=[closed],
+                    y=[close_price],
+                    mode="markers",
+                    marker=dict(
+                        symbol="circle",
+                        size=10,
+                        color=close_colour,
+                        line=dict(color="#000000", width=1),
+                    ),
+                    name=f"{label} close",
+                    showlegend=False,
+                    hovertemplate=(
+                        f"{label} closed {close_price:,.1f} "
+                        f"({trade.get('close_reason') or ''})<extra></extra>"
+                    ),
+                )
+            )
+        drawn += 1
+
+    # Current (live) price line across the chart.
+    last_close = rows[-1][4]
+    fig.add_shape(
+        type="line",
+        x0=first_time,
+        x1=last_time,
+        y0=last_close,
+        y1=last_close,
+        line=dict(color="#e8e4da", width=1, dash="dot"),
+        xref="x",
+        yref="y",
+    )
+
+    fig.update_layout(
+        title=dict(text=title, font=dict(color=TEXT_COLOUR, size=14)),
+        template="plotly_dark",
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="#121218",
+        font=dict(color=TEXT_COLOUR, size=11),
+        height=420,
+        margin=dict(l=8, r=8, t=40, b=8),
+        xaxis=dict(
+            gridcolor=GRID_COLOUR,
+            rangeslider=dict(visible=False),
+            showspikes=True,
+        ),
+        yaxis=dict(
+            gridcolor=GRID_COLOUR,
+            tickformat=",.1f",
+            side="right",
+        ),
+        hovermode="x unified",
+        showlegend=False,
+    )
+    return fig

@@ -263,6 +263,24 @@ and agent panel are reflowed into a single column (brand, instructions,
 historical panel and legend hidden inside the scene on small screens —
 their content is already shown in the Streamlit panels above/below).
 
+## Trade chart — candlesticks + demo trades
+
+Each tower has a **Trade Chart** panel (`execution/trade_chart.py`,
+Plotly — a declared dependency in `requirements.txt`): candlesticks
+from the tower's live OANDA candles, 5M by default (last ~10 hours)
+with 15M / 1H / 4H selectable from the dropdown above the chart.
+The tower's demo (paper) trades are drawn on the candles — the most
+recent six: dashed **entry** line in the tower's molten accent
+(orange Nasdaq / gold), dashed **stop** line in red, dashed **target**
+line in green, spanning each trade's own lifetime (opened → closed,
+or opened → latest candle for an open trade), plus a triangle marker
+at each entry (up = LONG, down = SHORT) and a dot at each close
+(green = win, red = loss). A dotted line marks the current live
+price. With no trades yet the chart shows clean candles only; with
+no live candles (market closed) or no Plotly installed, the panel
+shows a plain note instead of a chart — the rest of the tower still
+renders.
+
 ## Demo trading (paper)
 
 **Demo only — no real orders, ever.** When the city is ON and the Final

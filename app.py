@@ -79,6 +79,14 @@ from execution.demo_trader import (
     update_demo_trades,
     demo_summary,
 )
+# Trade chart is optional at import time: build_trade_chart() imports
+# Plotly lazily and returns None when it is missing, so the app never
+# crashes over a chart library. Plotly is a declared dependency
+# (requirements.txt), so Streamlit Cloud installs it on deploy.
+try:
+    from execution.trade_chart import build_trade_chart
+except Exception:  # pragma: no cover - chart module missing
+    build_trade_chart = None
 from data.city_state import is_city_on
 
 
@@ -2980,6 +2988,45 @@ def render_tower(cfg):
 
 
     # ============================================================
+    # TRADE CHART — CANDLESTICKS + DEMO-TRADE LINES
+    # ============================================================
+    # Candlestick chart of the tower's live OANDA candles, with the
+    # tower's demo (paper) trades drawn on it: entry (molten amber),
+    # stop (red) and target (green) dashed lines, entry triangles
+    # and close dots. 5M by default (last ~10 hours); 15M / 1H / 4H
+    # selectable. When there are no candles yet (market closed) or
+    # Plotly is missing, the chart is skipped with a plain note —
+    # the rest of the tower still renders.
+    # ============================================================
+
+    st.markdown("### 📊 TRADE CHART · CANDLESTICKS + DEMO TRADES")
+    _chart_tf = st.selectbox(
+        "Chart timeframe",
+        ["5M", "M15", "1H", "4H"],
+        index=0,
+        key=f"trade_chart_tf_{cfg['key']}",
+    )
+    _chart_fig = None
+    if build_trade_chart is not None and not market_closed_mode:
+        _chart_fig = build_trade_chart(
+            snapshot.get(_chart_tf) or [],
+            demo_stats.get("recent_trades") or [],
+            f"{cfg['tower_name']} · {_chart_tf} · {cfg['symbol']}",
+            accent=cfg.get("lava_accent_hex", "#ffb347"),
+        )
+    if _chart_fig is not None:
+        st.plotly_chart(_chart_fig, use_container_width=True)
+        st.caption(
+            "Candles: live OANDA. Dashed lines: demo trades — amber = entry, "
+            "red = stop, green = target. Triangles mark entries, dots mark closes."
+        )
+    elif market_closed_mode:
+        st.info("Trade chart unavailable — market closed, no live candles.")
+    else:
+        st.info("Trade chart unavailable — chart library not installed.")
+
+
+    # ============================================================
     # DEMO TRADING (PAPER)
     # ============================================================
     # Paper trades only — the city never places real orders. Every
@@ -3319,6 +3366,7 @@ NASDAQ_TOWER = {
     "tower_sub": "US100 · E-mini Nasdaq 100 · OANDA live",
     "tower_spire": "NASDAQ TOWER · US100",
     "lava_accent": "0xff7335",
+    "lava_accent_hex": "#ff7335",
     "zone_buffer": 25,
     "key_level_buffer": 10,
     "look_ahead_stop_buffer": 3.0,
@@ -3342,6 +3390,7 @@ GOLD_TOWER = {
     "tower_sub": "XAU/USD · Spot gold · OANDA live",
     "tower_spire": "GOLD TOWER · XAU/USD",
     "lava_accent": "0xffb51f",
+    "lava_accent_hex": "#ffb51f",
     "zone_buffer": 3.7,
     "key_level_buffer": 1.5,
     "look_ahead_stop_buffer": 0.44,
