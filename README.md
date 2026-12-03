@@ -582,6 +582,33 @@ so no win rate is shown anywhere yet. Most common setup pattern: FVG
 (12 of 18 records). Most common target: London High (1). Gaps: 17 of 18
 records have no recorded outcome, and no decided gold trade exists yet.
 
+## Weekly journal — in the app (added 2026-12-03)
+
+The trading journal lives in the app as a third tab, **📖 JOURNAL**,
+next to the two towers. It reads `JOURNAL.md` at the repo root and
+renders it in the app, so Andy can read it from his phone. It is the
+same journal as the document in Muse — the Saturday coaching review
+appends a new entry to **both** (this file and the Muse document) each
+week, and never rewrites earlier entries.
+
+Each entry covers one Monday-to-Friday trading week: the week's trades
+in a table (date, tower, direction, setup, entry, stop, target, close,
+result in R), a breakdown of every trade (what went right, what went
+wrong), the week's lessons, and tweaks proposed / agreed / not taken.
+Andy's manual trades appear only in a separate comparison section and
+never count in the city's record. Standing rules: suggestions only
+(nothing changes without Andy's approval), double top/bottom stays a
+soft warning, do not over-filter, towers judged separately, every stat
+carries its sample size.
+
+Week 1 (starting Thu 3 Dec 2026) is seeded in the file: DEMO-001,
+Nasdaq LONG opened 21:02 Brisbane, entry 27,213.6, stop 27,192.95,
+target 27,275.55, closed stop-hit −1.0R (planned 3.0R), with the honest
+note that its detailed setup evidence was lost in the dashboard log
+wipe that night — the journal is the record from here on. The journal
+is public, like the rest of the repo and the dashboard: trade records
+only, no personal details.
+
 ## OANDA US100 (2026-12-03)
 
 Andy wanted a LIVE candle feed: the iTick NQ1! feed turned out to be
