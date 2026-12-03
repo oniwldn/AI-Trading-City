@@ -16,7 +16,14 @@
 #     log instead of an empty one.
 #   * ON EVERY WRITE (needs a token): after demo_trader writes a
 #     log locally, a hook pushes the merged log back to the repo
-#     through the GitHub Contents API, so the next deploy finds it.
+#     through the GitHub Contents API — synchronously, with retries
+#     on ANY failure and a read-back verification that the trade is
+#     actually in the repo before success is reported. A failed push
+#     is surfaced visibly in the app and retried on the next render,
+#     never swallowed silently. (2026-12-03: the old fire-and-forget
+#     daemon-thread push lost the Nasdaq SHORT at 23:01 while the
+#     gold LONG landed one second later — a transient failure the
+#     code never retried, never verified and never logged.)
 #   * MERGE, never overwrite: local and remote rows are unioned by
 #     trade_id (a CLOSED row wins over an OPEN row for the same id),
 #     so a push from one session can never wipe a trade recorded by
@@ -48,6 +55,7 @@ import io
 import json
 import os
 import threading
+import time
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -60,6 +68,48 @@ DEMO_LOG_FILES = ("demo_trades.csv", "demo_trades_xauusd.csv")
 
 _PUSH_LOCK = threading.Lock()
 _TIMEOUT_SECS = 15
+# Push budget (2026-12-03 fix): pushes are synchronous and verified,
+# so each attempt gets its own short timeout and the whole push is
+# bounded — a GitHub outage stalls one render for ~30s at most, and
+# only on a trade open/close, never on an ordinary refresh.
+_PUSH_TIMEOUT_SECS = 10
+_PUSH_MAX_ATTEMPTS = 3
+_PUSH_BACKOFF_SECS = (1, 2)
+
+
+def _rows_by_id(text):
+    """trade_id -> row for a CSV text ({} when empty)."""
+    _, rows = _parse_csv(text)
+    out = {}
+    for row in rows:
+        trade_id = str(row.get("trade_id") or "").strip()
+        if trade_id:
+            out[trade_id] = row
+    return out
+
+
+def _closed_rank_for(row):
+    return 1 if str(row.get("status") or "").startswith("CLOSED") else 0
+
+
+def _remote_covers(local_rows, remote_rows):
+    """True when every local trade is in the remote log at least as
+    advanced (a local CLOSED row needs a remote CLOSED row).
+
+    This is the up-to-date / verification check. It compares parsed
+    rows, never raw strings: the old string comparison could report
+    "already up to date" while pushing nothing (2026-12-03: a local
+    file read mid-truncate came back empty, merged to exactly the
+    remote text, and the push returned success having pushed
+    nothing — the Nasdaq SHORT was lost that way).
+    """
+    for trade_id, local in local_rows.items():
+        remote = remote_rows.get(trade_id)
+        if remote is None:
+            return False
+        if _closed_rank_for(local) > _closed_rank_for(remote):
+            return False
+    return True
 
 
 # ============================================================
@@ -92,7 +142,7 @@ def get_github_token():
 # LOW-LEVEL GITHUB CALLS (urllib, no new dependency)
 # ============================================================
 
-def _http_get_json(url, token=None):
+def _http_get_json(url, token=None, timeout=_TIMEOUT_SECS):
     """GET a GitHub API URL; return (status, parsed JSON or None)."""
     request = urllib.request.Request(url)
     request.add_header("Accept", "application/vnd.github+json")
@@ -101,7 +151,7 @@ def _http_get_json(url, token=None):
         request.add_header("Authorization", f"Bearer {token}")
     try:
         with urllib.request.urlopen(
-            request, timeout=_TIMEOUT_SECS
+            request, timeout=timeout
         ) as response:
             return response.status, json.loads(response.read())
     except urllib.error.HTTPError as err:
@@ -110,7 +160,7 @@ def _http_get_json(url, token=None):
         return None, None
 
 
-def _http_put_json(url, payload, token):
+def _http_put_json(url, payload, token, timeout=_TIMEOUT_SECS):
     """PUT a GitHub API URL; return (status, parsed JSON or None)."""
     data = json.dumps(payload).encode("utf-8")
     request = urllib.request.Request(url, data=data, method="PUT")
@@ -120,7 +170,7 @@ def _http_put_json(url, payload, token):
     request.add_header("Authorization", f"Bearer {token}")
     try:
         with urllib.request.urlopen(
-            request, timeout=_TIMEOUT_SECS
+            request, timeout=timeout
         ) as response:
             return response.status, json.loads(response.read())
     except urllib.error.HTTPError as err:
@@ -133,7 +183,7 @@ def _http_put_json(url, payload, token):
 # READ: fetch a log from the public repo (no token needed)
 # ============================================================
 
-def fetch_remote_csv(remote_path, token=None):
+def fetch_remote_csv(remote_path, token=None, timeout=_TIMEOUT_SECS):
     """Download a CSV log from the repo; return its text or None.
 
     Reads the public raw URL, so it works with no token at all.
@@ -150,7 +200,7 @@ def fetch_remote_csv(remote_path, token=None):
         request.add_header("Authorization", f"Bearer {token}")
     try:
         with urllib.request.urlopen(
-            request, timeout=_TIMEOUT_SECS
+            request, timeout=timeout
         ) as response:
             return response.read().decode("utf-8")
     except Exception:
@@ -278,10 +328,23 @@ def sync_log_from_github(local_path, remote_path, token=None):
 def push_log_to_github(local_path, remote_path, token, message=None):
     """Push the local log file to the repo (Contents API).
 
+    Synchronous and verified (2026-12-03 fix — the old fire-and-
+    forget daemon-thread push silently lost the Nasdaq SHORT at
+    23:01 while the gold LONG landed one second later):
+      * retries on ANY failure (not just 409) — up to 3 attempts
+        with backoff, so one transient GitHub 500 can no longer
+        drop a trade;
+      * after a PUT it re-fetches the remote file and verifies
+        every local trade_id is present at least as advanced —
+        the push only reports success when the trade is confirmed
+        in the repo;
+      * "already up to date" is decided on parsed rows, never on
+        raw-string equality.
     Merges the repo copy in first, so a concurrent push from
-    another session can never wipe a trade. Retries once on a
-    sha conflict (409). Returns (True, detail) on success,
-    (False, detail) otherwise. Never raises.
+    another session can never wipe a trade. Returns (True, detail)
+    on verified success, (False, detail) otherwise. Never raises.
+    Callers must surface a False result visibly — a failed push
+    must never again be silent.
     """
     if not token:
         return False, "no GitHub token configured"
@@ -292,30 +355,56 @@ def push_log_to_github(local_path, remote_path, token, message=None):
         local_text = local_path.read_text(encoding="utf-8")
     except Exception as exc:
         return False, f"cannot read local log: {exc}"
+    if not local_text.strip():
+        # A file this hook just wrote always has at least a header.
+        # An empty read means it was caught mid-truncate by a
+        # concurrent writer — reporting "already up to date" here
+        # used to silently drop the trade (2026-12-03). Fail
+        # loudly instead; the dashboard retries on the next render.
+        return False, (
+            "local log read empty — refusing to report success "
+            "(possible concurrent truncate)"
+        )
 
     contents_url = (
         f"https://api.github.com/repos/{GITHUB_OWNER}/"
         f"{GITHUB_REPO}/contents/{remote_path}"
     )
 
+    last_error = "unknown error"
     with _PUSH_LOCK:
-        for attempt in range(2):
+        for attempt in range(_PUSH_MAX_ATTEMPTS):
             try:
                 remote_text = fetch_remote_csv(
-                    remote_path, token=token
+                    remote_path, token=token,
+                    timeout=_PUSH_TIMEOUT_SECS,
                 )
             except Exception:
                 remote_text = None
-            merged = merge_csv_texts(local_text, remote_text or "")
-            if remote_text is not None and merged == remote_text:
+            local_rows = _rows_by_id(local_text)
+            remote_rows = (
+                _rows_by_id(remote_text) if remote_text else {}
+            )
+            if remote_text is not None and _remote_covers(
+                local_rows, remote_rows
+            ):
                 return True, "already up to date on GitHub"
 
-            status, current = _http_get_json(contents_url, token=token)
+            merged = merge_csv_texts(local_text, remote_text or "")
+
+            status, current = _http_get_json(
+                contents_url, token=token,
+                timeout=_PUSH_TIMEOUT_SECS,
+            )
             sha = None
             if status == 200 and current:
                 sha = current.get("sha")
             elif status not in (200, 404):
-                return False, f"GitHub read failed (HTTP {status})"
+                last_error = f"GitHub read failed (HTTP {status})"
+                if attempt < _PUSH_MAX_ATTEMPTS - 1:
+                    time.sleep(_PUSH_BACKOFF_SECS[attempt])
+                    continue
+                return False, last_error
 
             payload = {
                 "message": message
@@ -327,13 +416,40 @@ def push_log_to_github(local_path, remote_path, token, message=None):
             }
             if sha:
                 payload["sha"] = sha
-            status, _ = _http_put_json(contents_url, payload, token)
-            if status in (200, 201):
-                return True, "pushed to GitHub"
-            if status == 409 and attempt == 0:
-                continue  # sha moved under us — refetch and retry
-            return False, f"GitHub write failed (HTTP {status})"
-    return False, "GitHub write failed after retry"
+            status, _ = _http_put_json(
+                contents_url, payload, token,
+                timeout=_PUSH_TIMEOUT_SECS,
+            )
+            if status not in (200, 201):
+                last_error = f"GitHub write failed (HTTP {status})"
+                if attempt < _PUSH_MAX_ATTEMPTS - 1:
+                    time.sleep(_PUSH_BACKOFF_SECS[attempt])
+                    continue
+                return False, last_error
+
+            # VERIFY: re-fetch and confirm every local trade is
+            # in the repo at least as advanced. A PUT that returns
+            # 200 but somehow did not land must not report success.
+            try:
+                check_text = fetch_remote_csv(
+                    remote_path, token=token,
+                    timeout=_PUSH_TIMEOUT_SECS,
+                )
+            except Exception:
+                check_text = None
+            if check_text is not None and _remote_covers(
+                local_rows, _rows_by_id(check_text)
+            ):
+                return True, "pushed to GitHub (verified)"
+            last_error = (
+                "GitHub write not confirmed on re-read "
+                f"(HTTP {status} but trade missing)"
+            )
+            if attempt < _PUSH_MAX_ATTEMPTS - 1:
+                time.sleep(_PUSH_BACKOFF_SECS[attempt])
+                continue
+            return False, last_error
+    return False, f"GitHub write failed after retry: {last_error}"
 
 
 # ============================================================
