@@ -247,7 +247,14 @@ chrome. Headings use the Cinzel display face (Google Fonts, falls back
 to Georgia serif if it cannot load). All of it is low-poly primitives
 plus two runtime canvas sprites — no heavy assets — so load time is
 unchanged. Data panels (price, bias, War Council, AT A GLANCE, demo
-summary) are DOM overlays and stay fully legible over the scene.
+summary) are DOM overlays and stay fully legible over the scene. The
+HUD layout was fixed 2026-12-03 after boxes were found overlapping in
+headless-Chrome measurements (desktop + phone widths): the live command
+banner now clears the brand heading, the War Council panel sits clear
+of the banner at mid widths, and on phones the banner, council panel
+and agent panel are reflowed into a single column (brand, instructions,
+historical panel and legend hidden inside the scene on small screens —
+their content is already shown in the Streamlit panels above/below).
 
 ## Demo trading (paper)
 
