@@ -1,7 +1,14 @@
 from datetime import datetime, timezone, timedelta
 from zoneinfo import ZoneInfo
 
-import MetaTrader5 as mt5
+try:
+    # MetaTrader5 is Windows-only. On machines without it
+    # (e.g. Linux), importing this module must still work so
+    # the simulated path and the dashboard's market-closed mode
+    # can run; live data simply stays unavailable.
+    import MetaTrader5 as mt5
+except ImportError:  # pragma: no cover - non-Windows
+    mt5 = None
 
 
 # ============================================================
@@ -33,14 +40,18 @@ CANDLE_COUNTS = {
 }
 
 
-TIMEFRAMES = {
-    "Daily": mt5.TIMEFRAME_D1,
-    "4H": mt5.TIMEFRAME_H4,
-    "1H": mt5.TIMEFRAME_H1,
-    "M30": mt5.TIMEFRAME_M30,
-    "M15": mt5.TIMEFRAME_M15,
-    "5M": mt5.TIMEFRAME_M5,
-}
+TIMEFRAMES = (
+    {
+        "Daily": mt5.TIMEFRAME_D1,
+        "4H": mt5.TIMEFRAME_H4,
+        "1H": mt5.TIMEFRAME_H1,
+        "M30": mt5.TIMEFRAME_M30,
+        "M15": mt5.TIMEFRAME_M15,
+        "5M": mt5.TIMEFRAME_M5,
+    }
+    if mt5 is not None
+    else {}
+)
 
 
 # ============================================================
@@ -49,6 +60,12 @@ TIMEFRAMES = {
 
 def connect_mt5():
     """Connect to the currently open MT5 terminal."""
+
+    if mt5 is None:
+        print("MT5 NOT AVAILABLE")
+        print("MetaTrader5 is Windows-only and is not installed here.")
+        print("Live data is unavailable; use the simulated path instead.")
+        return False
 
     if not mt5.initialize():
         print("MT5 CONNECTION FAILED")

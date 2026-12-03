@@ -8,6 +8,11 @@ from data.market_data import get_market_snapshot
 from agents.setup_engine import build_setup
 from agents.entry_validator import validate_entry
 from risk.trade_validator import validate_trade
+from execution.demo_trader import (
+    record_demo_trade,
+    update_demo_trades,
+    demo_summary,
+)
 
 
 # ============================================================
@@ -32,6 +37,31 @@ def run_command_centre():
     # --------------------------------------------------------
 
     setup = build_setup(snapshot)
+
+    # --------------------------------------------------------
+    # DISPLAY ADAPTER
+    #
+    # Setup Engine V6.1 returns directional keys
+    # (bullish_sweep / bearish_sweep, etc.). This display
+    # layer picks the side matching the current direction
+    # under the older names used below. No trading logic.
+    # --------------------------------------------------------
+
+    if setup.get("direction") == "LONG":
+        setup["liquidity_sweep"] = setup.get("bullish_sweep")
+        setup["displacement"] = setup.get("bullish_displacement")
+        setup["fvg"] = setup.get("bullish_fvg")
+        setup["fvg_retest"] = setup.get("bullish_fvg_retest")
+    elif setup.get("direction") == "SHORT":
+        setup["liquidity_sweep"] = setup.get("bearish_sweep")
+        setup["displacement"] = setup.get("bearish_displacement")
+        setup["fvg"] = setup.get("bearish_fvg")
+        setup["fvg_retest"] = setup.get("bearish_fvg_retest")
+    else:
+        setup["liquidity_sweep"] = None
+        setup["displacement"] = None
+        setup["fvg"] = None
+        setup["fvg_retest"] = None
 
     # --------------------------------------------------------
     # ENTRY
@@ -307,6 +337,69 @@ def run_command_centre():
 
         print("STATUS: WAIT")
         print("ACTION: NO TRADE")
+
+    # ========================================================
+    # DEMO TRADING (PAPER)
+    #
+    # Simulation only. When the system validates a trade plan,
+    # record it as a DEMO paper trade in data/demo_trades.csv
+    # and check any open demo trades against the current price.
+    # No real orders are ever placed.
+    # ========================================================
+
+    print("\n==========================================")
+    print("        DEMO TRADING (PAPER)")
+    print("==========================================")
+
+    demo_price = setup.get("current_price")
+    if isinstance(demo_price, dict):
+        demo_price = demo_price.get("bid")
+
+    if (
+        entry["validation_status"] == "ENTRY_VALIDATED"
+        and risk_result is not None
+        and risk_result["valid"]
+    ):
+        demo_plan = {
+            "direction": setup.get("direction"),
+            "setup_type": setup.get("setup_type"),
+            "setup_quality": setup.get("setup_quality"),
+            "entry": entry["entry_price"],
+            "stop": entry["stop_price"],
+            "target": entry["target_price"],
+            "risk_reward": entry.get("risk_reward", RISK_REWARD),
+            "position_size": risk_result.get("position_size"),
+            "risk_amount": risk_result.get("risk_amount"),
+        }
+        demo_id, demo_reason = record_demo_trade(
+            demo_plan, source="SIMULATED"
+        )
+        if demo_id:
+            print(f"Demo trade recorded: {demo_id}")
+        else:
+            print(f"Demo trade not recorded: {demo_reason}")
+    else:
+        print("Demo trade: none (no validated trade plan)")
+
+    if demo_price is not None:
+        demo_closed = update_demo_trades(demo_price)
+        for closed_trade in demo_closed:
+            print(
+                f"Demo trade {closed_trade['trade_id']} closed: "
+                f"{closed_trade['status']} "
+                f"({closed_trade['outcome_r']}R, "
+                f"{closed_trade['close_reason']})"
+            )
+
+    demo_stats = demo_summary(current_price=demo_price)
+    print(
+        f"Demo log: {demo_stats['total']} total · "
+        f"{demo_stats['open']} open · "
+        f"{demo_stats['wins']} wins · "
+        f"{demo_stats['losses']} losses · "
+        f"avg {demo_stats['avg_r']}R · "
+        f"total {demo_stats['total_r']}R"
+    )
 
     print("\n==========================================")
     print("      AI TRADING CITY ANALYSIS COMPLETE")

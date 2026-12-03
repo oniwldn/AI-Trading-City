@@ -101,6 +101,8 @@ def evaluate_fvg_strength(fvg):
 
     size = fvg["size"]
 
+    # NQ1! scale (retargeted 2026-12-03): original NAS100 thresholds
+    # 50 / 20 points, correct again at ~24,800.
     if size >= 50:
         return "STRONG"
 
@@ -138,7 +140,7 @@ def analyze_fvgs(candles):
 def print_report(results):
 
     print("==========================================")
-    print("          NAS100 FVG DETECTOR V1")
+    print("          NQ1! FVG DETECTOR V1")
     print("==========================================")
 
     if not results:

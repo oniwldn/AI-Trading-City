@@ -11,6 +11,7 @@ IMPORTANT:
 - Requests must contain the correct secret path.
 """
 
+import os
 from http.server import BaseHTTPRequestHandler, HTTPServer
 import json
 from datetime import datetime
@@ -23,7 +24,7 @@ PORT = 8000
 # WEBHOOK SECURITY
 # ============================================================
 
-WEBHOOK_SECRET = "cathedral-tv-2026"
+WEBHOOK_SECRET = os.environ.get("WEBHOOK_SECRET")
 
 
 # ============================================================
@@ -38,6 +39,15 @@ class TradingViewWebhookHandler(BaseHTTPRequestHandler):
         # ----------------------------------------------------
         # SECURITY CHECK
         # ----------------------------------------------------
+
+        if not WEBHOOK_SECRET:
+            print("ERROR: WEBHOOK_SECRET environment variable is not set.")
+            print("Set it before running; no secret is stored in the code.")
+            self.send_response(503)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps({"status": "error", "reason": "webhook secret not configured", "execution": "DISABLED"}).encode("utf-8"))
+            return
 
         expected_path = f"/webhook/{WEBHOOK_SECRET}"
 
@@ -259,6 +269,13 @@ class TradingViewWebhookHandler(BaseHTTPRequestHandler):
 
 def start_server():
 
+    if not WEBHOOK_SECRET:
+        print("ERROR: WEBHOOK_SECRET environment variable is not set.")
+        print("Set it before running; no secret is stored in the code.")
+        print()
+        print("Webhook receiver NOT started.")
+        return
+
     print()
     print("=" * 70)
     print("🏰 AI TRADING CITY")
@@ -274,9 +291,7 @@ def start_server():
     print()
 
     print("Secure webhook endpoint:")
-    print(
-        f"http://{HOST}:{PORT}/webhook/{WEBHOOK_SECRET}"
-    )
+    print("http://127.0.0.1:8000/webhook/<WEBHOOK_SECRET from environment>")
     print()
 
     print("Execution:")

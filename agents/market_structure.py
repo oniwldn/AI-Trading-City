@@ -8,7 +8,7 @@ Purpose:
 
 Data source:
     Pepperstone MT5 demo
-    Symbol: NAS100.a
+    Symbol: NQ1! (iTick cloud feed); QQQ via Twelve Data fallback; NAS100.a on MT5 only
 
 Hard trading condition:
     4H + 1H + 5M must all agree before trade permission
@@ -28,7 +28,7 @@ from agents.trend_alignment import (
 )
 
 
-MARKET = "NAS100"
+MARKET = "NQ1!"
 
 
 # ============================================================
@@ -536,7 +536,7 @@ def print_report(results):
 
     print()
     print("=" * 52)
-    print("       NAS100 MARKET STRUCTURE V6.3")
+    print("       NQ1! MARKET STRUCTURE V6.3")
     print("             LIVE MT5 FEED")
     print("=" * 52)
 
@@ -762,16 +762,23 @@ if __name__ == "__main__":
 
     if snapshot is None:
 
+        # No live MT5 data (e.g. Linux, or MT5 not running).
+        # Fall back to the fixed simulated snapshot so the
+        # standalone test still exercises market structure.
         print()
-        print("FAILED TO GET LIVE MT5 MARKET DATA")
-        print("Market Structure analysis aborted.")
+        print("LIVE MT5 SNAPSHOT UNAVAILABLE")
+        print("Using simulated snapshot instead.")
 
-    else:
-
-        results = analyze_market(
-            snapshot
+        from data.market_data import (
+            get_market_snapshot as get_simulated_snapshot,
         )
 
-        print_report(
-            results
-        )
+        snapshot = get_simulated_snapshot()
+
+    results = analyze_market(
+        snapshot
+    )
+
+    print_report(
+        results
+    )

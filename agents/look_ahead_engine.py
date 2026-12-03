@@ -66,10 +66,13 @@ PIVOT_RIGHT = 2
 
 MAX_ZONE_CANDLES = 250
 
+# NQ1! scale: original 3.0 points, correct again at ~24,800.
+# ATR multiplier dominates anyway.
 MIN_STOP_BUFFER_POINTS = 3.0
 
 STOP_BUFFER_ATR_MULTIPLIER = 0.10
 
+# NQ1! scale: original 2.0 points, correct again at ~24,800.
 MIN_TP_BUFFER_POINTS = 2.0
 TP_BUFFER_ATR_MULTIPLIER = 0.05
 

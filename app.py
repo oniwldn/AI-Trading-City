@@ -27,14 +27,26 @@ from pathlib import Path
 
 import streamlit as st
 import streamlit.components.v1 as components
-import MetaTrader5 as mt5
+
+try:
+    # MetaTrader5 is Windows-only. Without it the live tick
+    # bridge stays disconnected and the dashboard falls back
+    # to market-closed mode; nothing here places orders.
+    import MetaTrader5 as mt5
+except ImportError:  # pragma: no cover - non-Windows
+    mt5 = None
 
 
 # ============================================================
 # PROJECT PATH
 # ============================================================
+# app.py lives at the repo root, so PROJECT_ROOT is its own
+# directory. (It was parent.parent, which pointed at the folder
+# ABOVE the repo — the Trade Journal then read an empty
+# historical_trades.csv outside the repo instead of data/.)
+# ============================================================
 
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
+PROJECT_ROOT = Path(__file__).resolve().parent
 
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
@@ -44,7 +56,11 @@ if str(PROJECT_ROOT) not in sys.path:
 # TRADING CITY IMPORTS
 # ============================================================
 
-from data.mt5_market_data import get_market_snapshot
+from data.market_source import (
+    get_active_source_label,
+    get_demo_source,
+    get_market_snapshot,
+)
 from agents.market_structure import analyze_market as analyze_structure
 from agents.liquidity_sweep import analyze_liquidity
 from agents.displacement import analyze_displacement
@@ -59,6 +75,11 @@ from agents.reaction_structure_engine import analyze_market as analyze_reaction_
 from agents.look_ahead_engine import analyze_look_ahead
 from agents.execution_engine import analyze_execution
 from agents.final_decision import evaluate_final_decision
+from execution.demo_trader import (
+    record_demo_trade,
+    update_demo_trades,
+    demo_summary,
+)
 
 
 # ============================================================
@@ -143,6 +164,18 @@ def start_live_tick_bridge():
     def update_loop():
         while True:
             try:
+                if mt5 is None:
+                    with LIVE_BRIDGE_LOCK:
+                        state.update({
+                            "connected": False,
+                            "error": (
+                                "MetaTrader5 not available on this "
+                                "machine (Windows-only). Live tick "
+                                "bridge disabled."
+                            ),
+                        })
+                    time.sleep(0.5)
+                    continue
                 with LIVE_BRIDGE_LOCK:
                     if mt5.initialize():
                         account = mt5.account_info()
@@ -216,13 +249,18 @@ LIVE_TICK_URL = start_live_tick_bridge()
 # Trading logic remains in the backend modules; this file collects
 # their outputs and presents them visually.
 #
-# Serialize the main MT5 snapshot against the lightweight tick reader
+# Serialize the main market snapshot against the lightweight tick reader
 # so the two MT5 connections never access the terminal simultaneously.
+# (The snapshot itself now comes from data/market_source.py — OANDA
+# US100 CFD (practice) by default, iTick/Yahoo NQ1! hybrid fallback,
+# Twelve Data QQQ fallback, MT5 optional, simulated only on request.)
 with LIVE_BRIDGE_LOCK:
     snapshot = get_market_snapshot()
 
+active_source_label = get_active_source_label()
+
 # Weekend / market-closed mode:
-# The Cathedral must remain usable even when NAS100 has no live tick.
+# The Cathedral must remain usable even when US100 has no live data.
 # We deliberately do NOT invent prices, candles, trends, setups or trade
 # permissions. The trading engines simply remain idle until live market data
 # is available again.
@@ -230,9 +268,9 @@ market_closed_mode = not isinstance(snapshot, dict)
 
 if market_closed_mode:
     snapshot = {
-        "market": "NAS100",
-        "symbol": "NAS100.a",
-        "source": "Pepperstone MT5",
+        "market": "US100",
+        "symbol": "US100",
+        "source": f"{active_source_label} — MARKET CLOSED",
         "timestamp_utc": None,
         "current_price": {
             "bid": None,
@@ -338,6 +376,40 @@ else:
     frontend_trade_state = final_decision.get("final_decision", "WAIT")
 
 
+# ============================================================
+# DEMO TRADING (PAPER)
+# ============================================================
+# DEMO ONLY — no real orders are ever placed. When the Final
+# Decision approves a plan, record it as a paper trade in
+# data/demo_trades.csv, then check any open demo trades against
+# the current bid. The dashboard re-runs this whole script on
+# every refresh; the recorder refuses duplicates (one open trade
+# at a time, plus a 60-minute same-plan guard).
+# ============================================================
+
+demo_recorded = None
+demo_closed = []
+
+if (
+    not market_closed_mode
+    and final_decision.get("final_decision") == "TRADE_APPROVED"
+):
+    demo_recorded, _demo_reason = record_demo_trade(
+        final_decision.get("trade_plan") or {},
+        source=get_demo_source(),
+        symbol=snapshot.get("symbol"),
+    )
+
+demo_price = (
+    current_bid if isinstance(current_bid, (int, float)) else None
+)
+
+if demo_price is not None:
+    demo_closed = update_demo_trades(demo_price)
+
+demo_stats = demo_summary(current_price=demo_price)
+
+
 # HELPERS
 # ============================================================
 
@@ -367,7 +439,7 @@ bearish_fvg = first_type(fvgs, "BEARISH_FVG")
 # TRADE STUDY AGENT — HISTORICAL FEATURE COMPARISON
 # ============================================================
 trade_study = analyze_trade_study({
-    "instrument": snapshot.get("market", "NAS100"),
+    "instrument": snapshot.get("market", "US100"),
     "direction": direction,
     "setup_type": setup_type,
     "htf_bias": overall_bias,
@@ -671,7 +743,7 @@ historical_pattern_intelligence = load_historical_pattern_intelligence()
 
 city_data = {
     "historical_pattern": historical_pattern_intelligence,
-    "market": snapshot.get("market", "NAS100"),
+    "market": snapshot.get("market", "US100"),
     "price": current_price,
     "bias": overall_bias,
     "direction": direction,
@@ -691,8 +763,8 @@ city_data = {
     "live_market": {
         "connected": not market_closed_mode,
         "market_closed": market_closed_mode,
-        "symbol": snapshot.get("symbol", "NAS100.a"),
-        "source": snapshot.get("source", "Pepperstone MT5"),
+        "symbol": snapshot.get("symbol", "US100"),
+        "source": snapshot.get("source", "US100 feed"),
         "bid": current_bid,
         "ask": current_ask,
         "spread": spread,
@@ -746,6 +818,10 @@ city_data = {
         "manual_trade_required": final_decision.get("manual_trade_required", False),
         "trade_plan": final_decision.get("trade_plan"),
     },
+    "demo_trading": {
+        "mode": "DEMO / PAPER — no real orders",
+        **demo_stats,
+    },
     "frontend_trade_state": frontend_trade_state,
     "agents": {
         "market": {
@@ -757,7 +833,7 @@ city_data = {
             "assessment": market_assessment,
             "watching": market_watch,
             "details": [
-                f"Market: NAS100 · Price: {current_price}",
+                f"Market: {snapshot.get('market', 'US100')} · Price: {current_price}",
                 f"HTF alignment: {'CONFIRMED' if htf_aligned else 'NOT CONFIRMED'}",
                 f"4H / 1H / 5M: {four_hour.get('bias')} / {one_hour.get('bias')} / {five_minute.get('bias')}",
                 f"Active zone: {active_zone_text}",
@@ -1170,7 +1246,7 @@ canvas{display:block}
 <div id="liveBanner">
 <div id="liveTop"><div><div class="live-kicker">AI TRADING CITY · CENTRAL COMMAND</div><div class="live-title">WAR COUNCIL — LIVE MARKET COMMAND DECK</div></div><div class="live-status live" id="liveConnection">● MT5 LIVE</div></div>
 <div id="liveGrid">
-<div class="live-cell live-focus"><div class="live-label">NAS100.a · LIVE PRICE</div><div class="live-value" id="livePrice">—</div><div class="live-sub" id="liveSpread">BID / ASK / SPREAD</div></div><div class="live-cell live-focus"><div class="live-label">ACCOUNT · LIVE FLOATING PNL</div><div class="live-value" id="livePnl">—</div><div class="live-sub" id="livePnlSub">BALANCE / EQUITY</div></div>
+<div class="live-cell live-focus"><div class="live-label">US100 · LIVE PRICE</div><div class="live-value" id="livePrice">—</div><div class="live-sub" id="liveSpread">BID / ASK / SPREAD</div></div><div class="live-cell live-focus"><div class="live-label">ACCOUNT · LIVE FLOATING PNL</div><div class="live-value" id="livePnl">—</div><div class="live-sub" id="livePnlSub">BALANCE / EQUITY</div></div>
 <div class="live-cell"><div class="live-label">BRISBANE CLOCK</div><div class="live-value" id="liveTime">—</div><div class="live-sub" id="liveSession">MARKET SESSION</div></div>
 <div class="live-cell"><div class="live-label">4H TREND</div><div class="live-value" id="live4H">—</div><div class="live-sub">HARD TRADE GATE</div></div>
 <div class="live-cell"><div class="live-label">1H TREND</div><div class="live-value" id="live1H">—</div><div class="live-sub">HARD TRADE GATE</div></div>
@@ -2424,6 +2500,45 @@ st.markdown(
 
 
 # ============================================================
+# AT A GLANCE — PHONE-FRIENDLY SUMMARY
+# ============================================================
+# The 3D city is wide and heavy on a phone screen. This plain-text
+# summary sits at the top so the key numbers — live price, bias,
+# setup, War Council verdict, demo trades — are readable on a small
+# screen without scrolling. It deliberately duplicates the status
+# strip and demo panel further down: those are the desktop view,
+# this is the phone view. Refreshing the page re-runs the whole
+# dashboard; the Twelve Data feed itself is cached for 5 minutes.
+# ============================================================
+
+_glance_price = (
+    f"{current_bid:,.1f}" if isinstance(current_bid, (int, float)) else "—"
+)
+_glance_war_council = city_data.get("war_council", {}) or {}
+_glance_verdict = (
+    _glance_war_council.get("verdict")
+    or _glance_war_council.get("decision")
+    or "—"
+)
+_glance_demo = (
+    f"{demo_stats['total']} taken · {demo_stats['open']} open · "
+    f"{demo_stats['wins']}W / {demo_stats['losses']}L · "
+    f"{demo_stats['total_r']}R total"
+)
+st.markdown(
+    f"**{snapshot.get('market', 'US100')} {_glance_price}** · feed: {snapshot.get('source', active_source_label)}  \n"
+    f"Bias: **{overall_bias or '—'}** · direction: {direction or '—'} · "
+    f"setup: {setup_type or '—'} ({setup_quality or '—'})  \n"
+    f"Trend gate 4H/1H/5M: **{'PASS' if trend_gate.get('aligned') else 'BLOCKED'}** · "
+    f"War Council: **{_glance_verdict}**  \n"
+    f"Final decision: **{frontend_trade_state}**  \n"
+    f"Demo paper trades: **{_glance_demo}** (paper only — no real orders)",
+)
+if st.button("↻ Refresh market data", key="refresh_market_data"):
+    st.rerun()
+
+
+# ============================================================
 # 3D CITY
 # ============================================================
 
@@ -2440,7 +2555,7 @@ components.html(
 
 backend_cols = st.columns(8)
 backend_items = [
-    ("MT5", "MARKET CLOSED" if market_closed_mode else "CONNECTED"),
+    (active_source_label, "MARKET CLOSED" if market_closed_mode else "CONNECTED"),
     ("4H / 1H / 5M", "PASS" if trend_gate.get("aligned") else "BLOCKED"),
     ("KEY LEVELS", "ONLINE" if historical_map.get("timeframes") else "OFFLINE"),
     ("M30 / M15", reaction_structure.get("overall_reaction_state", "—")),
@@ -2455,6 +2570,97 @@ for col, (label, value) in zip(backend_cols, backend_items):
             f'<div class="info-card"><div class="info-label">{label}</div><div class="info-value">{value}</div><div class="info-detail">LIVE BACKEND</div></div>',
             unsafe_allow_html=True,
         )
+
+
+# ============================================================
+# DEMO TRADING (PAPER)
+# ============================================================
+# Paper trades only — the city never places real orders. Every
+# plan the Final Decision approves is recorded in
+# data/demo_trades.csv and tracked to target (+R) or stop (-1R).
+# ============================================================
+
+st.markdown("### 📈 DEMO TRADING · PAPER TRADES ONLY — NO REAL ORDERS")
+
+st.caption(
+    "Every plan the Final Decision approves is recorded as a demo "
+    "trade and tracked against live price. This is the Stage 1 "
+    "data-collection record — wins, losses and open trades are "
+    "what gets tweaked for Stage 2."
+)
+
+demo_col1, demo_col2, demo_col3, demo_col4, demo_col5, demo_col6, demo_col7 = st.columns(7)
+with demo_col1:
+    st.metric("TOTAL", demo_stats["total"])
+with demo_col2:
+    st.metric("OPEN", demo_stats["open"])
+with demo_col3:
+    st.metric("WINS", demo_stats["wins"])
+with demo_col4:
+    st.metric("LOSSES", demo_stats["losses"])
+with demo_col5:
+    st.metric("WIN RATE", f"{demo_stats['win_rate']}%" if demo_stats["win_rate"] is not None else "—")
+with demo_col6:
+    st.metric("AVG R", f"{demo_stats['avg_r']}R" if demo_stats["avg_r"] is not None else "—")
+with demo_col7:
+    st.metric("TOTAL R", f"{demo_stats['total_r']}R")
+
+if demo_recorded:
+    st.success(f"New demo trade recorded: {demo_recorded} (paper only).")
+
+for closed_trade in demo_closed:
+    st.info(
+        f"Demo trade {closed_trade['trade_id']} closed: "
+        f"{closed_trade['status']} "
+        f"({closed_trade['outcome_r']}R, "
+        f"{closed_trade['close_reason']})."
+    )
+
+if demo_stats["open_trades"]:
+    st.write("**Open demo trades**")
+    st.dataframe(
+        [
+            {
+                "ID": t.get("trade_id"),
+                "Opened": t.get("opened_at_brisbane", "")[:16],
+                "Direction": t.get("direction"),
+                "Setup": t.get("setup_type"),
+                "Entry": t.get("entry"),
+                "Stop": t.get("stop"),
+                "Target": t.get("target"),
+                "Current R": t.get("current_r"),
+                "Source": t.get("source"),
+            }
+            for t in demo_stats["open_trades"]
+        ],
+        use_container_width=True,
+        hide_index=True,
+    )
+
+if demo_stats["recent_trades"]:
+    with st.expander("OPEN DEMO TRADE LOG (data/demo_trades.csv)"):
+        st.dataframe(
+            [
+                {
+                    "ID": t.get("trade_id"),
+                    "Opened": t.get("opened_at_brisbane", "")[:16],
+                    "Direction": t.get("direction"),
+                    "Setup": t.get("setup_type"),
+                    "Entry": t.get("entry"),
+                    "Stop": t.get("stop"),
+                    "Target": t.get("target"),
+                    "Status": t.get("status"),
+                    "R": t.get("outcome_r"),
+                    "Reason": t.get("close_reason"),
+                    "Source": t.get("source"),
+                }
+                for t in demo_stats["recent_trades"]
+            ],
+            use_container_width=True,
+            hide_index=True,
+        )
+else:
+    st.info("No demo trades recorded yet — one is recorded automatically when the Final Decision approves a plan.")
 
 
 # ============================================================
@@ -2679,6 +2885,6 @@ with st.expander("OPEN COMPLETE BACKEND DIAGNOSTICS", expanded=False):
     })
 
 st.caption(
-    "MORDOR V5 · living 3D command centre · live MT5 backend connected · "
+    "MORDOR V5 · living 3D command centre · US100 · "
     "Look-Ahead is scenario preparation only · no live orders · the machines observe, the rules decide."
 )

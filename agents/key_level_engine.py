@@ -61,7 +61,7 @@ from data.mt5_market_data import get_market_snapshot
 # CONFIGURATION
 # ============================================================================
 
-MARKET = "NAS100"
+MARKET = "NQ1!"
 
 
 TIMEFRAMES = {

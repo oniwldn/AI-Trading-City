@@ -4,16 +4,19 @@
 # Simulation only.
 # Does NOT place trades.
 #
-# NAS100 Pepperstone MT5 specification:
-# Contract size: 1
-# Minimum volume: 0.01 lots
-# Maximum volume: 500 lots
-# Volume step: 0.01 lots
+# NQ1! demo specification (retargeted from QQQ 2026-12-03):
+# 1 unit = $1 per point move in NQ1! (CFD-style price units).
+# Minimum volume: 0.01 units. Maximum volume: 500 units.
+# Volume step: 0.01 units. At ~24,800, 1% risk ($1,000) on a
+# 50-point stop needs ~20 units, well inside the cap.
 #
-# NOTE:
+# NOTE: these are DEMO price units, not futures contracts
+# (1 NQ contract = $20/point). Real execution route is a
+# Stage 2 decision. R outcomes in the demo log are unaffected
+# by position size.
+#
 # Broker specification is currently a simulation assumption.
-# Verify against the live Pepperstone MT5 symbol specification
-# before any live execution.
+# Verify against the live execution route before any live trading.
 
 
 # ============================================================
@@ -211,7 +214,7 @@ if __name__ == "__main__":
         risk_reward
     )
 
-    print("=== NAS100 POSITION SIZER V4 ===")
+    print("=== NQ1! POSITION SIZER V4 ===")
 
     print()
     print("=== ACCOUNT & RISK ===")

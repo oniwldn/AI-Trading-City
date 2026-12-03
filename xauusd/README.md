@@ -1,0 +1,411 @@
+# AI Trading City — XAU/USD (gold agent)
+
+> **This is the separate gold agent.** It is a copy of the NQ1! city
+> (see `../repo`), retargeted to **XAU/USD — Gold Spot / US Dollar**
+> on 2026-12-03 at Andy's request, with all the same rules. It has its
+> own demo-trade log (`data/demo_trades_xauusd.csv`), its own feed
+> (OANDA XAU/USD — moved from Twelve Data on 2026-12-03 so both
+> agents run on OANDA) and its own config — it shares no state, log
+> or config with the NQ1! agent. Do not run both agents from the same
+> folder; run this copy from here and the NQ1! agent from `../repo`.
+
+AI-assisted trading system and virtual trading city for **XAU/USD**.
+Andy chose gold as a second agent because his strategy has its best
+results in Asia and London, and XAU/USD trades nearly 24 hours
+(Asia + London + New York), like NQ1!. The city was first built for
+NAS100, then retargeted to QQQ, then to NQ1!, then this copy to
+XAU/USD — see [XAU/USD retarget](#xauusd-retarget-2026-12-03) below.
+
+> **Simulation only. This system does NOT place trades.**
+> When all gates pass, the final decision is `TRADE_APPROVED`, which means
+> **manual trade required** — no broker orders are ever sent automatically.
+> There is no live-trading code path in this repo.
+>
+> **Stage 1 (2026-12-03):** backend + frontend run end-to-end on a cloud
+> market-data feed — no PC and no MT5 terminal needed. The command
+> centre (`main.py`) and the Streamlit dashboard (`app.py`) both run, and
+> approved plans are recorded as **demo (paper) trades** in
+> `data/demo_trades_xauusd.csv` — see [Demo trading](#demo-trading-paper)
+> below. Cosmetic / visual design of the 3D city is still to be finished.
+
+## How it works
+
+**Market data** — OANDA v20 practice API, XAU/USD Gold/USD
+  (`data/oanda_xauusd.py`), behind a source abstraction
+  (`data/market_source.py`). Twelve Data cloud API, XAU/USD
+  (`data/twelve_data.py`) remains as the fallback when no OANDA
+  token is set. MT5 (`data/mt5_market_data.py`, symbol `XAUUSD`) remains an optional
+  source on Windows; a hardcoded simulated scenario
+  (`data/market_data.py`, XAU/USD scale, ~$3,666) is for testing only and
+  is never presented as live data. The feed produces the same snapshot
+  shape (Daily / 4H / 1H / M30 / M15 / 5M candles + current bid/ask,
+  UTC + Brisbane times) whichever source is used, so the engines do
+  not change. XAU/USD trades nearly 24h: gold spot Sun 22:00 UTC –
+  Fri 22:00 UTC, daily rollover break ~22:00–23:00 UTC — in Brisbane,
+  Mon 08:00 to Sat 08:00, break 08:00–09:00 daily.
+- **Agents** (`agents/`) — market structure (4H / 1H / 5M), liquidity sweeps,
+  displacement, fair value gaps (FVG) and FVG retests, key levels, trend
+  alignment, look-ahead scenarios, historical pattern matching and trade study.
+- **Hard gates** — a trade can only be approved when 4H + 1H + 5M trends all
+  agree, price is at a valid higher-timeframe zone, it reacts from a required
+  key level, and at least 2 confirmations are present.
+- **War Council** (`app.py`) — the six agents vote with weighted evidence;
+  the Risk Vault is a hard gate that a majority can never override.
+**Risk** (`risk/`) — simulated $100,000 account, 1% risk per trade,
+  3R targets, XAU/USD price-unit position sizing (1 unit = $1 per $1
+  move, demo units — not ounces or contracts).
+- **Dashboard** (`app.py`, Streamlit, "Mordor V3") — a 3D city visualisation
+  of the current market state, plus a phone-friendly "AT A GLANCE" summary
+  at the top (live price, bias, setup, War Council verdict, demo trades).
+  The old MT5-only live tick bridge on `http://127.0.0.1:8765/tick`
+  (display data only) is still there but disabled without MT5.
+**Demo trading** (`execution/demo_trader.py`) — every plan the Final
+  Decision approves is recorded as a paper trade in
+  `data/demo_trades_xauusd.csv` (this agent's own log — the NQ1!
+  agent writes `data/demo_trades.csv` in `../repo`) and tracked to
+  its target (+R) or stop (−1R). See below.
+- **Notifications** (`agents/Notifications/`) — Telegram alerts and a
+  TradingView webhook receiver (local only, execution disabled).
+
+## Setup
+
+Requires Python 3.12.
+
+```bash
+# from the repo root
+python -m venv venv
+venv/bin/pip install -r requirements.txt        # Linux / macOS
+venv\Scripts\pip install -r requirements.txt   # Windows
+```
+
+**MetaTrader5 is Windows-only and is not in `requirements.txt`.**
+It is now optional: the default live feed is the OANDA practice
+cloud API, which needs no PC and no terminal. On Windows, install MetaTrader5
+separately only if you want the MT5 feed instead:
+
+```bash
+pip install MetaTrader5
+```
+
+### OANDA practice token (the live feed — XAU/USD, since 2026-12-03)
+
+The gold agent now runs on OANDA practice, the same token as the
+Nasdaq agent. Generate the token for the **practice** account in
+OANDA Hub → Manage API Access → Generate (it is shown once — copy
+it immediately). Copy `.env.example` to `.env` and set
+`OANDA_API_TOKEN` — or set the variable in the shell that starts the
+app. Never paste the token in chat or commit it; `.env` is
+git-ignored. On Streamlit Community Cloud, paste it in the app's
+Secrets field instead (see below).
+`OANDA_XAUUSD_INSTRUMENT` defaults to `XAU_USD` (OANDA's
+"Gold/USD", verified live 2026-12-03: bid ~$3,662, real spread
+~$0.55). Do NOT set `OANDA_INSTRUMENT` for this agent — that
+variable is the Nasdaq agent's `NAS100_USD`.
+
+Without a token the city falls back to Twelve Data XAU/USD, then
+market-closed mode — it never falls back to the simulated scenario
+silently. `MARKET_DATA_SOURCE` selects the feed: `auto` (default:
+OANDA when its token is set, else Twelve Data when its key is set,
+else MT5 when available, else market-closed), `oanda`,
+`twelvedata`, `mt5`, or `simulated` (testing only).
+
+**Live feed, checked 2026-12-03:** all 6 timeframes parse from
+OANDA, bid ~$3,662, real spread (bid/ask from the latest 5M bar),
+measured candle delay **3.48 min** — that is the in-progress 5M
+bar, so effectively real-time. One transient HTTP 504 on a single
+timeframe call was seen during testing; the feed retries once and
+the snapshot then completed. OANDA practice candles are real-time;
+the delay is measured on every snapshot as
+`candle_delay_minutes`.
+
+### Twelve Data key (fallback feed — XAU/USD)
+
+1. Sign up free at https://twelvedata.com (no card) and copy your API
+   key from the dashboard. Free plan: 800 credits/day, 8/min.
+2. Copy `.env.example` to `.env` and set `TWELVE_DATA_API_KEY` — or set
+   the variable in the shell that starts the app. Never paste the key
+   in chat or commit it; `.env` is git-ignored. On Streamlit Community
+   Cloud, paste it in the app's Secrets field instead (see below).
+3. `TWELVE_DATA_SYMBOL` defaults to `XAU/USD` — the symbol MUST
+   include the slash; bare `XAUUSD` does not work on Twelve Data
+   (verified 2026-12-03).
+
+**Free-tier reality, checked 2026-12-03:** one snapshot refresh costs
+6 credits (one per timeframe), the feed caches for 5 minutes and a
+~750-credit daily guard keeps a full day inside the 800/day free
+allowance. Forex is listed as real-time on Twelve Data's Basic plan,
+and the live check showed the latest 5M bar at 17:20 Brisbane with a
+quote at 17:24 — near-real-time. The spread is estimated ($0.25;
+XAU/USD typically $0.20–0.35) — Twelve Data has no bid/ask.
+
+**MetaTrader5 is Windows-only and is not in `requirements.txt`.**
+It is now optional: the default live feed is the OANDA practice
+cloud API, which needs no PC and no terminal. On Windows, install
+MetaTrader5 separately only if you want the MT5 feed instead:
+
+```bash
+pip install MetaTrader5
+```
+
+## Run
+
+Simulated command centre (no MT5 needed, works on Linux):
+
+```bash
+venv/bin/python main.py        # Linux / macOS
+venv\Scripts\python main.py    # Windows
+```
+
+Streamlit dashboard (local only — do not expose it publicly):
+
+```bash
+venv/bin/streamlit run app.py --server.headless true --server.address 127.0.0.1 --server.port 8501
+```
+
+Then open http://127.0.0.1:8501 in a browser on the same machine.
+
+### Phone + PC access (hosted, not localhost)
+
+The dashboard can be opened on a phone and a PC from one link via
+**Streamlit Community Cloud (free)** — deploy it from this GitHub repo:
+
+1. Push this repo to GitHub (branch `master`, `app.py` at the root).
+2. Sign in at https://share.streamlit.io with GitHub, create an app from
+   the repo, and in Advanced settings paste your secrets
+   (`OANDA_API_TOKEN`, plus `TELEGRAM_BOT_TOKEN` / `WEBHOOK_SECRET`
+   if you use them; `TWELVE_DATA_API_KEY` only if you want the
+   Twelve Data fallback). Community Cloud makes secrets available as
+   environment variables, which is how the app reads them.
+3. Open the resulting `https://<your-app>.streamlit.app` link on phone
+   and PC. The "AT A GLANCE" block at the top shows live price, bias,
+   setup, War Council verdict and the demo-trade summary in plain text,
+   so it reads fine on a small screen.
+
+Limits to know (checked Dec 2026): free tier, one private app at a time
+— deploy from the **public** repo and the app is public; deploy from a
+**private** repo (or invite viewers by email, who sign in with Google or
+an emailed link) to keep it private. This dashboard shows demo-trade and
+simulated-account data, so keep it private. Apps sleep after 12 hours
+without a visitor (30–60s to wake) — it is not true 24/7 always-on, and
+the demo-trade log file is per-deployment storage that can reset when the
+app restarts or redeploys, so download `data/demo_trades_xauusd.csv` regularly
+if the hosted copy is the one collecting data. The local run above stays
+the durable record.
+
+Other entry points (all simulation only):
+
+```bash
+venv/bin/python execution/trade_engine.py   # position-size a test trade
+venv/bin/python risk/position_sizer.py      # position sizer test
+venv/bin/python agents/final_decision.py    # full decision chain on simulated data
+venv/bin/python agents/setup_engine.py      # setup engine on simulated data
+  # (falls back to simulated data automatically when MT5 is unavailable)
+venv/bin/python agents/market_structure.py  # market structure, same fallback
+venv/bin/python execution/demo_trader.py    # demo-trade recorder self-test
+```
+
+## Demo trading (paper)
+
+**Demo only — no real orders, ever.** When the Final Decision returns
+`TRADE_APPROVED`, the plan is recorded as a demo trade in
+`data/demo_trades_xauusd.csv` and shown in the dashboard ("DEMO TRADING" panel,
+with totals, win rate and average R).
+
+Log format (`data/demo_trades_xauusd.csv`):
+
+```csv
+trade_id,mode,opened_at_utc,opened_at_brisbane,session,symbol,direction,setup_type,setup_quality,entry,stop,target,risk_reward,position_size,risk_amount,status,closed_at_utc,closed_at_brisbane,close_price,outcome_r,close_reason,source
+DEMO-001,DEMO,2026-12-03T07:05:33+00:00,2026-12-03T17:05:33+10:00,Asia,XAU/USD,LONG,LIQUIDITY_SWEEP,HIGH,3666.16,3656.16,3696.16,3,100.0,1000.0,CLOSED_WIN,2026-12-03T07:05:33+00:00,2026-12-03T17:05:33+10:00,3696.16,3.0,TARGET_HIT,SIMULATED
+```
+
+Rules:
+
+- One demo trade open at a time. A second plan is not recorded while
+  one is open, and the same plan is not re-recorded within 60 minutes
+  (the dashboard re-runs the script on every refresh).
+- An open trade closes when the current bid reaches its target
+  (`CLOSED_WIN`, +risk-reward R, usually +3R) or its stop (`CLOSED_LOSS`,
+  −1R). Outcomes use the bid price only — candle high/low tracking is a
+  Stage 2 improvement.
+`source` is `SIMULATED` (fixed simulated candles),
+  `LIVE_OANDA_XAUUSD` (live OANDA XAU/USD candles),
+  `LIVE_TWELVE_DATA_XAUUSD` (live Twelve Data XAU/USD candles) or
+  `LIVE_MT5` (live MT5 candles on Windows).
+- `session` tags the session the trade opened in — Asia (09:00–18:00
+  Brisbane), London (18:00–00:30), New York (00:30–07:00) or Closed
+  (07:00–09:00) — so Stage 2 can compare sessions. **Tagging only:**
+  the city never filters entries by session; it trades any session
+  where a setup shows itself. Andy's strategy has historically done
+  best in Asia and London, which XAU/USD covers (nearly 24h trading).
+- The log is the Stage 1 data-collection record: it is what gets
+  reviewed to decide what needs tweaking for Stage 2. The log file is
+  git-ignored runtime state — keep a copy outside the repo if it matters.
+
+## XAU/USD retarget (2026-12-03)
+
+This copy is the **second, separate gold agent** Andy asked for on
+2026-12-03, with all the same rules as the NQ1! agent. It was made by
+copying the NQ1! working copy **without** its `.git` directory (the
+copy step tripped an execution-risk check on the repo's git hook
+files, so the safe route — no `.git`, no hooks — was used with Andy's
+explicit approval; verified no `.git`/hook files exist in this copy).
+
+- **Feed:** Twelve Data XAU/USD (`data/twelve_data.py`, primary).
+  Symbol must be `XAU/USD` (with the slash) — bare `XAUUSD` does not
+  work. Verified live 2026-12-03 with Andy's real key: quote
+  $3,666.16, market open, latest 5M bar 17:20 Brisbane, quote
+  17:24 — near-real-time. The iTick NQ feed (`data/itick_nq.py`) was
+  removed from this copy (NQ-only); MT5 `XAUUSD` remains optional.
+- **Price scale:** all prices scaled by **3666.16 / 24810 = 0.147781**
+  (live XAU/USD close / NQ1! simulated price), so the relative
+  geometry is unchanged: simulated snapshot last 5M close 24810 →
+  $3,666.16; spread 0.5 pts → $0.30 estimated (typical $0.20–0.35);
+  setup buffers 25/10 → $3.7/$1.5; FVG STRONG ≥50 → ≥$7.4,
+  MODERATE ≥20 → ≥$3.0; look-ahead buffers 3.0/2.0 → $0.44/$0.30.
+  Position sizer cap stays 500 units (1% risk on a ~$10 stop needs
+  ~100 units) — 1 unit = $1 per $1 move, demo units, not ounces.
+- **Strategy rules unchanged:** simulated $100,000 account, 1% risk,
+  3R targets, War Council gates, session tagging (Asia 09:00–18:00,
+  London 18:00–00:30, New York 00:30–07:00 Brisbane) with entries
+  NOT filtered by session.
+- **Separate state:** own demo log `data/demo_trades_xauusd.csv`,
+  own `.env` / feed / config. Nothing is shared with the NQ1! agent.
+- **Still to prove:** real-time vs delayed during Asia/London hours,
+  and how two dashboards are hosted (one link per agent, or one
+  combined view — Stage 2 decision). See
+  `agent_notes/xauusd-agent-2026-12-03.md` (in the goal workspace).
+
+## NQ1! retarget (2026-12-03)
+
+QQQ only trades US hours (00:30–07:00 Brisbane), so it could not cover
+the Asia and London sessions where Andy's strategy does best. Andy
+chose **NQ1!** — the continuous front-month E-mini Nasdaq 100 futures
+contract (CME, ~24,800) — which trades nearly 24h (Mon 09:00 to Sat
+08:00 Brisbane, 1h break 08:00–09:00 daily).
+
+- **Feed:** Twelve Data does NOT carry NQ futures — NQ, NQ-1 and NQ1!
+  all return HTTP 404 on /quote and /time_series (tested live with
+  Andy's Twelve Data key). The feed is now **iTick** (`data/itick_nq.py`,
+  free token from itick.org, $0/month time-limited, 5 REST calls/min):
+  quote + 5M/1H/Daily kline per refresh (4 calls, 5-min cache), with
+  15M/30M aggregated from 5M bars and 4H from 1H bars (iTick has no 4H
+  kType). Twelve Data QQQ stays as the fallback. OANDA US100 CFD was
+  the agreed fallback if no NQ1! route existed — it was NOT used,
+  because iTick supplies genuine NQ1!.
+- **Price scale restored:** the QQQ rescale (×0.026854) is reversed —
+  simulated snapshot back to ~24,810, setup buffers 25/10 points, FVG
+  STRONG ≥50 / MODERATE ≥20 points, look-ahead buffers 3.0/2.0, spread
+  0.5 pts estimated (NQ tick is 0.25; iTick /quote has no bid/ask).
+  Position sizer back to a 500-unit cap, 1 unit = $1 per point (demo
+  units, not futures contracts — 1 NQ contract = $20/point).
+- **Session tagging:** every demo trade is tagged Asia / London /
+  New York / Closed by Brisbane time, for Stage 2 comparison. Entries
+  are NOT filtered by session.
+- **Still to prove:** live NQ1! data needs Andy's free iTick token —
+  no token exists yet, so the live feed is implemented and tested
+  against mocked iTick-format data, not yet against the real API.
+  Real-time (vs delayed) is also unproven until that first live run.
+  See `agent_notes/nq1-retarget-2026-12-03.md`.
+
+## QQQ retarget (2026-12-03)
+
+The city was built for NAS100 (~24,810) and first retargeted to US100,
+but Twelve Data's US100 is a European ETF and its NDX is a German
+company — neither is the Nasdaq 100. Andy chose **QQQ** (Invesco QQQ
+Trust, Nasdaq 100 ETF, ~$666) instead. Everything price-scale dependent
+was rescaled by the same factor, **666.26 / 24810 = 0.026854**, so the
+relative geometry is unchanged:
+
+- Simulated snapshot (`data/market_data.py`): all candle prices scaled
+  by 0.026854 (last 5M close 24810 → 666.26); spread 2.0 points → $0.01.
+- Twelve Data feed (`data/twelve_data.py`): symbol QQQ, estimated spread
+  $0.01 (QQQ's typical 1-cent spread).
+- Setup engine: zone buffer 25 → $0.67, key-level buffer 10 → $0.27.
+- FVG strength: STRONG ≥50 points → ≥$1.34, MODERATE ≥20 → ≥$0.54.
+- Look-ahead engine: minimum stop buffer 3.0 → $0.08, minimum target
+  buffer 2.0 → $0.05 (the ATR multipliers dominate anyway).
+- Everything else (key levels, displacement, liquidity sweep, trend
+  alignment) is ratio- or ATR-based, so it scales automatically and was
+  not changed.
+
+**Strategy rules unchanged:** simulated $100,000 account, 1% risk,
+3R targets, War Council gates. **Position sizing changed in form, not
+in risk:** the sizer now works in QQQ *price units* — 1 unit = $1 per
+$1 move in QQQ — with a 10,000-unit cap (the old 500-lot NAS100 cap
+would reject every valid QQQ plan: 1% risk on a $1.34 stop needs ~746
+units). These are demo units, **not shares**: a real QQQ share trade is
+capped by account value (~150 shares on $100k at ~$666), so real share
+sizing would risk far less than 1% on a $1.34 stop. Real execution
+(CFD / futures / options / shares) is a Stage 2 decision. R outcomes
+in the demo log are unaffected by position size.
+
+## Files
+
+| Path | What it is |
+| --- | --- |
+| `main.py` | Command-centre CLI on simulated data |
+| `app.py` | Streamlit dashboard (Mordor V3) — the only dashboard; see below |
+| `agents/` | Analysis engines (structure, liquidity, FVG, setup, War Council…) |
+| `data/` | Market data (OANDA XAU/USD practice feed, Twelve Data XAU/USD fallback, MT5, simulated), source abstraction (`market_source.py`), historical trade CSVs, demo-trade log |
+| `execution/` | Trade-plan builder, trade manager (simulation only), demo-trade recorder |
+| `risk/` | Risk manager, position sizer, trade validator |
+| `strategy/` | Supply & demand strategy rules (shared with the NQ1! agent) |
+| `dashboard/AI_Trading_City_Dark_Tower.glb` | 3D city model (not currently referenced by `app.py`) |
+
+> The old `dashboard/app.py` was a near-duplicate of `app.py` (identical
+> Python, only embedded 3D lava/lighting constants differed) and
+> `dashboard/app_BACKUP.py` was stale and broken — both were removed in
+> Stage 1. What differed, for the cosmetic work later: the duplicate used
+> a lower tone-mapping exposure (1.55 vs 3.0), darker self-lit lava
+> materials, extra hot pools and point lights between the towers, lava
+> placed on the inner faces of the mountains, and dark raised banks
+> around the molten channels.
+
+## Security notes
+
+**No credentials are needed to run this.** Do not add broker logins,
+  passwords, API keys or tokens to the code. API keys live in environment
+  variables or `.env` (git-ignored), or in Streamlit Community Cloud's
+  Secrets field when hosted. `TWELVE_DATA_API_KEY` is the key the live
+  feed needs.
+- The repo used to contain hardcoded values (Telegram bot token in
+  `agents/Notifications/telegram_alerts.py` and `telegram_bot.py`, webhook
+  secret in `agents/Notifications/tradingview_webhook.py`). Those were
+  removed in Dec 2026 and now read from environment variables
+  (`TELEGRAM_BOT_TOKEN`, `WEBHOOK_SECRET`). The Telegram token was rotated
+  via @BotFather; the webhook secret still needs rotating — pick a new one
+  and update TradingView to match. The old values remain in the public
+  repo's git history; rotation is what protects them.
+- The TradingView webhook binds to `127.0.0.1` only.
+
+## Known limitations (as of 2026-12-03, Stage 1)
+
+The Twelve Data XAU/USD feed's real-time status was near-real-time
+  in the 2026-12-03 live check (latest 5M bar 17:20 Brisbane, quote
+  17:24) but should be confirmed again during Asia/London hours. The
+  spread is estimated ($0.25; XAU/USD typically $0.20–0.35) — Twelve
+  Data has no bid/ask.
+- Live data via MT5 still needs Windows; on Linux/macOS only the
+  Twelve Data feed, the simulated path and market-closed dashboard
+  mode work.
+- On Streamlit Community Cloud the app sleeps after 12 hours without a
+  visitor and the demo-trade log can reset on restart/redeploy — it is
+  not a durable database. See the hosted-access section above.
+- `agents/mt5_connection_test.py` and `agents/mt5_time_diagnostic.py` import
+  MetaTrader5 directly, so they only run on Windows with MT5 installed.
+- `data/rule_extraction.csv` is empty (0 rows); `historical_trades.csv` and
+  `trade_study_cases.csv` each hold 17 records, none marked VERIFIED.
+- Demo-trade outcomes use the current bid price only; candle high/low
+  tracking is not done yet.
+- The simulated scenario in `data/market_data.py` is one fixed bullish
+  setup — it is not a backtest. Nothing has been backtested end-to-end
+  against real historical data.
+- No tests or CI in the repo yet (ad-hoc test scripts live in /tmp, not
+  committed).
+- Streamlit 1.68 warns that `st.components.v1.html` (used for the 3D
+  city) will be removed in a future version — the city embed will need
+  migrating to `st.iframe` before then.
+- Cosmetic / visual design of the 3D city is unfinished (Stage 1 was
+  functional fixes only). Outstanding cosmetic items: 3D lava/lighting
+  tuning (see the `dashboard/app.py` note above), tower/building polish,
+  and the unreferenced `dashboard/AI_Trading_City_Dark_Tower.glb` model.

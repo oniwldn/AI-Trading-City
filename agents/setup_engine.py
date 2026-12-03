@@ -93,8 +93,10 @@ from agents.fvg_retest import analyze_fvg_retests
 # SETTINGS
 # ============================================================
 
-MARKET = "NAS100"
+MARKET = "NQ1!"
 
+# NQ1! scale: original NAS100 buffers 25 / 10 points, correct
+# again at ~24,800. Same relative size as before.
 ZONE_BUFFER = 25
 KEY_LEVEL_BUFFER = 10
 
@@ -2802,6 +2804,21 @@ if __name__ == "__main__":
     snapshot = (
         get_market_snapshot()
     )
+
+    if snapshot is None:
+
+        # No live MT5 data (e.g. Linux, or MT5 not running).
+        # Fall back to the fixed simulated snapshot so the
+        # standalone test still exercises the setup engine.
+        print()
+        print("LIVE MT5 SNAPSHOT UNAVAILABLE")
+        print("Using simulated snapshot instead.")
+
+        from data.market_data import (
+            get_market_snapshot as get_simulated_snapshot,
+        )
+
+        snapshot = get_simulated_snapshot()
 
     result = build_setup(
         snapshot

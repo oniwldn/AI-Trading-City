@@ -2,7 +2,7 @@
 # Trade Validator V3
 #
 # Connects entry information to the existing risk engine
-# and Pepperstone NAS100 position-sizing model.
+# and the NQ1! price-unit position-sizing model (see position_sizer).
 #
 # Simulation only.
 # Does NOT place trades.

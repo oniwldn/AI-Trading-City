@@ -49,7 +49,7 @@ from data.mt5_market_data import get_market_snapshot
 # CONFIGURATION
 # ============================================================
 
-MARKET = "NAS100"
+MARKET = "NQ1!"
 SYMBOL = "NAS100.a"
 
 ATR_PERIOD = 14

@@ -1,3 +1,5 @@
+import os
+
 import requests
 
 
@@ -5,7 +7,16 @@ import requests
 # AI TRADING CITY — TELEGRAM ALERT ENGINE V2
 # ============================================================
 
-BOT_TOKEN = "8672695859:AAGTTdLv7QA34wMcjelYuqf-7WKAhh0cY2k"
+BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
+
+
+def _require_bot_token():
+    """Return the bot token, or print a clear error and return None."""
+    if not BOT_TOKEN:
+        print("ERROR: TELEGRAM_BOT_TOKEN environment variable is not set.")
+        print("Set it before running; no token is stored in the code.")
+        return None
+    return BOT_TOKEN
 
 
 # ============================================================
@@ -18,7 +29,11 @@ def get_chat_id():
     that has messaged the bot.
     """
 
-    url = f"https://api.telegram.org/bot{BOT_TOKEN}/getUpdates"
+    token = _require_bot_token()
+    if token is None:
+        return None
+
+    url = f"https://api.telegram.org/bot{token}/getUpdates"
 
     try:
         response = requests.get(
@@ -78,7 +93,11 @@ def send_telegram_message(message):
         print("Cannot send message without a chat ID.")
         return False
 
-    url = f"https://api.telegram.org/bot{BOT_TOKEN}/sendMessage"
+    token = _require_bot_token()
+    if token is None:
+        return False
+
+    url = f"https://api.telegram.org/bot{token}/sendMessage"
 
     payload = {
         "chat_id": chat_id,
@@ -323,18 +342,18 @@ if __name__ == "__main__":
         print()
 
         war_council_alert(
-            market="NAS100",
+            market="NQ1!",
             direction="LONG",
             trend_4h="BULLISH",
             trend_1h="BULLISH",
             trend_5m="BULLISH",
-            zone="1H DEMAND 24620 - 24800",
+            zone="1H DEMAND 24621.80 - 24803.30",
             liquidity_sweep="BULLISH — STRONG",
             displacement="BULLISH — VERY STRONG",
-            fvg="BULLISH — 24690 - 24740",
-            entry="24810",
-            stop="24620",
-            target="25380",
+            fvg="BULLISH — 24691.90 - 24741.80",
+            entry="24810.00",
+            stop="24621.80",
+            target="681.57",
             risk_reward="1:3",
         )
 

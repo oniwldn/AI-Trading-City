@@ -1,4 +1,5 @@
 import json
+import os
 import urllib.parse
 import urllib.request
 
@@ -11,13 +12,20 @@ import urllib.request
 # Paste your CURRENT Telegram bot token between the quotes.
 #
 # IMPORTANT:
-# Do not paste the token into ChatGPT.
-#
-BOT_TOKEN = "8672695859:AAGTTdLv7QA34wMcjelYuqf-7WKAhh0cY2k"
+# Do not paste the token into ChatGPT, and do not paste it
+# into this file — set it as the TELEGRAM_BOT_TOKEN
+# environment variable instead. The old token that used to
+# live here has been removed.
+BOT_TOKEN = os.environ.get("TELEGRAM_BOT_TOKEN")
 
 
 def telegram_request(method, parameters=None):
     """Send a request to the Telegram Bot API."""
+
+    if not BOT_TOKEN:
+        print("ERROR: TELEGRAM_BOT_TOKEN environment variable is not set.")
+        print("Set it before running; no token is stored in the code.")
+        return None
 
     url = f"https://api.telegram.org/bot{BOT_TOKEN}/{method}"
 
@@ -199,18 +207,15 @@ def main():
     # TOKEN CHECK
     # --------------------------------------------------------
 
-    if (
-        not BOT_TOKEN
-        or BOT_TOKEN == "PASTE_YOUR_CURRENT_BOT_TOKEN_HERE"
-    ):
-        print("ERROR: Telegram bot token has not been entered.")
+    if not BOT_TOKEN:
+        print("ERROR: TELEGRAM_BOT_TOKEN environment variable is not set.")
         print()
         print(
-            'Open telegram_bot.py and enter your token in:'
+            'Set TELEGRAM_BOT_TOKEN in your environment,'
         )
         print()
         print(
-            'BOT_TOKEN = "YOUR_TOKEN_HERE"'
+            'then run this script again.'
         )
         print()
 

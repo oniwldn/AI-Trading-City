@@ -1,0 +1,15 @@
+# AI Trading City — dependencies
+#
+# Install on any platform (Linux / macOS / Windows):
+#   python -m venv venv
+#   venv/bin/pip install -r requirements.txt        (Linux/macOS)
+#   venv\Scripts\pip install -r requirements.txt   (Windows)
+#
+# MetaTrader5 is Windows-only and is NOT in this file: pip cannot
+# install it on Linux/macOS. On Windows, install it separately:
+#   pip install MetaTrader5
+# Without it, the simulated path (main.py) still runs, and the
+# Streamlit dashboard runs in market-closed mode.
+
+streamlit==1.68.0
+requests==2.34.2
