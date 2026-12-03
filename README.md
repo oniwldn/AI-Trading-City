@@ -248,10 +248,12 @@ embers, a glowing summit and a slow smoke column. On top of that (Dec
 rim-light for silhouette depth, **falling ash** that drifts down over
 the city, swaying war banners on the tower face above the Great Gate,
 an Eye sigil above the gate, and a **central forge** pool in the plaza
-with glowing cracks radiating across the flagstones. The city view loads
-fully zoomed out (widest field of view, maximum orbit radius), so the
-whole city, both trading towers, the Eye and Mount Doom are in frame on
-first load — drag or scroll to zoom in from there. Per-tower lava
+with glowing cracks radiating across the flagstones. The city view loads fully zoomed out (field of view 52, maximum orbit
+radius 300) from the south-east, so the whole city is in frame on first
+load with the Eye centred and Mount Doom sitting to the right of the
+tower, not hidden behind it. The 👁 EYE VIEW button (top right of the
+scene) and double-clicking the scene both return the camera to this
+view — drag or scroll to move around from there. Per-tower lava
 accent light (molten orange Nasdaq / molten gold), a breathing lava
 pulse, an animated lava divider and ember-glow banners in the Streamlit
 chrome. Headings use the Cinzel display face (Google Fonts, falls back

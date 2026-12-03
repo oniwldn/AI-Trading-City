@@ -1536,6 +1536,8 @@ def render_tower(cfg):
     #brand p{margin:6px 0 0;color:#7b6b5e;font-size:9px;letter-spacing:3px}
     #marketBadge{margin-top:14px;display:inline-block;padding:8px 12px;border:1px solid #704125;background:rgba(8,5,3,.84);color:#d1b49b;border-radius:4px;font-size:10px;letter-spacing:1.4px}
     #instructions{position:absolute;top:24px;right:28px;color:#76685e;font-size:9px;line-height:1.6;text-align:right;letter-spacing:1.5px}
+    #eyeViewBtn{display:inline-block;margin-top:7px;padding:5px 10px;border:1px solid rgba(190,96,42,.8);background:rgba(8,4,3,.85);color:#e0ad88;font-size:9px;letter-spacing:1.6px;cursor:pointer;pointer-events:auto;font-family:inherit}
+    #eyeViewBtn:hover{background:rgba(80,25,10,.85);color:#ead0b8;border-color:rgba(220,120,50,.9)}
     #towerReadout{display:none}
     .readout-title{color:#d0b79f;font-size:10px;letter-spacing:2px;margin-bottom:9px}
     .readout-row{display:flex;justify-content:space-between;gap:12px;margin-top:6px;font-size:9px;letter-spacing:.8px}
@@ -1595,7 +1597,7 @@ def render_tower(cfg):
     <div class="live-cell live-focus"><div class="live-label">WAR COUNCIL · FINAL STATE</div><div class="live-value" id="liveFinal">—</div><div class="live-sub" id="liveFinalSub">DETERMINISTIC DECISION</div></div>
     </div></div>
     <div id="brand"><h1>AI TRADING CITY</h1><p>MORDOR V3 · THE CITY AWAKENS</p><div id="marketBadge">LOADING MARKET</div></div>
-    <div id="instructions">DRAG · ROTATE<br>SCROLL · ZOOM<br>THE CITY IS ALIVE<br>LIVE COMMAND DECK · SNAPSHOT<br>__TOWER_SPIRE__</div>
+    <div id="instructions">DRAG · ROTATE<br>SCROLL · ZOOM<br>THE CITY IS ALIVE<br>LIVE COMMAND DECK · SNAPSHOT<br>__TOWER_SPIRE__<br><button id="eyeViewBtn" type="button" title="Eye view — Eye centred, Mount Doom to the right of the tower">👁 EYE VIEW</button></div>
     <div id="liveLeftRail">
     <div class="rail-card"><div class="rail-title">LIVE MARKET</div><div class="rail-value" id="railPrice">—</div><div class="rail-sub" id="railSpread">BID / ASK / SPREAD</div></div><div class="rail-card"><div class="rail-title">ACCOUNT PNL</div><div class="rail-value" id="railPnl">—</div><div class="rail-sub" id="railPnlSub">FLOATING PNL · EQUITY</div></div>
     <div class="rail-card"><div class="rail-title">TREND GATE</div><div class="rail-value" id="railTrends">4H — · 1H — · 5M —</div><div class="rail-sub" id="railAlignment">WAITING FOR ALIGNMENT</div></div>
@@ -2864,10 +2866,20 @@ def render_tower(cfg):
       if(Math.hypot(e.clientX-pointerDownX,e.clientY-pointerDownY)<6)pickAgent(e);
     });
 
-    // Camera — loads fully zoomed out: radius 300 is the wheel-zoom maximum,
-    // so the whole city is visible on first load. Same orbit angle as before.
-    let spherical={radius:300,theta:.72,phi:1.02};
-    const target=new THREE.Vector3(0,62,0);
+    // Camera — the EYE VIEW: theta 0.35 (~20 deg) puts the camera
+    // south-east of the tower looking north-west, so the Eye (0,141,0)
+    // stays dead centre in frame while Mount Doom (12,126,-198) sits
+    // ~10 deg to the RIGHT of the tower — visible beside it, not hidden
+    // behind it (at theta 0.06 Doom was only ~3 deg off the Eye, i.e.
+    // directly behind it). Target raised to y=100 so the Eye sits near
+    // the centre of frame (at y=62 it rode ~16 deg above the view axis);
+    // the whole city still fits, phones included (Doom at +10 deg is
+    // inside the ~15.6 deg horizontal half-FOV of a phone screen, tower
+    // bases ~24 deg below the axis, inside the 26 deg vertical half-FOV).
+    // Radius 300 is the wheel-zoom maximum: fully zoomed out on first load.
+    const EYE_VIEW={radius:300,theta:.35,phi:1.02,targetY:100};
+    let spherical={radius:EYE_VIEW.radius,theta:EYE_VIEW.theta,phi:EYE_VIEW.phi};
+    const target=new THREE.Vector3(0,EYE_VIEW.targetY,0);
     let dragging=false,lastX=0,lastY=0;
     function updateCamera(){
      const x=spherical.radius*Math.sin(spherical.phi)*Math.sin(spherical.theta);
@@ -2876,6 +2888,10 @@ def render_tower(cfg):
      camera.position.set(x,y+28,z);camera.lookAt(target);
     }
     updateCamera();
+    // Eye view reset — button in the HUD and double-click both return here.
+    function resetEyeView(){spherical.radius=EYE_VIEW.radius;spherical.theta=EYE_VIEW.theta;spherical.phi=EYE_VIEW.phi;target.set(0,EYE_VIEW.targetY,0);updateCamera();}
+    const eyeBtn=document.getElementById("eyeViewBtn");if(eyeBtn)eyeBtn.addEventListener("click",resetEyeView);
+    renderer.domElement.addEventListener("dblclick",resetEyeView);
     renderer.domElement.addEventListener("pointerdown",e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)});
     renderer.domElement.addEventListener("pointermove",e=>{
      if(!dragging)return;const dx=e.clientX-lastX,dy=e.clientY-lastY;
