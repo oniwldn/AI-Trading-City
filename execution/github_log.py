@@ -453,6 +453,127 @@ def push_log_to_github(local_path, remote_path, token, message=None):
 
 
 # ============================================================
+# GENERIC FILE PUSH (pending orders — same discipline as the
+# demo-log push above, but with caller-supplied merge/verify
+# so non-CSV files can use it too)
+# ============================================================
+
+def push_file_to_github(local_path, remote_path, token, message=None,
+                        merge_texts=None, covers=None):
+    """Push any local text file to the repo (Contents API).
+
+    Synchronous and verified, same discipline as
+    push_log_to_github (2026-12-03 fix): retries on ANY failure
+    (up to 3 attempts with backoff), merges the repo copy in
+    first via merge_texts(local, remote) so a concurrent push
+    can never wipe a change, and after a PUT re-fetches and
+    verifies with covers(local, remote) before reporting
+    success. merge_texts/covers default to plain text (local
+    wins on merge, exact equality on verify). Returns
+    (True, detail) on verified success, (False, detail)
+    otherwise. Never raises.
+    """
+    if not token:
+        return False, "no GitHub token configured"
+    local_path = Path(local_path)
+    if not local_path.exists():
+        return False, "local file does not exist"
+    try:
+        local_text = local_path.read_text(encoding="utf-8")
+    except Exception as exc:
+        return False, f"cannot read local file: {exc}"
+    if not local_text.strip():
+        return False, (
+            "local file read empty — refusing to report success "
+            "(possible concurrent truncate)"
+        )
+
+    if merge_texts is None:
+        def merge_texts(local, remote):
+            return local
+    if covers is None:
+        def covers(local, remote):
+            return local == remote
+
+    contents_url = (
+        f"https://api.github.com/repos/{GITHUB_OWNER}/"
+        f"{GITHUB_REPO}/contents/{remote_path}"
+    )
+
+    last_error = "unknown error"
+    with _PUSH_LOCK:
+        for attempt in range(_PUSH_MAX_ATTEMPTS):
+            try:
+                remote_text = fetch_remote_csv(
+                    remote_path, token=token,
+                    timeout=_PUSH_TIMEOUT_SECS,
+                )
+            except Exception:
+                remote_text = None
+            if remote_text is not None and covers(
+                local_text, remote_text
+            ):
+                return True, "already up to date on GitHub"
+
+            merged = merge_texts(local_text, remote_text or "")
+
+            status, current = _http_get_json(
+                contents_url, token=token,
+                timeout=_PUSH_TIMEOUT_SECS,
+            )
+            sha = None
+            if status == 200 and current:
+                sha = current.get("sha")
+            elif status not in (200, 404):
+                last_error = f"GitHub read failed (HTTP {status})"
+                if attempt < _PUSH_MAX_ATTEMPTS - 1:
+                    time.sleep(_PUSH_BACKOFF_SECS[attempt])
+                    continue
+                return False, last_error
+
+            payload = {
+                "message": message or f"File update: {remote_path}",
+                "content": base64.b64encode(
+                    merged.encode("utf-8")
+                ).decode("ascii"),
+                "branch": GITHUB_REF,
+            }
+            if sha:
+                payload["sha"] = sha
+            status, _ = _http_put_json(
+                contents_url, payload, token,
+                timeout=_PUSH_TIMEOUT_SECS,
+            )
+            if status not in (200, 201):
+                last_error = f"GitHub write failed (HTTP {status})"
+                if attempt < _PUSH_MAX_ATTEMPTS - 1:
+                    time.sleep(_PUSH_BACKOFF_SECS[attempt])
+                    continue
+                return False, last_error
+
+            # VERIFY: re-fetch and confirm the merged content is
+            # in the repo before reporting success.
+            try:
+                check_text = fetch_remote_csv(
+                    remote_path, token=token,
+                    timeout=_PUSH_TIMEOUT_SECS,
+                )
+            except Exception:
+                check_text = None
+            if check_text is not None and covers(merged, check_text):
+                return True, "pushed to GitHub (verified)"
+            last_error = (
+                "GitHub write not confirmed on re-read "
+                f"(HTTP {status} but content missing)"
+            )
+            if attempt < _PUSH_MAX_ATTEMPTS - 1:
+                time.sleep(_PUSH_BACKOFF_SECS[attempt])
+                continue
+            return False, last_error
+    return False, f"GitHub write failed after retry: {last_error}"
+
+
+# ============================================================
 # ONE-SHOT: sync both towers' logs (called once per process)
 # ============================================================
 
