@@ -691,6 +691,91 @@ stop above the Asia high at 27,689.4), not the 26,964 day low
 extreme, so reaching the day low needs a skip-to-major-level
 rule if Andy wants it.
 
+## 5M entry trigger — first 5M rejection at the armed level (added 2026-12-04)
+
+The city was still missing the moves: it shorted at 27,035,
+~620 pts below the top (Andy 2026-12-04: "Right now it's still
+missing any of the moves"). Cause was confirmation lag — the
+rejection setup waited for the 15M close back + displacement,
+which only arrives after price has left the level (replay fired
+12:15 at 27,501.7; live fired 15:14 at 27,035). The fix moves
+the TRIGGER down a timeframe while the plan stays armed on the
+higher ones. `agents/setup_engine.py` (same code in
+`xauusd/agents/`): `detect_5m_rejection_setup()` and the 5M
+retest leg of `detect_break_retest_setup()`:
+
+- **Arming is unchanged.** The plan is pre-decided at the level
+  (level + direction + daily bias) with 4H/1H/15M agreement.
+  The 15M stays as the strength confirmation for ARMING the
+  plan — including the FVG leg (the freshest FVG in the trade
+  direction must sit on the far side of the rejection) — it
+  stops being the TRIGGER.
+- **The trigger is the first 5M rejection at the armed level:**
+  a 5M candle that sweeps the level and closes back, or prints
+  displacement in the trade direction. Only plans price is AT
+  or APPROACHING fire (that is the staleness guard). The trigger
+  stays live for `FIVE_MIN_TRIGGER_LOOKBACK = 3` closed 5M
+  candles (15 minutes — the live engine evaluates about every
+  15 minutes on watch visits). 5M is entry timing only (Andy's
+  timeframe rule). Applies to both entry modes at armed levels:
+  rejection setups and break-retest setups (for break-retest
+  the break is still read on 15M; only the retest is timed
+  on 5M, and the break may be the latest 15M candle). The
+  15M rejection / break-retest paths stay as fallbacks for
+  rejections the 5M trigger misses. The trend branch, the
+  key-level proximity guard and the 15-minute post-open settle
+  window are unchanged — a 5M trigger inside the settle window
+  still waits. Stops are unchanged (beyond the level); targets
+  use the live level-based rule. The setup result carries
+  `trigger_timeframe` ("5M" / "15M" / None for trend setups)
+  so entries can be measured against their levels.
+- **No skip-to-major-level logic.** The ideal trade's TARGET
+  (26,964) is a separate Saturday decision: a short at 27,656
+  targets the in-session Asia low 27,538.8, not the day low.
+  This build fixes the ENTRY only.
+
+Replays (real OANDA candles, 4 Dec 2026): the morning's first
+5M short fires 10:05 — Session High 27,594.8, entry 27,556.5,
+stop 27,641.25, target 27,489.35 (R 0.79) — a false start, it
+stops out when price makes 27,688 at 11:15. The top rejection
+fires 11:40 — 1H Bullish FVG (IFVG) 27,639.15, entry 27,584.7,
+stop 27,697.4, target 27,507.45 (NYPM KZ low, R 0.69) — 83 pts
+better and 35 minutes earlier than the old 12:15 entry
+(27,500.3), 71 pts below Andy's ideal 27,656. The Asia low
+27,538.8 was skipped as the target because it sits only 45.9
+pts below the entry — under the 50-pt minimum target distance.
+The 00:41 DEMO-003 long still WAITs (a 5M rejection long
+formed but the settle window held it — 11 minutes after the
+New York open). Gold DEMO-003's control still forms as an
+FVG_RETEST LONG (entry 3,757.56, stop 3,749.025, target
+3,778.105, R 2.41); the +3R → −1R outcome change is from the
+level-targets build, not this one.
+
+Backtest (7-day one-open-trade walk, 27 Nov–4 Dec 2026,
+level-based targets throughout). 5M cadence (the trigger as
+designed): Nasdaq 51 closed, 27W/24L, +8.58R, +0.17R
+expectancy, median win 0.84R, median entry-to-level 34.7 pts,
+false-start rate 47.1%; gold 43 closed, 24W/19L, +12.29R,
++0.29R expectancy, median win 0.91R, median entry-to-level
+7.08, false-start rate 44.2%; combined 94 closed, 51W/43L,
+**+20.87R, +0.22R expectancy**, zero re-fires. 15M cadence
+(the live deployment cadence): combined 80 closed, 36W/44L,
++18.11R, +0.23R expectancy. Old trigger at the same 5M
+cadence: combined 61 closed, 38W/23L, +21.83R, +0.36R
+expectancy, median entry-to-level 89.3 pts Nasdaq / 14.33
+gold. Entries are measurably closer with the 5M trigger —
+Nasdaq 34.7 vs 89.3 pts (5M-triggered subset 29.8), gold 7.08
+vs 14.33 (subset 4.98) — about 2–3× closer. Honest trade-off:
+total R is flat vs the old trigger (+20.87R vs +21.83R) and
+expectancy per trade is lower (+0.22 vs +0.36), because the
+faster trigger takes more trades (94 vs 61) at a lower win
+rate (54% vs 62%) — the extra false starts (47%/44% vs
+37%/38%) roughly eat the earlier entries' edge. The 5M-
+triggered trades themselves are profitable on both towers
+(Nasdaq +9.65R, gold +12.72R). The gain is entry quality —
+entries at the level instead of 150–600 pts late — not P&L.
+Push gate passed (not losing; entries measurably closer).
+
 ## NEWS — high-impact economic calendar (display only, added 2026-12-04)
 
 A collapsed **OPEN NEWS · HIGH-IMPACT EVENTS** dropdown sits directly
