@@ -458,6 +458,63 @@ no rule — it only shows what the city already computes:
   highs/lows and previous day/week highs/lows above and below
   price (3 each), the levels price could run to and sweep.
 
+## Key-level guard, rejection setups, settle window (added 2026-12-04)
+
+After Nasdaq DEMO-003 (a long taken 2026-12-04 00:41 right into
+the London high and a confirmed 1H double top, which then dumped
+~365 points), the levels Key Zones already computed are now wired
+into the trading path — reused, not duplicated — in
+`agents/setup_engine.py` (same code in `xauusd/agents/`):
+
+- **Key-level proximity guard.** A trend long does not form if
+  its entry sits within **100 points** (Nasdaq; **15** on gold,
+  same relative size) below a known resistance level — killzone
+  highs, PDH, double-top level, VAH/POC, pivots, session/HTF
+  swing levels — and a trend short mirrors it against support.
+  The setup stays `WAIT`ing (`KEY_LEVEL_GUARD`) unless price has
+  closed through the level and retested it as support/resistance
+  (break-and-retest exception). The threshold is the named
+  constant `KEY_LEVEL_GUARD_POINTS`, easy to tune. The guard is a
+  WAIT on setup formation, not a veto — the double-top/bottom
+  soft-warning rule is untouched (still an abstention only).
+- **Rejection-at-a-high/low setups.** A sweep of a known high
+  (or low) + the most recent closed 15M candle closing back
+  below (above) it on a displacement candle + a fresh FVG in the
+  trade's direction = `REJECTION_SHORT` / `REJECTION_LONG`, with
+  its own label in the demo log and dashboard. The sweep must be
+  within the last 4 closed candles. It is allowed even while
+  4H/1H are still aligned the other way — the rejection is the
+  evidence they have not caught up with — so it bypasses the
+  hard trend gate in `agents/final_decision.py` (recorded on the
+  trade as `bypassed_for_rejection`); the entry validator and
+  Risk Vault still apply. The stop is the sweep extreme beyond
+  the level. A confirmed double bottom arguing against a new
+  short (or double top against a new long) downgrades the setup
+  to GOOD quality instead of blocking it — abstention, not a
+  block, same as the double-top rule.
+- **Post-open settle window.** No new trade in the first
+  **15 minutes** after a session open (Asia 09:00, London 18:00,
+  New York 00:30 Brisbane). A setup that would have formed stays
+  `WAIT`ing (`SESSION_OPEN_SETTLE`). This is a timing pause in
+  the deterministic chain (`build_setup`), not a directional
+  veto; the session-open extra-weight rule in the
+  indicators/council is untouched.
+- **Stale-confirmation fix (correctness, not a strategy
+  change).** Confirmations now pick the **freshest** matching
+  signal in the window (`last_matching`), not the oldest
+  (`first_matching`). DEMO-003 had been "confirmed" by signals
+  from 1 Dec, ~51 hours old, while the fresh NY-open sweep was
+  never selected. The ≥2-of-3 confirmation rule and the
+  12-candle key-level lookback are unchanged.
+
+Replay-verified 2026-12-04 on real OANDA candles: DEMO-003's
+long now WAITs (guard); the midday rejection short fires at
+12:15 (entry ~27,501.7, stop 27,689.4 above the sweep high,
+target toward 27,217.45); the gold DEMO-003 liquidity-sweep
+long still forms unchanged (entry 3,742.35, stop 3,735.30,
+target 3,763.50); a trade 11 minutes after a session open
+WAITs under the settle window.
+
 ## NEWS — high-impact economic calendar (display only, added 2026-12-04)
 
 A collapsed **OPEN NEWS · HIGH-IMPACT EVENTS** dropdown sits directly
