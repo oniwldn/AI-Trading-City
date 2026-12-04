@@ -3944,6 +3944,27 @@ def render_tower(cfg):
                 return "INSIDE"
             return f"{min(abs(_kz_price - _lo), abs(_kz_price - _hi)):,.1f}"
 
+        # --- Armed plans (Andy 2026-12-04): trades pre-decided at
+        # key levels — the city thinks ahead, the trigger is price
+        # arriving at the zone. Not limit orders.
+        _armed = setup.get("armed_plans") or []
+        if _armed:
+            st.write("**Armed plans — trades the city has pre-planned at key levels**")
+            _armed_rows = []
+            for _p in _armed:
+                _armed_rows.append({
+                    "Level": _p.get("name") or "—",
+                    "Price": f"{_p['price']:,.1f}" if isinstance(_p.get("price"), (int, float)) else "—",
+                    "Direction": _p.get("direction") or "—",
+                    "Trigger": _p.get("trigger") or "—",
+                    "Distance": f"{_p['distance']:,.1f}" if isinstance(_p.get("distance"), (int, float)) else "—",
+                    "Status": _p.get("status") or "—",
+                    "With bias": "YES" if _p.get("with_bias") is True else ("NO" if _p.get("with_bias") is False else "—"),
+                })
+            st.dataframe(_armed_rows, use_container_width=True, hide_index=True)
+            _bias = setup.get("daily_bias") or {}
+            st.caption(f"Daily bias: {_bias.get('direction') or '—'} ({_bias.get('confidence') or '—'}) — {_bias.get('reason') or ''}")
+
         # --- Fair Value Gaps, 1H and 4H (Nephew_Sam_ style) ---
         st.write("**Fair Value Gaps — 1H / 4H (most recent 3 open or inverted per timeframe)**")
         st.caption(
