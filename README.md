@@ -54,7 +54,8 @@ in any copies or substantial portions.
   seventh agent is Indicators (Andy's EMA cloud trend vote, with extra
   weight during session opens) — see [Indicators](#indicators--andys-aids-ema-cloud--volume-profile--killzones--pivots).
 - **Risk** (`risk/`) — simulated $100,000 account, 1% risk per trade,
-  3R targets, US100 price-unit position sizing (1 unit = $1 per point,
+  level-based targets (3R only as a fallback — see "Level-based
+  targets" below), US100 price-unit position sizing (1 unit = $1 per point,
   demo units — not CFD units or futures contracts; 1 NQ contract =
   $20/point).
 - **Dashboard** (`app.py`, Streamlit, "Mordor V3") — a 3D city visualisation
@@ -389,7 +390,7 @@ them in an **INDICATORS** panel plus on the trade chart:
   shows each session's range too, like his chart's session table.
   Killzone highs/lows are **liquidity targets**, listed
   nearest-first in the panel; the two nearest are drawn on the chart.
-- **Daily Pivots — key levels AND targets.** Classic pivots (PP, R1,
+- **Daily Pivots — key levels (not targets since 2026-12-04).** Classic pivots (PP, R1,
   R2, S1, S2) from the prior completed daily candle, drawn on the
   chart and listed as key levels. **Previous day/week highs and lows
   (PDH / PDL / PWH / PWL)** are computed the same way and used the
@@ -617,6 +618,79 @@ lost (−1R each, n=4, too small to judge); `COUNTER_BIAS` and
 `LOW_CONFLUENCE` never fired in 1,978 evaluations (both are
 safety nets, not live gates, in this data).
 
+## Level-based targets — significant levels only (added 2026-12-04)
+
+The take-profit is the next SIGNIFICANT key level in the
+direction of the trade, not a mechanical 3R (Andy 2026-12-04:
+the DEMO-004 target 26,630 was a big ask after the move had
+already happened — it was entry minus 3× the stop, not a
+level). `agents/entry_validator.py: select_level_target()`
+(same code in `xauusd/agents/`):
+
+- **Significant levels only.** Targets are supply/demand zones
+  (near edge), swing highs/lows, session highs/lows, daily
+  highs/lows (PDH/PDL), weekly highs/lows (PWH/PWL), and
+  double-top/double-bottom patterns. The nearest one beyond
+  entry is the target.
+- **FVGs are resistance areas only.** An FVG is an area where
+  price meets resistance — never a destination to aim at, so no
+  FVG (open or inverted) is ever a target, in either direction.
+  FVGs keep their existing roles as strength confirmation (for
+  example the rejection setup's FVG leg). Pivots and POC/VAH/VAL
+  are waypoints, not destinations, and are excluded too. They
+  all stay in the level set for the guard, armed plans and
+  display — only target selection excludes them.
+- **Minimum target distance.** A level must sit at least
+  0.5× the guard distance from entry to be a target (50 pts
+  Nasdaq / 7.5 pts gold), so a level 1–2 pts from entry can
+  never be one. In-session killzone extremes within guard
+  distance of the entry are also excluded (they are where price
+  already is, not a destination).
+- **3R fallback.** When no significant level lies in the
+  trade's direction within 10× the guard distance (1,000 pts
+  Nasdaq / 150 pts gold), the target falls back to the old
+  mechanical 3R. Stops are unchanged, position sizing is
+  unchanged (1% risk), and already-open trades keep their
+  recorded targets — the rule applies to new trades only.
+  `risk_reward` is stored as the actual level-based R, so the
+  demo close logic pays the real R instead of assuming 3.0.
+  No minimum-R gate was added — a late entry honestly produces
+  a poor level-based R (DEMO-004's would be ~0.5R), and that is
+  reported for the Saturday review, not hidden.
+
+First version ("nearest key level", same day) was built,
+verified and HELD, not pushed: it made the city a
+micro-scalper (7-day walk 76 closed, 68W/8L, +5.19R, but
+median win 0.10R Nasdaq / 0.11R gold, 66 of 68 wins under 1R,
+several 0.00–0.01R wins on targets 1–2 pts from entry, 77
+trades/week vs 21 with 3R) and the ideal-trade replay proved
+the mismatch — a short at 27,656 targeted a 1H FVG at
+27,557.35, not the 26,964 low.
+
+Backtest (7-day one-open-trade walk, 27 Nov–4 Dec 2026, same
+method): Nasdaq 20 closed, 12W/8L, 60.0% win rate, +9.18R,
++0.46R expectancy, median win 0.90R, zero near-zero wins;
+gold 24 trades (23 closed), 11W/12L, 47.8%, +7.62R, +0.33R
+expectancy, median win 0.74R, zero near-zero wins; combined
+43 closed, 23W/20L, **+16.80R, +0.39R expectancy**. Zero 3R
+fallbacks — every trade found a significant level. Trade count
+(44/week vs 21 with 3R) is higher because level targets close
+sooner than 3R targets — the R distribution shows real moves,
+not scalps. Replays: DEMO-004 targets the LNDN KZ low
+26,971.55 (R 0.49); gold DEMO-005 targets the LNDN KZ low
+3,647.81 (R 0.92); gold DEMO-003's control target is 3,778.105
+(LNDN KZ high, R 5.99) — never reached (max high 3,772.08),
+so it would have stopped out at −1R instead of the live +3R
+win; level targets cut both ways. Open questions for
+Saturday: an FVG sat between entry and target on 23 of 44
+trades (12W/10L, +4.81R combined) — no evidence it needs a
+rule, reported not guessed. And the ideal trade (short 27,656)
+now targets the in-session Asia low 27,538.8 (R ~3.5 with the
+stop above the Asia high at 27,689.4), not the 26,964 day low
+— "nearest significant level" still picks the closest session
+extreme, so reaching the day low needs a skip-to-major-level
+rule if Andy wants it.
+
 ## NEWS — high-impact economic calendar (display only, added 2026-12-04)
 
 A collapsed **OPEN NEWS · HIGH-IMPACT EVENTS** dropdown sits directly
@@ -804,7 +878,7 @@ Rules:
   one is open, and the same plan is not re-recorded within 60 minutes
   (the dashboard re-runs the script on every refresh).
 - An open trade closes when the current bid reaches its target
-  (`CLOSED_WIN`, +risk-reward R, usually +3R) or its stop (`CLOSED_LOSS`,
+  (`CLOSED_WIN`, +risk-reward R — the level-based R, no longer always +3R) or its stop (`CLOSED_LOSS`,
   −1R). Outcomes use the bid price only — candle high/low tracking is a
   Stage 2 improvement.
 - `source` is `SIMULATED` (fixed simulated candles), `LIVE_OANDA_US100`
