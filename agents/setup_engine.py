@@ -125,6 +125,20 @@ SETTLE_WINDOW_MINUTES = 15
 # level swept hours ago and already rejected is not a fresh setup.
 REJECTION_SWEEP_LOOKBACK = 4
 
+# 5M ENTRY TRIGGER (Andy 2026-12-04, faster entries): the entry
+# trigger is the FIRST 5M rejection at a pre-planned armed level —
+# a 5M candle that sweeps the level and closes back, or prints
+# displacement in the trade direction. The 15M stays as the
+# strength confirmation for ARMING the plan; it stops being the
+# trigger. 5M is entry timing only (Andy's timeframe rule).
+# The trigger stays live for this many closed 5M candles: the
+# live engine evaluates about every 15 minutes (watch visits),
+# so a rejection must survive until the next evaluation. 3 bars
+# = 15 minutes. The armed plan's AT_ZONE / APPROACHING status
+# (price still at the level now) is the staleness guard — a
+# rejection whose level price has since run away cannot fire.
+FIVE_MIN_TRIGGER_LOOKBACK = 3
+
 
 # ============================================================
 # SAFE HELPERS
@@ -1725,19 +1739,20 @@ def check_key_level_guard(
 
 
 def _closed_candles(
-    candles_15m,
+    candles,
     snapshot,
+    bar_minutes=15,
 ):
-    """15M candles with the in-progress bar removed.
+    """Candles with the in-progress bar removed.
 
     A rejection needs a CLOSED candle (a close back below/above a
     level is only a rejection once the bar closes). The last bar in
-    the snapshot is in progress while its start + 15 min is after
-    the snapshot time; if the snapshot time is missing, assume it
-    is in progress and drop it (the safe choice).
+    the snapshot is in progress while its start + bar_minutes is
+    after the snapshot time; if the snapshot time is missing, assume
+    it is in progress and drop it (the safe choice).
     """
 
-    if not candles_15m:
+    if not candles:
         return []
 
     now = None
@@ -1749,19 +1764,19 @@ def _closed_candles(
         )
 
     if now is None:
-        return list(candles_15m[:-1])
+        return list(candles[:-1])
 
     last_start = parse_candle_time(
-        candles_15m[-1].get("time")
+        candles[-1].get("time")
     )
 
     if last_start is None:
-        return list(candles_15m[:-1])
+        return list(candles[:-1])
 
-    if now < last_start + timedelta(minutes=15):
-        return list(candles_15m[:-1])
+    if now < last_start + timedelta(minutes=bar_minutes):
+        return list(candles[:-1])
 
-    return list(candles_15m)
+    return list(candles)
 
 
 def detect_rejection_setup(
@@ -1978,6 +1993,285 @@ def detect_rejection_setup(
         "displacement": displacement,
         "fvg": fvg,
         "opposing_pattern": opposing_pattern,
+    }
+
+
+def _five_minute_rejection(closed_5m, edge, direction, buffer=0.0):
+    """First 5M rejection of a level (Andy 2026-12-04, faster entries).
+
+    Scans the last FIVE_MIN_TRIGGER_LOOKBACK closed 5M candles,
+    oldest first, for the first candle that rejects the level:
+
+    SHORT: the candle sweeps above the level and closes back
+    below it, OR prints bearish displacement while touching the
+    level and closing back on the trade side of it.
+    LONG: mirror image.
+
+    `buffer` widens the touch: 0 for a rejection off a level, the
+    zone buffer for a break-retest (the retest candle only needs
+    to touch the level, within tolerance).
+
+    Returns (trigger_candle, sweep_extreme, displacement, via) —
+    via is "SWEEP_CLOSE_BACK" or "DISPLACEMENT" — or
+    (None, None, None, None) when no 5M candle in the window
+    rejects the level. sweep_extreme is the trigger candle's far
+    extreme (the stop invalidation); displacement is None for a
+    clean sweep+close-back with no displacement candle.
+    """
+
+    if len(closed_5m) < 2:
+        return None, None, None, None
+
+    moves = {}
+
+    for move in analyze_displacement(closed_5m):
+
+        if not isinstance(move, dict):
+            continue
+
+        moves[move.get("candle")] = move
+
+    window = closed_5m[-FIVE_MIN_TRIGGER_LOOKBACK:]
+
+    for j, candle in enumerate(window):
+
+        idx = len(closed_5m) - len(window) + j + 1
+
+        high = safe_float(candle.get("high"))
+        low = safe_float(candle.get("low"))
+        close = safe_float(candle.get("close"))
+
+        if close is None:
+            continue
+
+        move = moves.get(idx)
+
+        disp_type = (
+            "BEARISH_DISPLACEMENT"
+            if direction == "SHORT"
+            else "BULLISH_DISPLACEMENT"
+        )
+
+        displacement = (
+            move
+            if isinstance(move, dict)
+            and move.get("type") == disp_type
+            else None
+        )
+
+        if direction == "SHORT":
+
+            if high is not None and high > edge and close < edge:
+                return candle, high, displacement, "SWEEP_CLOSE_BACK"
+
+            if (
+                displacement is not None
+                and high is not None
+                and close < edge + buffer
+                and high >= edge - buffer
+            ):
+                return candle, high, displacement, "DISPLACEMENT"
+
+        else:
+
+            if low is not None and low < edge and close > edge:
+                return candle, low, displacement, "SWEEP_CLOSE_BACK"
+
+            if (
+                displacement is not None
+                and low is not None
+                and close > edge - buffer
+                and low <= edge + buffer
+            ):
+                return candle, low, displacement, "DISPLACEMENT"
+
+    return None, None, None, None
+
+
+def detect_5m_rejection_setup(
+    closed_5m,
+    armed_plans,
+    confirmations,
+    patterns,
+):
+    """5M entry trigger at a pre-planned armed level (Andy 2026-12-04).
+
+    The plan is already armed — the level, the direction to look
+    for, and the daily bias were decided ahead of time. The entry
+    fires on the FIRST 5M rejection at that level instead of
+    waiting for the 15M close back + displacement, which only
+    arrives after price has left the level (the 12:15 rejection
+    short entered at 27,501.7; live it entered at 27,035 — the
+    top was 27,656).
+
+    Only plans price is AT or APPROACHING fire: the level must
+    still be the live level now — that is the staleness guard
+    for the lookback window. The 15M strength confirmation
+    survives as the FVG leg — the freshest FVG in the trade
+    direction must sit on the far side of the rejection, same
+    as the 15M rejection setup, judged at the trigger candle's
+    close. The opposing double pattern is the same abstention,
+    not a block.
+
+    Returns the same dict shape as detect_rejection_setup, plus
+    "trigger_timeframe": "5M" and "trigger_via" — or None.
+    """
+
+    if len(closed_5m) < 2 or not armed_plans:
+        return None
+
+    candidates = []
+
+    for plan in armed_plans:
+
+        if plan.get("status") not in ("AT_ZONE", "APPROACHING"):
+            continue
+
+        direction = plan.get("direction")
+
+        if direction not in ("LONG", "SHORT"):
+            continue
+
+        # Far edge of the level: for a zone / FVG the far edge
+        # (high for a short, low for a long); for a line level
+        # the line itself.
+        if direction == "SHORT":
+            edge = (
+                safe_float(plan.get("high"))
+                or safe_float(plan.get("price"))
+            )
+        else:
+            edge = (
+                safe_float(plan.get("low"))
+                or safe_float(plan.get("price"))
+            )
+
+        if edge is None:
+            continue
+
+        trigger, sweep_extreme, displacement, via = (
+            _five_minute_rejection(closed_5m, edge, direction)
+        )
+
+        if trigger is None:
+            continue
+
+        candidates.append(
+            (plan, edge, trigger, sweep_extreme, displacement, via)
+        )
+
+    if not candidates:
+        return None
+
+    # Mirror the 15M detector: SHORT takes the HIGHEST swept
+    # level, LONG the LOWEST — the level price is rejecting
+    # from now. If both directions rejected on the same 5M
+    # window, the most recent trigger candle wins; a tie goes
+    # to the rejection that closed closest to its level.
+    by_direction = {}
+
+    for direction in ("SHORT", "LONG"):
+
+        same = [
+            c for c in candidates
+            if c[0]["direction"] == direction
+        ]
+
+        if not same:
+            continue
+
+        if direction == "SHORT":
+            by_direction[direction] = max(same, key=lambda c: c[1])
+        else:
+            by_direction[direction] = min(same, key=lambda c: c[1])
+
+    if len(by_direction) == 1:
+        plan, edge, trigger, sweep_extreme, displacement, via = (
+            next(iter(by_direction.values()))
+        )
+    else:
+        plan, edge, trigger, sweep_extreme, displacement, via = (
+            max(
+                by_direction.values(),
+                key=lambda c: (
+                    c[2].get("time") or "",
+                    -abs(
+                        (safe_float(c[2].get("close")) or 0.0)
+                        - c[1]
+                    ),
+                ),
+            )
+        )
+
+    direction = plan["direction"]
+    trigger_close = safe_float(trigger.get("close"))
+
+    if trigger_close is None:
+        return None
+
+    # FVG: the freshest FVG in the direction of the trade must sit
+    # on the far side of the rejection — same 15M strength leg as
+    # the 15M rejection setup, judged at the trigger candle's
+    # close (the price that actually rejected).
+    fvg = (confirmations or {}).get(
+        "bearish_fvg" if direction == "SHORT" else "bullish_fvg"
+    )
+
+    if not isinstance(fvg, dict):
+        return None
+
+    if direction == "SHORT":
+
+        fvg_low = safe_float(fvg.get("lower_bound"))
+
+        if fvg_low is None or fvg_low <= trigger_close:
+            return None
+
+    else:
+
+        fvg_high = safe_float(fvg.get("upper_bound"))
+
+        if fvg_high is None or fvg_high >= trigger_close:
+            return None
+
+    # Opposing double pattern: abstention, not a block — same as
+    # the 15M detector.
+    opposing_pattern = None
+
+    if isinstance(patterns, dict):
+
+        opposing = patterns.get(
+            "bottom" if direction == "SHORT" else "top"
+        )
+
+        if isinstance(opposing, dict) and opposing.get("level") is not None:
+
+            if opposing.get("status") in ("FORMING", "CONFIRMED"):
+
+                opposing_pattern = {
+                    "kind": opposing.get("kind"),
+                    "level": opposing.get("level"),
+                    "status": opposing.get("status"),
+                }
+
+    return {
+        "direction": direction,
+        "setup_type": (
+            "REJECTION_SHORT"
+            if direction == "SHORT"
+            else "REJECTION_LONG"
+        ),
+        "level_name": plan.get("name"),
+        "level_price": edge,
+        "level_kind": plan.get("kind"),
+        "sweep_extreme": sweep_extreme,
+        "rejection_close": trigger_close,
+        "rejection_time": trigger.get("time"),
+        "displacement": displacement,
+        "fvg": fvg,
+        "opposing_pattern": opposing_pattern,
+        "trigger_timeframe": "5M",
+        "trigger_via": via,
     }
 
 
@@ -2416,6 +2710,7 @@ def detect_break_retest_setup(
     htf_zones,
     confirmations,
     daily_bias,
+    retest_candles=None,
 ):
     """Break-and-retest entry, mode (b) (Andy 2026-12-04).
 
@@ -2426,6 +2721,17 @@ def detect_break_retest_setup(
     underneath. SHORT: mirror image. Direction must match the
     daily bias — a break-retest trades WITH the bias; the
     rejection setup is the only path that fires against it.
+
+    5M TRIGGER (Andy 2026-12-04, faster entries): when
+    `retest_candles` is given (closed 5M candles), the held and
+    break legs are still read on 15M — the break is the 15M
+    strength confirmation — but the RETEST is timed on 5M: the
+    first 5M candle that rejects the level (sweep + close back,
+    or displacement in the break direction) fires the entry. The
+    break may be the latest 15M candle in that case (the retest
+    can print inside the same 15M bar), and the 15M close /
+    displacement gates on the retest candle are skipped — the 5M
+    retest candle itself must close in the break direction.
 
     Returns a dict like detect_rejection_setup, or None.
     """
@@ -2455,36 +2761,41 @@ def detect_break_retest_setup(
     ):
         return None
 
-    # The retest candle must close in the break direction.
-    if direction == "LONG" and latest_close <= latest_open:
-        return None
-
-    if direction == "SHORT" and latest_close >= latest_open:
-        return None
-
-    # Displacement must be ON the retest candle itself.
+    # The retest candle must close in the break direction, and
+    # displacement must be ON the retest candle itself. Both
+    # gates are 15M gates — they apply to the 15M path only.
+    # On the 5M path the retest candle is a 5M candle: it must
+    # close in the break direction, checked per candidate below.
     displacement = None
 
-    for move in analyze_displacement(closed_candles):
+    if retest_candles is None:
 
-        if not isinstance(move, dict):
-            continue
+        if direction == "LONG" and latest_close <= latest_open:
+            return None
 
-        if (
-            move.get("type")
-            == (
-                "BULLISH_DISPLACEMENT"
-                if direction == "LONG"
-                else "BEARISH_DISPLACEMENT"
-            )
-            and move.get("candle") == len(closed_candles)
-        ):
+        if direction == "SHORT" and latest_close >= latest_open:
+            return None
 
-            displacement = move
-            break
+        for move in analyze_displacement(closed_candles):
 
-    if displacement is None:
-        return None
+            if not isinstance(move, dict):
+                continue
+
+            if (
+                move.get("type")
+                == (
+                    "BULLISH_DISPLACEMENT"
+                    if direction == "LONG"
+                    else "BEARISH_DISPLACEMENT"
+                )
+                and move.get("candle") == len(closed_candles)
+            ):
+
+                displacement = move
+                break
+
+        if displacement is None:
+            return None
 
     # FVG in the trade direction on the trade side of price.
     fvg = (confirmations or {}).get(
@@ -2641,44 +2952,80 @@ def detect_break_retest_setup(
         if held_idx >= break_idx:
             continue
 
-        # The break must come before the retest: the latest
-        # candle IS the retest, so the break must be an earlier
-        # candle in the window.
-        if break_idx >= len(window) - 1:
+        # The break must come before the retest: on the 15M path
+        # the latest candle IS the retest, so the break must be
+        # an earlier candle in the window. On the 5M path the
+        # retest prints on 5M, so the break may be the latest
+        # 15M candle (the retest can print inside the same
+        # 15M bar).
+        if retest_candles is None and break_idx >= len(window) - 1:
             continue
 
-        # (iii) RETEST: the latest candle's range touched the
-        # level and it closed on the trade side of it.
-        if direction == "LONG":
+        # (iii) RETEST: the level held on the retest candle.
+        retest_close = latest_close
+        retest_time = latest.get("time")
+        retest_displacement = displacement
+        retest_via = None
 
-            if not (
-                latest_low <= level_price + ZONE_BUFFER
-                and latest_close >= level_price - ZONE_BUFFER
-            ):
-                continue
+        if retest_candles is None:
+
+            if direction == "LONG":
+
+                if not (
+                    latest_low <= level_price + ZONE_BUFFER
+                    and latest_close >= level_price - ZONE_BUFFER
+                ):
+                    continue
+
+            else:
+
+                if not (
+                    latest_high >= level_price - ZONE_BUFFER
+                    and latest_close <= level_price + ZONE_BUFFER
+                ):
+                    continue
 
         else:
 
-            if not (
-                latest_high >= level_price - ZONE_BUFFER
-                and latest_close <= level_price + ZONE_BUFFER
-            ):
+            trigger, _sweep, retest_displacement, retest_via = (
+                _five_minute_rejection(
+                    retest_candles,
+                    level_price,
+                    direction,
+                    buffer=ZONE_BUFFER,
+                )
+            )
+
+            if trigger is None:
+                continue
+
+            retest_close = safe_float(trigger.get("close"))
+            retest_time = trigger.get("time")
+
+            if retest_close is None:
                 continue
 
         # Nearest broken level to price wins — the level being
         # retested now.
-        distance = abs(latest_close - level_price)
+        distance = abs(retest_close - level_price)
 
         if best is None or distance < best[0]:
             best = (
                 distance, candidate, level_price,
                 break_idx, held_idx,
+                retest_close, retest_time,
+                retest_displacement, retest_via,
             )
 
     if best is None:
         return None
 
-    _, level, level_price, break_idx, held_idx = best
+    (
+        _,
+        level, level_price, break_idx, held_idx,
+        retest_close, retest_time,
+        retest_displacement, retest_via,
+    ) = best
 
     return {
         "direction": direction,
@@ -2691,16 +3038,19 @@ def detect_break_retest_setup(
         "level_price": level_price,
         "level_kind": level["kind"],
         "zone_tests": level.get("zone_tests"),
-        "displacement": displacement,
+        "displacement": retest_displacement,
         "fvg": fvg,
-        "rejection_close": latest_close,
-        "rejection_time": latest.get("time"),
+        "rejection_close": retest_close,
+        "rejection_time": retest_time,
         # The bars that make the setup auditable: the level was
-        # HELD here, BROKEN here, and the latest candle is the
-        # retest. window is closed_candles[-REACTION_LOOKBACK:].
+        # HELD here, BROKEN here, and the retest candle is the
+        # 5M trigger (or the latest 15M candle on the 15M path).
+        # window is closed_candles[-REACTION_LOOKBACK:].
         "held_bar_time": window[held_idx].get("time"),
         "break_bar_time": window[break_idx].get("time"),
-        "retest_bar_time": latest.get("time"),
+        "retest_bar_time": retest_time,
+        "trigger_timeframe": "5M" if retest_candles is not None else "15M",
+        "trigger_via": retest_via,
     }
 
 
@@ -3166,6 +3516,15 @@ def build_setup(
     closed_candles = _closed_candles(
         candles_15m,
         snapshot,
+    )
+
+    # 5M closed candles for the faster entry trigger (Andy
+    # 2026-12-04): the 5M is entry timing only, so the trigger
+    # reads the closed 5M bars, never the in-progress one.
+    closed_5m = _closed_candles(
+        snapshot.get("5M") or [],
+        snapshot,
+        bar_minutes=5,
     )
 
     # ========================================================
@@ -3750,6 +4109,85 @@ def build_setup(
         )
 
     # ========================================================
+    # 5M ENTRY TRIGGER — REJECTION (Andy 2026-12-04)
+    # ========================================================
+    #
+    # The faster entry: if no ordinary trend setup formed, check
+    # FIRST for a 5M rejection at a pre-planned armed level. The
+    # plan was armed ahead of time (level + direction + bias);
+    # the first 5M candle that rejects the level fires the entry
+    # instead of waiting for the 15M close back + displacement,
+    # which only arrives after price has left the level. The 15M
+    # rejection below stays as the fallback for rejections the
+    # 5M trigger misses. Same confluence read, same bypass.
+
+    if action != "READY_FOR_ENTRY_VALIDATION":
+
+        rejection = detect_5m_rejection_setup(
+            closed_5m,
+            armed_plans,
+            confirmations,
+            display_indicators.get("patterns") or {},
+        )
+
+        if rejection is not None:
+
+            rejection_quality = _confluence_quality(
+                (
+                    "GOOD"
+                    if rejection["opposing_pattern"] is not None
+                    else "HIGH"
+                ),
+                None,
+                _ema_against(rejection["direction"], ema_state),
+                _volume_overlaps(
+                    {"price": rejection["level_price"]},
+                    volume_cluster,
+                ),
+                True,
+                apply_trend_penalty=False,
+            )
+
+            if rejection_quality != "LOW":
+
+                direction = rejection["direction"]
+
+                setup_type = rejection["setup_type"]
+
+                setup_quality = rejection_quality
+
+                status = (
+                    "POTENTIAL_LONG_ENTRY"
+                    if direction == "LONG"
+                    else "POTENTIAL_SHORT_ENTRY"
+                )
+
+                action = "READY_FOR_ENTRY_VALIDATION"
+
+                selected_key_reaction = None
+
+                fvg_side = (
+                    "overhead"
+                    if direction == "SHORT"
+                    else "underneath"
+                )
+
+                disp = rejection.get("displacement") or {}
+
+                disp_text = (
+                    f"{disp.get('strength', '')} displacement, "
+                    if disp.get("strength")
+                    else ""
+                )
+
+                final_reason = (
+                    f"5M rejection of {rejection['level_name']} "
+                    f"{rejection['level_price']} — sweep, close back, "
+                    f"{disp_text}fresh "
+                    f"{rejection['fvg']['type']} {fvg_side}."
+                )
+
+    # ========================================================
     # REJECTION-AT-A-HIGH/LOW (fallback — Andy 2026-12-04)
     # ========================================================
     #
@@ -3839,6 +4277,79 @@ def build_setup(
     # break IS the trend change. The trend-gate bypass for it
     # lives in evaluate_final_decision, next to the rejection
     # bypass.
+
+    # ========================================================
+    # 5M ENTRY TRIGGER — BREAK-AND-RETEST (Andy 2026-12-04)
+    # ========================================================
+    #
+    # The faster entry for mode (b): the break is still read on
+    # 15M, but the retest is timed on 5M — the first 5M candle
+    # that rejects the broken level fires the entry. The 15M
+    # break-retest below stays as the fallback.
+
+    if action != "READY_FOR_ENTRY_VALIDATION":
+
+        break_retest = detect_break_retest_setup(
+            closed_candles,
+            trading_levels,
+            sd_zones,
+            htf_fvg_zones,
+            confirmations,
+            daily_bias,
+            retest_candles=closed_5m,
+        )
+
+        if break_retest is not None:
+
+            break_retest_quality = _confluence_quality(
+                (
+                    "HIGH"
+                    if _fvg_confirms(break_retest.get("fvg"))
+                    else "GOOD"
+                ),
+                break_retest.get("zone_tests"),
+                _ema_against(break_retest["direction"], ema_state),
+                _volume_overlaps(
+                    {"price": break_retest["level_price"]},
+                    volume_cluster,
+                ),
+                _fvg_confirms(break_retest.get("fvg")),
+                apply_trend_penalty=False,
+            )
+
+            if break_retest_quality != "LOW":
+
+                direction = break_retest["direction"]
+
+                setup_type = break_retest["setup_type"]
+
+                setup_quality = break_retest_quality
+
+                status = (
+                    "POTENTIAL_LONG_ENTRY"
+                    if direction == "LONG"
+                    else "POTENTIAL_SHORT_ENTRY"
+                )
+
+                action = "READY_FOR_ENTRY_VALIDATION"
+
+                selected_key_reaction = None
+
+                disp = break_retest.get("displacement") or {}
+
+                disp_text = (
+                    f"{disp.get('strength', '')} displacement."
+                    if disp.get("strength")
+                    else "5M retest rejection."
+                )
+
+                final_reason = (
+                    f"5M break-and-retest of "
+                    f"{break_retest['level_name']} "
+                    f"{break_retest['level_price']} — break, "
+                    f"retest held, "
+                    f"{disp_text}"
+                )
 
     if action != "READY_FOR_ENTRY_VALIDATION":
 
@@ -4157,6 +4668,15 @@ def build_setup(
 
         "break_retest":
             break_retest,
+
+        # Which timeframe fired the entry trigger: "5M" when the
+        # faster 5M trigger fired, "15M" for the 15M confirmation
+        # path, None for a trend setup (no rejection/break-retest
+        # trigger). Used by the dashboard and by backtests to
+        # measure how much closer 5M entries land to the level.
+        "trigger_timeframe":
+            (rejection or {}).get("trigger_timeframe")
+            or (break_retest or {}).get("trigger_timeframe"),
 
         "settle_window":
             settle_window,
