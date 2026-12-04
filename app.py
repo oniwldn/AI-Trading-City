@@ -1939,6 +1939,9 @@ def render_tower(cfg):
     <div id="vignette"></div>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+    <script>window.THREE||document.write('<script src="https://unpkg.com/three@0.160.0/build/three.min.js"><\/script>')</script>
+    <script>window.THREE||document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.min.js"><\/script>')</script>
+    <script>if(!window.THREE){var _mb=document.getElementById("marketBadge");if(_mb)_mb.textContent="3D SCENE OFFLINE \u2014 3D LIBRARY FAILED TO LOAD";}</script>
     <script>
     const DATA=__CITY_DATA__;
     const LIVE_TICK_URL=__LIVE_TICK_URL__;
@@ -1951,16 +1954,21 @@ def render_tower(cfg):
     // trading towers, the Eye and Mount Doom are in frame on first load.
     // Drag / scroll still zooms and orbits in from here; the wheel clamp
     // below (100–300) means this IS the farthest the camera can go.
-    const camera=new THREE.PerspectiveCamera(52,root.clientWidth/root.clientHeight,.1,900);
-    const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});
+    const _cw=root.clientWidth||1,_ch=root.clientHeight||1;
+    const camera=new THREE.PerspectiveCamera(52,_cw/_ch,.1,900);
+    let renderer;
+    try{renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:"high-performance"});}
+    catch(_e){try{renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:"default"});}catch(_e2){var _mb2=document.getElementById("marketBadge");if(_mb2)_mb2.textContent="3D SCENE OFFLINE \u2014 WEBGL UNAVAILABLE";throw _e2;}}
     renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.8));
-    renderer.setSize(root.clientWidth,root.clientHeight);
+    renderer.setSize(_cw,_ch);
     renderer.shadowMap.enabled=true;
     renderer.shadowMap.type=THREE.PCFSoftShadowMap;
     renderer.outputColorSpace=THREE.SRGBColorSpace;
     renderer.toneMapping=THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure=3.0;
     root.insertBefore(renderer.domElement,root.firstChild);
+    renderer.domElement.addEventListener("webglcontextlost",function(e){e.preventDefault();});
+    renderer.domElement.addEventListener("webglcontextrestored",function(){const w=root.clientWidth||1,h=root.clientHeight||1;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);});
 
     // ---- MORDOR SKY — blood moon + horizon glow (runtime canvas sprites, no assets) ----
     function glowSprite(inner,outer,size,opacity){
@@ -3341,9 +3349,9 @@ def render_tower(cfg):
     }
     animate();
 
-    window.addEventListener("resize",()=>{
-     const w=root.clientWidth,h=root.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);
-    });
+    function _resizeScene(){const w=root.clientWidth,h=root.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}
+    window.addEventListener("resize",_resizeScene);
+    if(window.ResizeObserver){new ResizeObserver(_resizeScene).observe(root);}
     </script>
     </body>
     </html>
