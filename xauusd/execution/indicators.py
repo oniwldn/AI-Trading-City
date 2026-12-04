@@ -372,6 +372,7 @@ def compute_volume_profile(candles_m15, now_brisbane):
     if len(day_rows) < 4:
         return {
             "poc": None, "vah": None, "val": None,
+            "top_lines": None,
             "method": None, "total_volume": 0.0, "bars": len(day_rows),
             "summary": "Volume profile unavailable — not enough of today's candles yet.",
         }
@@ -380,6 +381,7 @@ def compute_volume_profile(candles_m15, now_brisbane):
     if day_high <= day_low:
         return {
             "poc": None, "vah": None, "val": None,
+            "top_lines": None,
             "method": None, "total_volume": 0.0, "bars": len(day_rows),
             "summary": "Volume profile unavailable — no price range today yet.",
         }
@@ -407,6 +409,7 @@ def compute_volume_profile(candles_m15, now_brisbane):
     if total_weight <= 0:
         return {
             "poc": None, "vah": None, "val": None,
+            "top_lines": None,
             "method": None, "total_volume": 0.0, "bars": len(day_rows),
             "summary": "Volume profile unavailable — no volume or range data today.",
         }
@@ -424,8 +427,29 @@ def compute_volume_profile(candles_m15, now_brisbane):
     vah = day_low + (max(chosen) + 1) * width
     val = day_low + min(chosen) * width
     method = "TICK VOLUME" if use_volume else "RANGE-BASED (no tick volume reported)"
+    # High-volume cluster (Andy 2026-12-04): the 3 biggest volume
+    # lines sitting together — the 3 consecutive bins with the
+    # greatest total weight. This is how Andy reads "high volume"
+    # off the profile, and it is the volume confirmation for a
+    # setup at a key level.
+    top_lines = None
+    if PROFILE_BINS >= 3:
+        best_weight, best_start = None, None
+        for i in range(PROFILE_BINS - 2):
+            w = weights[i] + weights[i + 1] + weights[i + 2]
+            if best_weight is None or w > best_weight:
+                best_weight, best_start = w, i
+        if best_weight is not None and best_weight > 0:
+            top_lines = {
+                "low": day_low + best_start * width,
+                "high": day_low + (best_start + 3) * width,
+                "centre": day_low + (best_start + 1.5) * width,
+                "weight": best_weight,
+                "share": best_weight / total_weight if total_weight else 0.0,
+            }
     return {
         "poc": poc, "vah": vah, "val": val,
+        "top_lines": top_lines,
         "method": method, "total_volume": total_volume,
         "bars": len(day_rows),
         "summary": (
@@ -897,6 +921,7 @@ def analyze_indicators(snapshot, current_price):
                 "trend": None, "vote": "NEUTRAL", "flip": None,
                 "summary": "EMA cloud unavailable."},
         "volume_profile": {"poc": None, "vah": None, "val": None,
+                           "top_lines": None,
                            "method": None, "total_volume": 0.0, "bars": 0,
                            "summary": "Volume profile unavailable."},
         "killzones": [],
