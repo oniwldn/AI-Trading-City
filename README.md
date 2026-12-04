@@ -515,6 +515,108 @@ long still forms unchanged (entry 3,742.35, stop 3,735.30,
 target 3,763.50); a trade 11 minutes after a session open
 WAITs under the settle window.
 
+## Supply / demand zones + anticipation layer (added 2026-12-04)
+
+Andy: the city must not overtrade or take every FVG setup — it
+breaks down market structure, pinpoints supply/demand zones,
+balances them with volume profiles and other indicators to
+confirm trend and move, looks ahead and anticipates the trade
+before the big move. New modules `agents/supply_demand.py` and
+`agents/daily_bias.py` (same code in `xauusd/agents/`), wired
+into `agents/setup_engine.py`:
+
+- **Supply/demand zones (1H + 4H).** A zone is the price range
+  of the base candles (up to 2) before a displacement candle —
+  an area, not a line; the base must be tight (≤ half the
+  impulse range and ≤ 1% of price, otherwise it is a range, not
+  a zone). Each zone tracks tests (fresh = untested is strongest,
+  each test weakens it) and **flips** when price closes through
+  its far side twice in a row (supply becomes demand and vice
+  versa, tests reset, re-labelled). Zones live ~12 days on 1H
+  (300-bar lookback) — until filled or broken, not until the
+  window slides past them. The zone type sets the direction to
+  look for (demand → longs, supply → shorts).
+- **Positive key-level rule.** A trend setup only forms **at**
+  a key level: session/daily/weekly highs and lows, 4H/1H swing
+  highs and lows, 4H/1H FVG zones, volume (POC/VAH/VAL), and
+  supply/demand zones. A setup forming mid-range with no key
+  level stays `WAIT`ing (`NO_KEY_LEVEL`). Tolerance is the guard
+  distance (100 Nasdaq / 15 gold) for line levels; zones use
+  their own bounds. Note from the 15-day walk: the rule fired
+  9 times per tower, but every instance was also within guard
+  distance of an opposing level, so the existing guard would
+  have blocked them too — the rule is a genuine safety net for
+  a mid-range setup in a level gap, and no such gap occurred in
+  the window.
+- **Daily bias.** Read from 4H then 1H: the direction price is
+  heading, whether price is close to a previous swing high/low,
+  and whether price just filled an unfilled previous high/low
+  (a previous extreme only counts as filled if the latest swing
+  had not already taken it out). Agree → that direction;
+  disagree → NEUTRAL. Trend setups only form with the bias
+  (`COUNTER_BIAS`); a neutral bias does not block. Honest note:
+  the bias and the trend gate read the same 4H/1H structure, so
+  in the trend branch the bias check is redundant with the trend
+  gate and `COUNTER_BIAS` never fired in 1,978 evaluations —
+  the bias genuinely decides the **break-retest** direction
+  (which bypasses the trend gate) and the armed plans.
+- **Volume + EMA + FVG confirmations feed quality, not gates.**
+  High volume = the 3 biggest adjacent volume-profile lines
+  (the cluster around POC, from the existing profile);
+  EMA cloud (20/50/50) aligned with the direction confirms it,
+  a recent cross signals a switch; 1H/4H FVG zones are the key
+  level areas and FVGs confirm the strength of the move off the
+  level. These feed `setup_quality` only: a stale zone (≥2
+  tests) or an EMA against the direction drops one tier;
+  volume-cluster overlap AND FVG strength together lift one
+  tier (capped at HIGH); below GOOD the setup does not form
+  (the existing minimum quality). Only the key-level rule and
+  the bias rule are new hard rules — no extra gates, per Andy's
+  no-over-complication rule. One correction made during
+  verification: the EMA-against downgrade is NOT applied to
+  rejection or break-retest setups — they are counter-trend by
+  design, and it was killing the 12:15 rejection short when the
+  1H EMA cloud had not flipped yet.
+- **Break-and-retest entry (mode b).** Price breaks past the
+  last held resistance/support (close beyond the level), then
+  retests it (returns to the level zone and closes on the trade
+  side on a displacement candle, with an FVG in the break
+  direction) — `BREAK_RETEST_LONG` / `BREAK_RETEST_SHORT`. It
+  bypasses the trend gate (the break IS the trend change) but
+  only **with** the daily bias. The result carries
+  `held_bar_time`, `break_bar_time` and `retest_bar_time` so the
+  setup is auditable. Fired 4 Dec 10:45: break-and-retest of
+  the Session High 27,621.2 (held 06:45, broke 07:15, retested
+  10:30), entry 27,612.7, stop 27,538.8, target 27,834.4, HIGH
+  — near-identical to the live 10:50 approval that morning.
+- **Anticipation — armed plans, NOT limit orders.** The city
+  pre-computes the nearest key levels on each side with the
+  direction to look for and the trigger (rejection off the
+  level, or break + retest) BEFORE price arrives; the entry
+  fires when price enters the zone and the trigger conditions
+  are met. Shown label-only at the top of the OPEN KEY ZONES
+  expander (level, price, direction, trigger, distance, status
+  AT_ZONE / APPROACHING / ARMED, with-bias) plus the daily-bias
+  caption. No resting orders are placed — the held
+  auto-pending-orders build stays parked.
+
+Backtest (7-day one-open-trade walk, 27 Nov–4 Dec 2026, same
+method as the auto-orders backtest): Nasdaq 8 closed, 3W/5L,
++4.0R, 37.5% win rate, +0.50R expectancy; gold 11 closed,
+4W/7L, +5.0R, 36.4%, +0.45R; combined 19 closed, 7W/12L,
+**+9.0R, 36.8% win rate vs 25% breakeven at 1:3, +0.47R
+expectancy** — not losing, so it pushed live. The new layer is
+P&L-neutral on that window: the old code (12fa45da) produces
+the identical 19 trades — all rejections, which bypass the new
+trend-branch rules by design. Caveats for the Saturday review:
+the 15-day signal-level walk (every approval as a trade, which
+double-counts persistent rejection approvals) is below
+breakeven at −12.0R / 23.8% — pre-existing (old code −8.0R),
+not caused by this layer; the 4 break-retest signals in it all
+lost (−1R each, n=4, too small to judge); `COUNTER_BIAS` and
+`LOW_CONFLUENCE` never fired in 1,978 evaluations (both are
+safety nets, not live gates, in this data).
+
 ## NEWS — high-impact economic calendar (display only, added 2026-12-04)
 
 A collapsed **OPEN NEWS · HIGH-IMPACT EVENTS** dropdown sits directly
