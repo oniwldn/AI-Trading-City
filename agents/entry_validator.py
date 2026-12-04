@@ -124,6 +124,13 @@ def validate_entry(snapshot):
        - Entry after confirmation from the active zone.
        - Stop uses active zone structural invalidation.
 
+    5. REJECTION_SHORT / REJECTION_LONG (Andy 2026-12-04)
+       - Entry after a sweep of a known level and a close back
+         on a displacement candle, with an FVG in the trade's
+         direction. Allowed even while 4H/1H are aligned the
+         other way.
+       - Stop uses the sweep extreme above/below the level.
+
     FVG retest remains OPTIONAL.
     """
 
@@ -146,6 +153,7 @@ def validate_entry(snapshot):
     fvg = setup.get("fvg")
     fvg_retest = setup.get("fvg_retest")
     active_zone = setup.get("active_zone")
+    rejection = setup.get("rejection")
 
     # --------------------------------------------------------
     # Base result
@@ -273,6 +281,21 @@ def validate_entry(snapshot):
                 )
 
         # ----------------------------------------------------
+        # Rejection sweep structural level (Andy 2026-12-04)
+        # ----------------------------------------------------
+        # For a rejection long, the sweep low below the rejected
+        # level is the invalidation: if price takes it out, the
+        # rejection failed.
+
+        if isinstance(rejection, dict):
+
+            add_candidate(
+                stop_candidates,
+                "Rejection sweep low",
+                rejection.get("sweep_extreme")
+            )
+
+        # ----------------------------------------------------
         # Select conservative structural stop
         # ----------------------------------------------------
 
@@ -339,6 +362,13 @@ def validate_entry(snapshot):
             result["reason"] = (
                 "Bullish zone displacement confirmed. "
                 "Entry validated using structural zone invalidation."
+            )
+
+        elif setup_type == "REJECTION_LONG":
+            result["reason"] = (
+                "Bullish rejection of a key low confirmed. "
+                "Entry validated using the rejection sweep low "
+                "as structural invalidation."
             )
 
         else:
@@ -421,6 +451,21 @@ def validate_entry(snapshot):
                 )
 
         # ----------------------------------------------------
+        # Rejection sweep structural level (Andy 2026-12-04)
+        # ----------------------------------------------------
+        # For a rejection short, the sweep high above the rejected
+        # level is the invalidation: if price takes it out, the
+        # rejection failed.
+
+        if isinstance(rejection, dict):
+
+            add_candidate(
+                stop_candidates,
+                "Rejection sweep high",
+                rejection.get("sweep_extreme")
+            )
+
+        # ----------------------------------------------------
         # Select conservative structural stop
         # ----------------------------------------------------
 
@@ -487,6 +532,13 @@ def validate_entry(snapshot):
             result["reason"] = (
                 "Bearish zone displacement confirmed. "
                 "Entry validated using structural zone invalidation."
+            )
+
+        elif setup_type == "REJECTION_SHORT":
+            result["reason"] = (
+                "Bearish rejection of a key high confirmed. "
+                "Entry validated using the rejection sweep high "
+                "as structural invalidation."
             )
 
         else:
