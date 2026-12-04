@@ -297,8 +297,9 @@ def run_command_centre():
         )
 
         print(
-            f"3R Target: "
-            f"{risk_result.get('target_price', 'N/A')}"
+            f"Target (level-based): "
+            f"{entry.get('target_price', 'N/A')} "
+            f"({entry.get('target_source', '')})"
         )
 
         print(
