@@ -62,7 +62,7 @@ Does NOT place trades.
 ============================================================
 """
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 
 # ============================================================
@@ -103,6 +103,26 @@ KEY_LEVEL_BUFFER = 1.5
 REACTION_LOOKBACK = 12
 
 MIN_CONFIRMATIONS = 2
+
+# KEY-LEVEL PROXIMITY GUARD (Andy 2026-12-04, DEMO-003 teardown):
+# a trend trade must not enter within this many points of a known
+# opposing level (resistance above a long entry, support below a
+# short entry) unless price has broken the level and retested it.
+# XAU/USD scale (2026-12-04): 100 points x 0.147781 (3666.16/24810)
+# = 15 dollars. Same relative size as the Nasdaq guard.
+KEY_LEVEL_GUARD_POINTS = 15
+
+# POST-OPEN SETTLE WINDOW (Andy 2026-12-04): no new trade in the
+# first 15 minutes after a session open (Asia 09:00, London 18:00,
+# New York 00:30 Brisbane). The open is volatile; let it settle
+# before judging what price will do.
+SETTLE_WINDOW_MINUTES = 15
+
+# REJECTION SETUP (Andy 2026-12-04): a level sweep only counts as
+# a rejection if the sweep happened recently — the rejection candle
+# must come within this many closed 15M candles of the sweep. A
+# level swept hours ago and already rejected is not a fresh setup.
+REJECTION_SWEEP_LOOKBACK = 4
 
 
 # ============================================================
@@ -232,6 +252,48 @@ def first_matching(
             return item
 
     return None
+
+
+def last_matching(
+    items,
+    item_type,
+):
+    """Return the FRESHEST (last) item of the given type.
+
+    The detectors return signals oldest-first, so first_matching()
+    returns the OLDEST signal in the window. Confirmations must be
+    the freshest — a signal from 50 hours ago is not evidence for
+    a trade being decided now (DEMO-003 teardown, 2026-12-04: the
+    three confirmations behind DEMO-003 were from 1 Dec, ~51h old,
+    while the fresh NY-open sweep was never selected).
+    """
+
+    if not items:
+        return None
+
+    if isinstance(
+        items,
+        dict,
+    ):
+
+        items = [items]
+
+    result = None
+
+    for item in items:
+
+        if not isinstance(
+            item,
+            dict,
+        ):
+
+            continue
+
+        if item.get("type") == item_type:
+
+            result = item
+
+    return result
 
 
 def get_bias(timeframe):
@@ -1165,36 +1227,41 @@ def get_confirmation_details(
         candles
     )
 
-    bullish_sweep = first_matching(
+    # Confirmations use the FRESHEST matching signal in the window
+    # (last_matching), not the oldest (first_matching). The detectors
+    # return signals oldest-first; picking the first match meant a
+    # trade could be "confirmed" by a signal ~51 hours old while the
+    # fresh trigger was ignored (DEMO-003, 2026-12-04).
+    bullish_sweep = last_matching(
         liquidity,
         "BULLISH_SWEEP",
     )
 
-    bearish_sweep = first_matching(
+    bearish_sweep = last_matching(
         liquidity,
         "BEARISH_SWEEP",
     )
 
     bullish_displacement = (
-        first_matching(
+        last_matching(
             displacement,
             "BULLISH_DISPLACEMENT",
         )
     )
 
     bearish_displacement = (
-        first_matching(
+        last_matching(
             displacement,
             "BEARISH_DISPLACEMENT",
         )
     )
 
-    bullish_fvg = first_matching(
+    bullish_fvg = last_matching(
         fvgs,
         "BULLISH_FVG",
     )
 
-    bearish_fvg = first_matching(
+    bearish_fvg = last_matching(
         fvgs,
         "BEARISH_FVG",
     )
@@ -1326,6 +1393,663 @@ def get_confirmation_details(
         "bearish_confirmations":
             bearish_confirmations,
     }
+
+
+# ============================================================
+# TRADING KEY LEVELS + GUARD + REJECTION + SETTLE
+# (Andy 2026-12-04, DEMO-003 teardown)
+# ============================================================
+#
+# Key Zones was display-only: the setup engine never knew where
+# price sat relative to the levels the dashboard already computed
+# (killzone highs/lows, pivots, POC/VAH/VAL, PDH/PDL, double
+# top/bottom). These helpers wire that display-side level data
+# into the trading path — reusing it, never duplicating it — so
+# the engine can (1) refuse to buy into resistance / sell into
+# support, and (2) recognise a sweep-and-rejection of a level
+# as a trade in its own right.
+
+def _safe_analyze_indicators(
+    snapshot,
+    current_price,
+):
+    """execution.indicators for one snapshot, never raising.
+
+    Returns the indicators dict, or {} if the module or the data
+    is unavailable. The guard and the rejection setup then simply
+    have fewer levels to work with — they never block trading
+    because a display module failed.
+    """
+
+    try:
+
+        import execution.indicators as _ind
+
+        out = _ind.analyze_indicators(
+            snapshot,
+            current_price,
+        )
+
+        return out if isinstance(out, dict) else {}
+
+    except Exception:
+
+        return {}
+
+
+def collect_trading_key_levels(
+    snapshot,
+    structure,
+    current_price,
+    indicators=None,
+):
+    """Flat list of the key levels the city already computes.
+
+    Sources (all reused, nothing computed twice):
+      - execution.indicators: killzone highs/lows, pivots,
+        POC/VAH/VAL, PDH/PDL/PWH/PWL, double top/bottom levels.
+      - this engine's own calculate_key_levels: session high/low
+        and the 1H/4H swing highs/lows.
+    Returns [{"name", "price", "kind"}]. Near-duplicates (the same
+    level from two sources, e.g. PDH = NYPM killzone high) are
+    collapsed to one entry.
+    """
+
+    levels = []
+
+    def _add(name, price, kind):
+
+        price = safe_float(price)
+
+        if price is None:
+            return
+
+        levels.append(
+            {
+                "name": name,
+                "price": price,
+                "kind": kind,
+            }
+        )
+
+    if indicators is None:
+
+        indicators = _safe_analyze_indicators(
+            snapshot,
+            current_price,
+        )
+
+    for kz in indicators.get("killzones") or []:
+
+        if not isinstance(kz, dict):
+            continue
+
+        _add(
+            f"{kz.get('name', '')} KZ high",
+            kz.get("high"),
+            "KILLZONE",
+        )
+
+        _add(
+            f"{kz.get('name', '')} KZ low",
+            kz.get("low"),
+            "KILLZONE",
+        )
+
+    for kl in indicators.get("key_levels") or []:
+
+        if not isinstance(kl, dict):
+            continue
+
+        _add(
+            kl.get("label", "Key level"),
+            kl.get("price"),
+            kl.get("kind", "KEY LEVEL"),
+        )
+
+    patterns = indicators.get("patterns") or {}
+
+    for side, label in (
+        ("top", "Double top"),
+        ("bottom", "Double bottom"),
+    ):
+
+        pattern = patterns.get(side)
+
+        if isinstance(pattern, dict):
+
+            _add(
+                label,
+                pattern.get("level"),
+                "DOUBLE PATTERN",
+            )
+
+    try:
+
+        own = calculate_key_levels(
+            snapshot.get("15M")
+            or snapshot.get("M15")
+            or [],
+            structure.get("4H", {}),
+            structure.get("1H", {}),
+        ) or {}
+
+        for key in (
+            "SESSION_HIGH",
+            "SESSION_LOW",
+            "1H_HIGH",
+            "1H_LOW",
+            "4H_HIGH",
+            "4H_LOW",
+        ):
+
+            entry = own.get(key)
+
+            if not isinstance(entry, dict):
+                continue
+
+            if not entry.get("available", True):
+                continue
+
+            _add(
+                key.replace("_", " ").title(),
+                entry.get("price"),
+                "SETUP ENGINE",
+            )
+
+    except Exception:
+
+        pass
+
+    deduped = []
+
+    for lvl in levels:
+
+        if any(
+            abs(lvl["price"] - kept["price"]) < 0.5
+            for kept in deduped
+        ):
+            continue
+
+        deduped.append(lvl)
+
+    return deduped
+
+
+def _level_broken_and_retested(
+    closed_candles,
+    level_price,
+    direction,
+):
+    """Break-and-retest exception for the key-level guard.
+
+    LONG: price closed above the level at some point in the recent
+    lookback AND the most recent closed candle also closed above
+    it — the level has flipped from resistance to support, so
+    buying the pullback to it is the trade, not a mistake.
+    SHORT: mirror image (closes below the level).
+    """
+
+    if not closed_candles or level_price is None:
+        return False
+
+    recent = closed_candles[-REACTION_LOOKBACK:]
+
+    closes = []
+
+    for candle in recent:
+
+        close = safe_float(candle.get("close"))
+
+        if close is not None:
+            closes.append(close)
+
+    if not closes:
+        return False
+
+    if direction == "LONG":
+
+        return (
+            any(close > level_price for close in closes)
+            and closes[-1] > level_price
+        )
+
+    return (
+        any(close < level_price for close in closes)
+        and closes[-1] < level_price
+    )
+
+
+def check_key_level_guard(
+    levels,
+    current_price,
+    direction,
+    closed_candles,
+):
+    """Key-level proximity guard (Andy 2026-12-04).
+
+    A trend LONG must not enter within KEY_LEVEL_GUARD_POINTS
+    below a known resistance level; a trend SHORT must not enter
+    within the same distance above a known support level — unless
+    price has already broken the level and retested it (see
+    _level_broken_and_retested). Returns {"blocked", "level",
+    "distance", "break_and_retest", "reason"}.
+
+    The guard is a WAIT on setup formation, not a veto: it keeps
+    the setup from forming, it never blocks a trade outright.
+    The double-top/bottom soft-warning rule is untouched (still
+    an abstention, never a hard block). The guard applies to the
+    ordinary trend LONG/SHORT branches only — NOT to rejection
+    setups, whose whole thesis is the level interaction (a sweep
+    and a close back) and whose stop sits beyond the swept level.
+    """
+
+    result = {
+        "blocked": False,
+        "level": None,
+        "distance": None,
+        "break_and_retest": False,
+        "reason": "No opposing level within guard range.",
+    }
+
+    if current_price is None or not levels:
+        return result
+
+    if direction == "LONG":
+
+        above = [
+            lvl for lvl in levels
+            if lvl["price"] > current_price
+        ]
+
+        if not above:
+            return result
+
+        nearest = min(above, key=lambda lvl: lvl["price"])
+
+        distance = nearest["price"] - current_price
+
+    else:
+
+        below = [
+            lvl for lvl in levels
+            if lvl["price"] < current_price
+        ]
+
+        if not below:
+            return result
+
+        nearest = max(below, key=lambda lvl: lvl["price"])
+
+        distance = current_price - nearest["price"]
+
+    result["level"] = nearest
+    result["distance"] = round(distance, 2)
+
+    if distance > KEY_LEVEL_GUARD_POINTS:
+        return result
+
+    if _level_broken_and_retested(
+        closed_candles,
+        nearest["price"],
+        direction,
+    ):
+
+        result["break_and_retest"] = True
+
+        result["reason"] = (
+            f"{direction} entry {current_price} sits "
+            f"{distance:.1f} points from {nearest['name']} "
+            f"{nearest['price']}, but price has broken the "
+            f"level and retested it — guard waived."
+        )
+
+        return result
+
+    result["blocked"] = True
+
+    side = "below" if direction == "LONG" else "above"
+
+    result["reason"] = (
+        f"{direction} entry {current_price} sits "
+        f"{distance:.1f} points {side} {nearest['name']} "
+        f"{nearest['price']} — waiting for a break-and-"
+        f"retest or a pullback away from the level."
+    )
+
+    return result
+
+
+def _closed_candles(
+    candles_15m,
+    snapshot,
+):
+    """15M candles with the in-progress bar removed.
+
+    A rejection needs a CLOSED candle (a close back below/above a
+    level is only a rejection once the bar closes). The last bar in
+    the snapshot is in progress while its start + 15 min is after
+    the snapshot time; if the snapshot time is missing, assume it
+    is in progress and drop it (the safe choice).
+    """
+
+    if not candles_15m:
+        return []
+
+    now = None
+
+    if isinstance(snapshot, dict):
+
+        now = parse_candle_time(
+            snapshot.get("timestamp_utc")
+        )
+
+    if now is None:
+        return list(candles_15m[:-1])
+
+    last_start = parse_candle_time(
+        candles_15m[-1].get("time")
+    )
+
+    if last_start is None:
+        return list(candles_15m[:-1])
+
+    if now < last_start + timedelta(minutes=15):
+        return list(candles_15m[:-1])
+
+    return list(candles_15m)
+
+
+def detect_rejection_setup(
+    closed_candles,
+    levels,
+    confirmations,
+    patterns,
+):
+    """Rejection-at-a-high/low setup (Andy 2026-12-04, DEMO-003).
+
+    SHORT: price sweeps above a known high (killzone high, PDH,
+    double-top level, VAH/POC, pivot), then the most recent CLOSED
+    15M candle closes back below that level on a bearish
+    displacement candle, with a fresh bearish FVG overhead.
+    LONG: mirror image at a known low. All four conditions must
+    be present, and the sweep must be recent (within
+    REJECTION_SWEEP_LOOKBACK closed candles) — a level swept
+    hours ago is not a fresh rejection.
+
+    The setup is allowed even while 4H/1H structure is still
+    bullish (SHORT) or bearish (LONG): the rejection IS the
+    evidence the higher timeframes have not caught up with yet.
+    A confirmed double bottom arguing against a new short (or a
+    double top against a new long) is handled the same way the
+    double top/bottom rule is handled everywhere else — as an
+    abstention, not a block: the setup still forms but its
+    quality is downgraded to GOOD and the opposing pattern is
+    recorded on the setup.
+
+    Returns a dict with direction, level, sweep extreme (the
+    invalidation for the stop), rejection candle, displacement
+    and FVG evidence, and the opposing pattern if any — or None.
+    """
+
+    if len(closed_candles) < 2 or not levels:
+        return None
+
+    latest = closed_candles[-1]
+
+    latest_close = safe_float(latest.get("close"))
+    latest_open = safe_float(latest.get("open"))
+
+    if latest_close is None or latest_open is None:
+        return None
+
+    if latest_close < latest_open:
+        direction = "SHORT"
+    elif latest_close > latest_open:
+        direction = "LONG"
+    else:
+        return None
+
+    window = closed_candles[-REJECTION_SWEEP_LOOKBACK:]
+
+    if direction == "SHORT":
+
+        candidates = []
+
+        for lvl in levels:
+
+            if lvl["price"] <= latest_close:
+                continue
+
+            sweep_high = None
+
+            for candle in window:
+
+                high = safe_float(candle.get("high"))
+
+                if high is not None and high > lvl["price"]:
+
+                    sweep_high = (
+                        high
+                        if sweep_high is None
+                        else max(sweep_high, high)
+                    )
+
+            if sweep_high is not None:
+                candidates.append((lvl, sweep_high))
+
+        if not candidates:
+            return None
+
+        level, sweep_extreme = max(
+            candidates,
+            key=lambda item: item[0]["price"],
+        )
+
+        fvg_type = "BEARISH_FVG"
+
+    else:
+
+        candidates = []
+
+        for lvl in levels:
+
+            if lvl["price"] >= latest_close:
+                continue
+
+            sweep_low = None
+
+            for candle in window:
+
+                low = safe_float(candle.get("low"))
+
+                if low is not None and low < lvl["price"]:
+
+                    sweep_low = (
+                        low
+                        if sweep_low is None
+                        else min(sweep_low, low)
+                    )
+
+            if sweep_low is not None:
+                candidates.append((lvl, sweep_low))
+
+        if not candidates:
+            return None
+
+        level, sweep_extreme = min(
+            candidates,
+            key=lambda item: item[0]["price"],
+        )
+
+        fvg_type = "BULLISH_FVG"
+
+    # Displacement must be ON the rejection candle itself.
+    displacement = None
+
+    for move in analyze_displacement(closed_candles):
+
+        if not isinstance(move, dict):
+            continue
+
+        if (
+            move.get("type")
+            == (
+                "BEARISH_DISPLACEMENT"
+                if direction == "SHORT"
+                else "BULLISH_DISPLACEMENT"
+            )
+            and move.get("candle") == len(closed_candles)
+        ):
+
+            displacement = move
+            break
+
+    if displacement is None:
+        return None
+
+    # FVG: the freshest FVG in the direction of the trade must sit
+    # on the far side of price — bearish FVG overhead for a short,
+    # bullish FVG underneath for a long. The freshest signal is
+    # used (same rule as the confirmation fix); there was no fresh
+    # bearish 15M FVG within 12 bars at the 12:15 rejection, only
+    # the freshest overhead one, so no extra recency cap is put
+    # on this leg — the sweep recency above is the freshness test.
+    fvg = (confirmations or {}).get(
+        "bearish_fvg" if direction == "SHORT" else "bullish_fvg"
+    )
+
+    if not isinstance(fvg, dict):
+        return None
+
+    if direction == "SHORT":
+
+        fvg_low = safe_float(fvg.get("lower_bound"))
+
+        if fvg_low is None or fvg_low <= latest_close:
+            return None
+
+    else:
+
+        fvg_high = safe_float(fvg.get("upper_bound"))
+
+        if fvg_high is None or fvg_high >= latest_close:
+            return None
+
+    # Opposing double pattern: abstention, not a block. A
+    # confirmed double bottom argues against a new short (and a
+    # double top against a new long) — the setup still forms,
+    # but at GOOD quality instead of HIGH.
+    opposing_pattern = None
+
+    if isinstance(patterns, dict):
+
+        opposing = patterns.get(
+            "bottom" if direction == "SHORT" else "top"
+        )
+
+        if isinstance(opposing, dict) and opposing.get("level") is not None:
+
+            if opposing.get("status") in ("FORMING", "CONFIRMED"):
+
+                opposing_pattern = {
+                    "kind": opposing.get("kind"),
+                    "level": opposing.get("level"),
+                    "status": opposing.get("status"),
+                }
+
+    return {
+        "direction": direction,
+        "setup_type": (
+            "REJECTION_SHORT"
+            if direction == "SHORT"
+            else "REJECTION_LONG"
+        ),
+        "level_name": level["name"],
+        "level_price": level["price"],
+        "level_kind": level["kind"],
+        "sweep_extreme": sweep_extreme,
+        "rejection_close": latest_close,
+        "rejection_time": latest.get("time"),
+        "displacement": displacement,
+        "fvg": fvg,
+        "opposing_pattern": opposing_pattern,
+    }
+
+
+def check_settle_window(
+    snapshot,
+):
+    """Post-open settle window (Andy 2026-12-04).
+
+    Returns {"in_settle_window", "session", "minutes_since_open"}.
+    True in the first SETTLE_WINDOW_MINUTES (15) after a session
+    open (Asia 09:00, London 18:00, New York 00:30 Brisbane),
+    using the city's existing session definitions. This is a
+    timing pause in the deterministic chain only — the existing
+    session-open extra-weight rule in the indicators/council is
+    untouched.
+    """
+
+    result = {
+        "in_settle_window": False,
+        "session": None,
+        "minutes_since_open": None,
+    }
+
+    try:
+
+        import execution.indicators as _ind
+
+        opens = _ind.SESSION_OPENS
+        brisbane = _ind.BRISBANE
+
+    except Exception:
+
+        return result
+
+    now_utc = None
+
+    if isinstance(snapshot, dict):
+
+        now_utc = parse_candle_time(
+            snapshot.get("timestamp_utc")
+        )
+
+    if now_utc is None:
+
+        now_utc = datetime.now(timezone.utc)
+
+    now_bne = now_utc.astimezone(brisbane)
+
+    latest = None
+
+    for name, start_t in opens:
+
+        for day_offset in (0, -1):
+
+            day = now_bne.date() + timedelta(days=day_offset)
+
+            start = datetime.combine(day, start_t, tzinfo=brisbane)
+
+            if start <= now_bne and (
+                latest is None or start > latest[1]
+            ):
+
+                latest = (name, start)
+
+    if latest is None:
+        return result
+
+    minutes = (now_bne - latest[1]).total_seconds() / 60.0
+
+    result["minutes_since_open"] = round(minutes, 1)
+    result["session"] = latest[0]
+
+    if minutes < SETTLE_WINDOW_MINUTES:
+        result["in_settle_window"] = True
+
+    return result
 
 
 # ============================================================
@@ -1692,6 +2416,32 @@ def build_setup(
     )
 
     # ========================================================
+    # TRADING KEY LEVELS (display levels wired into trading)
+    # ========================================================
+    #
+    # Andy 2026-12-04 (DEMO-003 teardown): Key Zones was
+    # display-only. The levels the city already computes are
+    # collected here once and reused by the key-level guard
+    # and the rejection setup below.
+
+    display_indicators = _safe_analyze_indicators(
+        snapshot,
+        current_price,
+    )
+
+    trading_levels = collect_trading_key_levels(
+        snapshot,
+        structure,
+        current_price,
+        display_indicators,
+    )
+
+    closed_candles = _closed_candles(
+        candles_15m,
+        snapshot,
+    )
+
+    # ========================================================
     # HARD GATES
     # ========================================================
 
@@ -1722,6 +2472,13 @@ def build_setup(
     )
 
     selected_key_reaction = None
+
+    # Key-level guard verdict (LONG/SHORT branches), rejection
+    # setup (fallback branch) and settle-window verdict — all
+    # recorded on the result for the dashboard/diagnostics.
+    key_level_guard = None
+    rejection = None
+    settle_window = check_settle_window(snapshot)
 
     # ========================================================
     # TREND FAILED
@@ -1819,60 +2576,84 @@ def build_setup(
 
         else:
 
-            status = (
-                "POTENTIAL_LONG_ENTRY"
+            # KEY-LEVEL PROXIMITY GUARD (Andy 2026-12-04): do not
+            # buy into resistance. If the entry sits within
+            # KEY_LEVEL_GUARD_POINTS below a known resistance level
+            # (and price has not broken and retested it), the setup
+            # stays WAITing instead of forming.
+            key_level_guard = check_key_level_guard(
+                trading_levels,
+                current_price,
+                "LONG",
+                closed_candles,
             )
 
-            action = (
-                "READY_FOR_ENTRY_VALIDATION"
-            )
+            if key_level_guard["blocked"]:
 
-            if (
-                bullish_retest_confirmed
-            ):
-
-                setup_type = (
-                    "FVG_RETEST"
+                status = (
+                    "KEY_LEVEL_GUARD"
                 )
 
-                setup_quality = "HIGH"
+                action = "WAIT"
 
-            elif (
-                bullish_sweep
-                is not None
-                and bullish_displacement
-                is not None
-            ):
-
-                setup_type = (
-                    "LIQUIDITY_SWEEP"
-                )
-
-                setup_quality = "HIGH"
-
-            elif (
-                bullish_displacement
-                is not None
-            ):
-
-                setup_type = (
-                    "ZONE_DISPLACEMENT"
-                )
-
-                setup_quality = "GOOD"
+                final_reason = key_level_guard["reason"]
 
             else:
 
-                setup_type = (
-                    "ZONE_CONFIRMATION"
+                status = (
+                    "POTENTIAL_LONG_ENTRY"
                 )
 
-                setup_quality = "GOOD"
+                action = (
+                    "READY_FOR_ENTRY_VALIDATION"
+                )
 
-            final_reason = (
-                "All hard trading gates "
-                "passed."
-            )
+                if (
+                    bullish_retest_confirmed
+                ):
+
+                    setup_type = (
+                        "FVG_RETEST"
+                    )
+
+                    setup_quality = "HIGH"
+
+                elif (
+                    bullish_sweep
+                    is not None
+                    and bullish_displacement
+                    is not None
+                ):
+
+                    setup_type = (
+                        "LIQUIDITY_SWEEP"
+                    )
+
+                    setup_quality = "HIGH"
+
+                elif (
+                    bullish_displacement
+                    is not None
+                ):
+
+                    setup_type = (
+                        "ZONE_DISPLACEMENT"
+                    )
+
+                    setup_quality = "GOOD"
+
+                else:
+
+                    setup_type = (
+                        "ZONE_CONFIRMATION"
+                    )
+
+                    setup_quality = "GOOD"
+
+                final_reason = (
+                    "All hard trading gates "
+                    "passed."
+                )
 
     # ========================================================
     # SHORT
@@ -1951,60 +2732,84 @@ def build_setup(
 
         else:
 
-            status = (
-                "POTENTIAL_SHORT_ENTRY"
+            # KEY-LEVEL PROXIMITY GUARD (Andy 2026-12-04): do not
+            # sell into support. Mirror of the long guard — if the
+            # entry sits within KEY_LEVEL_GUARD_POINTS above a
+            # known support level (and price has not broken and
+            # retested it), the setup stays WAITing.
+            key_level_guard = check_key_level_guard(
+                trading_levels,
+                current_price,
+                "SHORT",
+                closed_candles,
             )
 
-            action = (
-                "READY_FOR_ENTRY_VALIDATION"
-            )
+            if key_level_guard["blocked"]:
 
-            if (
-                bearish_retest_confirmed
-            ):
-
-                setup_type = (
-                    "FVG_RETEST"
+                status = (
+                    "KEY_LEVEL_GUARD"
                 )
 
-                setup_quality = "HIGH"
+                action = "WAIT"
 
-            elif (
-                bearish_sweep
-                is not None
-                and bearish_displacement
-                is not None
-            ):
-
-                setup_type = (
-                    "LIQUIDITY_SWEEP"
-                )
-
-                setup_quality = "HIGH"
-
-            elif (
-                bearish_displacement
-                is not None
-            ):
-
-                setup_type = (
-                    "ZONE_DISPLACEMENT"
-                )
-
-                setup_quality = "GOOD"
+                final_reason = key_level_guard["reason"]
 
             else:
 
-                setup_type = (
-                    "ZONE_CONFIRMATION"
+                status = (
+                    "POTENTIAL_SHORT_ENTRY"
                 )
 
-                setup_quality = "GOOD"
+                action = (
+                    "READY_FOR_ENTRY_VALIDATION"
+                )
 
-            final_reason = (
-                "All hard trading gates "
-                "passed."
-            )
+                if (
+                    bearish_retest_confirmed
+                ):
+
+                    setup_type = (
+                        "FVG_RETEST"
+                    )
+
+                    setup_quality = "HIGH"
+
+                elif (
+                    bearish_sweep
+                    is not None
+                    and bearish_displacement
+                    is not None
+                ):
+
+                    setup_type = (
+                        "LIQUIDITY_SWEEP"
+                    )
+
+                    setup_quality = "HIGH"
+
+                elif (
+                    bearish_displacement
+                    is not None
+                ):
+
+                    setup_type = (
+                        "ZONE_DISPLACEMENT"
+                    )
+
+                    setup_quality = "GOOD"
+
+                else:
+
+                    setup_type = (
+                        "ZONE_CONFIRMATION"
+                    )
+
+                    setup_quality = "GOOD"
+
+                final_reason = (
+                    "All hard trading gates "
+                    "passed."
+                )
 
     # ========================================================
     # NO VALID DIRECTION
@@ -2025,6 +2830,92 @@ def build_setup(
         final_reason = (
             "Trend direction is unavailable "
             "or neutral."
+        )
+
+    # ========================================================
+    # REJECTION-AT-A-HIGH/LOW (fallback — Andy 2026-12-04)
+    # ========================================================
+    #
+    # If no ordinary trend setup formed, check for a sweep and
+    # rejection of a known level. This is allowed even while the
+    # higher timeframes are still aligned the other way — the
+    # rejection is the evidence they have not caught up with yet.
+    # It is a fallback, not an override: a trend setup that
+    # formed above wins. The ordinary hard-gate results are left
+    # as they are (the rejection path has its own four
+    # conditions); the trend gate is bypassed for rejection
+    # setups in evaluate_final_decision, not here.
+
+    if action != "READY_FOR_ENTRY_VALIDATION":
+
+        rejection = detect_rejection_setup(
+            closed_candles,
+            trading_levels,
+            confirmations,
+            display_indicators.get("patterns") or {},
+        )
+
+        if rejection is not None:
+
+            direction = rejection["direction"]
+
+            setup_type = rejection["setup_type"]
+
+            setup_quality = (
+                "GOOD"
+                if rejection["opposing_pattern"] is not None
+                else "HIGH"
+            )
+
+            status = (
+                "POTENTIAL_LONG_ENTRY"
+                if direction == "LONG"
+                else "POTENTIAL_SHORT_ENTRY"
+            )
+
+            action = "READY_FOR_ENTRY_VALIDATION"
+
+            selected_key_reaction = None
+
+            fvg_side = (
+                "overhead"
+                if direction == "SHORT"
+                else "underneath"
+            )
+
+            final_reason = (
+                f"Rejection of {rejection['level_name']} "
+                f"{rejection['level_price']} — sweep, close back, "
+                f"{rejection['displacement']['strength']} "
+                f"displacement, fresh "
+                f"{rejection['fvg']['type']} {fvg_side}."
+            )
+
+    # ========================================================
+    # POST-OPEN SETTLE WINDOW (Andy 2026-12-04)
+    # ========================================================
+    #
+    # No NEW trade in the first 15 minutes after a session
+    # open. This is a timing pause, not a directional veto: a
+    # setup that would have formed (trend or rejection) stays
+    # WAITing, with its would-be direction and type kept on the
+    # result for diagnostics.
+
+    if (
+        action == "READY_FOR_ENTRY_VALIDATION"
+        and settle_window.get("in_settle_window")
+    ):
+
+        status = "SESSION_OPEN_SETTLE"
+
+        action = "WAIT"
+
+        setup_quality = "BLOCKED"
+
+        final_reason = (
+            f"Within the first {SETTLE_WINDOW_MINUTES} minutes "
+            f"after the {settle_window.get('session')} open — "
+            f"waiting for the open to settle."
         )
 
     # ========================================================
@@ -2242,6 +3133,22 @@ def build_setup(
 
         "action":
             action,
+
+        # ----------------------------------------------------
+        # KEY-LEVEL GUARD / REJECTION / SETTLE (2026-12-04)
+        # ----------------------------------------------------
+
+        "trading_key_levels":
+            trading_levels,
+
+        "key_level_guard":
+            key_level_guard,
+
+        "rejection":
+            rejection,
+
+        "settle_window":
+            settle_window,
     }
 
 
