@@ -1493,7 +1493,7 @@ def render_tower(cfg):
         "No meaningful FVG is currently providing additional displacement evidence."
     )
     risk_reason = (
-        f"Entry validation passed with structural stop/target controls; configured risk is 1% and the target is 3R."
+        f"Entry validation passed with structural stop/target controls; configured risk is 1% and the target is the next significant key level (3R only if no significant level lies in the trade's direction)."
         if validation_status == "ENTRY_VALIDATED" else
         "Risk controls have not approved an entry, so this agent refuses to support execution."
     )
