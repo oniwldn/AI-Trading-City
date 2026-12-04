@@ -1457,7 +1457,7 @@ def collect_trading_key_levels(
 
     levels = []
 
-    def _add(name, price, kind):
+    def _add(name, price, kind, status=None):
 
         price = safe_float(price)
 
@@ -1469,6 +1469,7 @@ def collect_trading_key_levels(
                 "name": name,
                 "price": price,
                 "kind": kind,
+                "status": status,
             }
         )
 
@@ -1488,12 +1489,14 @@ def collect_trading_key_levels(
             f"{kz.get('name', '')} KZ high",
             kz.get("high"),
             "KILLZONE",
+            kz.get("status"),
         )
 
         _add(
             f"{kz.get('name', '')} KZ low",
             kz.get("low"),
             "KILLZONE",
+            kz.get("status"),
         )
 
     for kl in indicators.get("key_levels") or []:
