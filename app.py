@@ -577,6 +577,7 @@ def render_tower(cfg):
     # --- Per-tower calibration (strategy rules unchanged) ---
     _setup_engine.ZONE_BUFFER = cfg["zone_buffer"]
     _setup_engine.KEY_LEVEL_BUFFER = cfg["key_level_buffer"]
+    _setup_engine.KEY_LEVEL_GUARD_POINTS = cfg["key_level_guard_points"]
     _setup_engine.MARKET = cfg["market"]
     _look_ahead_engine.MIN_STOP_BUFFER_POINTS = cfg["look_ahead_stop_buffer"]
     _look_ahead_engine.MIN_TP_BUFFER_POINTS = cfg["look_ahead_tp_buffer"]
@@ -4881,6 +4882,7 @@ NASDAQ_TOWER = {
     "lava_accent_hex": "#ff7335",
     "zone_buffer": 25,
     "key_level_buffer": 10,
+    "key_level_guard_points": 100,
     "look_ahead_stop_buffer": 3.0,
     "look_ahead_tp_buffer": 2.0,
     "fvg_strong_min": 50,
@@ -4905,6 +4907,7 @@ GOLD_TOWER = {
     "lava_accent_hex": "#ffb51f",
     "zone_buffer": 3.7,
     "key_level_buffer": 1.5,
+    "key_level_guard_points": 15,
     "look_ahead_stop_buffer": 0.44,
     "look_ahead_tp_buffer": 0.30,
     "fvg_strong_min": 7.4,
