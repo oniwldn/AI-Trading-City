@@ -53,7 +53,10 @@ def evaluate_final_decision(snapshot):
     (REJECTION_SHORT / REJECTION_LONG) bypasses the trend gate —
     the rejection is the evidence the higher timeframes have not
     caught up with yet. The entry validator and Risk Vault still
-    apply.
+    apply. A break-and-retest setup (BREAK_RETEST_LONG /
+    BREAK_RETEST_SHORT) bypasses it too — the break IS the trend
+    change — but only WITH the daily bias, which build_setup
+    enforces before the setup forms.
     """
 
     # ========================================================
@@ -74,13 +77,23 @@ def evaluate_final_decision(snapshot):
     # bearish) — the rejection IS the evidence the higher
     # timeframes have not caught up with yet. The entry validator
     # and Risk Vault still apply. The bypass is recorded on the
-    # trend gate of an approved trade.
+    # trend gate of an approved trade. Break-and-retest setups
+    # (Andy 2026-12-04, mode b) bypass it too — the break IS the
+    # trend change — but only WITH the daily bias, which
+    # build_setup enforces before the setup forms.
     is_rejection = setup.get("setup_type") in (
         "REJECTION_SHORT",
         "REJECTION_LONG",
+        "BREAK_RETEST_LONG",
+        "BREAK_RETEST_SHORT",
     ) and setup.get("status") in (
         "POTENTIAL_LONG_ENTRY",
         "POTENTIAL_SHORT_ENTRY",
+    )
+
+    is_break_retest = setup.get("setup_type") in (
+        "BREAK_RETEST_LONG",
+        "BREAK_RETEST_SHORT",
     )
 
     # The trade's direction is the SETUP's direction, not the
@@ -270,6 +283,7 @@ def evaluate_final_decision(snapshot):
         "trend_gate": {
             "passed": True,
             "bypassed_for_rejection": is_rejection,
+            "bypassed_for_break_retest": is_break_retest,
             "4H": trend_4h,
             "1H": trend_1h,
             "15M": trend_15m,
