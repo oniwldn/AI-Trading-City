@@ -131,6 +131,12 @@ def validate_entry(snapshot):
          other way.
        - Stop uses the sweep extreme above/below the level.
 
+    6. BREAK_RETEST_LONG / BREAK_RETEST_SHORT (Andy 2026-12-04)
+       - Entry after price breaks past a held level, retests it
+         and holds it, on a displacement candle with an FVG in
+         the break direction. Trades WITH the daily bias.
+       - Stop uses the retested level.
+
     FVG retest remains OPTIONAL.
     """
 
@@ -154,6 +160,7 @@ def validate_entry(snapshot):
     fvg_retest = setup.get("fvg_retest")
     active_zone = setup.get("active_zone")
     rejection = setup.get("rejection")
+    break_retest = setup.get("break_retest")
 
     # --------------------------------------------------------
     # Base result
@@ -296,6 +303,21 @@ def validate_entry(snapshot):
             )
 
         # ----------------------------------------------------
+        # Break-and-retest structural level (Andy 2026-12-04)
+        # ----------------------------------------------------
+        # For a break-retest long, the retested level is the
+        # invalidation: if price closes back below it, the
+        # retest failed.
+
+        if isinstance(break_retest, dict):
+
+            add_candidate(
+                stop_candidates,
+                "Break-retest level",
+                break_retest.get("level_price")
+            )
+
+        # ----------------------------------------------------
         # Select conservative structural stop
         # ----------------------------------------------------
 
@@ -369,6 +391,13 @@ def validate_entry(snapshot):
                 "Bullish rejection of a key low confirmed. "
                 "Entry validated using the rejection sweep low "
                 "as structural invalidation."
+            )
+
+        elif setup_type == "BREAK_RETEST_LONG":
+            result["reason"] = (
+                "Bullish break-and-retest of a key level "
+                "confirmed. Entry validated using the retested "
+                "level as structural invalidation."
             )
 
         else:
@@ -466,6 +495,21 @@ def validate_entry(snapshot):
             )
 
         # ----------------------------------------------------
+        # Break-and-retest structural level (Andy 2026-12-04)
+        # ----------------------------------------------------
+        # For a break-retest short, the retested level is the
+        # invalidation: if price closes back above it, the
+        # retest failed.
+
+        if isinstance(break_retest, dict):
+
+            add_candidate(
+                stop_candidates,
+                "Break-retest level",
+                break_retest.get("level_price")
+            )
+
+        # ----------------------------------------------------
         # Select conservative structural stop
         # ----------------------------------------------------
 
@@ -539,6 +583,13 @@ def validate_entry(snapshot):
                 "Bearish rejection of a key high confirmed. "
                 "Entry validated using the rejection sweep high "
                 "as structural invalidation."
+            )
+
+        elif setup_type == "BREAK_RETEST_SHORT":
+            result["reason"] = (
+                "Bearish break-and-retest of a key level "
+                "confirmed. Entry validated using the retested "
+                "level as structural invalidation."
             )
 
         else:
