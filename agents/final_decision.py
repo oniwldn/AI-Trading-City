@@ -48,6 +48,12 @@ def evaluate_final_decision(snapshot):
 
     HARD RULE:
     4H + 1H + 15M trends must all agree.
+
+    EXCEPTION (Andy 2026-12-04): a rejection setup
+    (REJECTION_SHORT / REJECTION_LONG) bypasses the trend gate —
+    the rejection is the evidence the higher timeframes have not
+    caught up with yet. The entry validator and Risk Vault still
+    apply.
     """
 
     # ========================================================
@@ -62,6 +68,26 @@ def evaluate_final_decision(snapshot):
     trend_aligned = setup.get("trend_aligned", False)
     trend_direction = setup.get("trend_direction")
 
+    # Rejection setups bypass the hard trend gate (Andy 2026-12-04,
+    # DEMO-003 teardown): a rejection short is allowed even while
+    # 4H/1H are still bullish (and a rejection long while they are
+    # bearish) — the rejection IS the evidence the higher
+    # timeframes have not caught up with yet. The entry validator
+    # and Risk Vault still apply. The bypass is recorded on the
+    # trend gate of an approved trade.
+    is_rejection = setup.get("setup_type") in (
+        "REJECTION_SHORT",
+        "REJECTION_LONG",
+    ) and setup.get("status") in (
+        "POTENTIAL_LONG_ENTRY",
+        "POTENTIAL_SHORT_ENTRY",
+    )
+
+    # The trade's direction is the SETUP's direction, not the
+    # trend's. For ordinary setups they are the same; for a
+    # rejection setup they differ (that is the point).
+    trade_direction = setup.get("direction") or trend_direction
+
     # --------------------------------------------------------
     # Extract individual timeframe trends
     # --------------------------------------------------------
@@ -74,7 +100,7 @@ def evaluate_final_decision(snapshot):
     # HARD TREND GATE
     # ========================================================
 
-    if (
+    if not is_rejection and (
         not trend_aligned
         or trade_permission != "TRADE_ALLOWED"
         or trend_direction not in ("LONG", "SHORT")
@@ -243,6 +269,7 @@ def evaluate_final_decision(snapshot):
 
         "trend_gate": {
             "passed": True,
+            "bypassed_for_rejection": is_rejection,
             "4H": trend_4h,
             "1H": trend_1h,
             "15M": trend_15m,
@@ -258,7 +285,7 @@ def evaluate_final_decision(snapshot):
 
         "trade_plan": {
             "market": setup.get("market"),
-            "direction": trend_direction,
+            "direction": trade_direction,
             "setup_type": setup_type,
             "setup_quality": setup_quality,
             "entry": entry_price,
