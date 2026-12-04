@@ -7,7 +7,10 @@ Purpose:
 - Select a deterministic entry price.
 - Build structural stop candidates.
 - Select a conservative structural stop.
-- Calculate 3R target.
+- Calculate a level-based target: the next key level in the
+  direction of the trade (Andy 2026-12-04). The old mechanical
+  3R target survives only as a documented fallback when no key
+  level lies in the trade's direction within a sane distance.
 - Provide a clear trade plan for the risk engine.
 
 IMPORTANT:
@@ -17,14 +20,37 @@ IMPORTANT:
 """
 
 from data.market_data import get_market_snapshot
-from agents.setup_engine import build_setup
+from agents.setup_engine import build_setup, KEY_LEVEL_GUARD_POINTS
 
 
 # ============================================================
 # CONFIGURATION
 # ============================================================
 
-RISK_REWARD = 3
+RISK_REWARD = 3  # fallback only (see select_level_target)
+
+# Level-based target (Andy 2026-12-04): the take-profit is the
+# next SIGNIFICANT key level in the direction of the trade, not
+# a mechanical 3R. Significant levels only (Andy 2026-12-04):
+# supply/demand zones, swing highs/lows, session/daily/weekly
+# extremes, double patterns. FVGs are resistance areas only —
+# never a destination to aim at — and pivots / POC-VAH-VAL are
+# waypoints, not destinations, so none of them are targets.
+# If the nearest significant level in the trade's direction is
+# farther than this, it is not a sane take-profit for a demo
+# trade held over hours — fall back to the old 3R target. 10x
+# the city's own "near a level" scale
+# (KEY_LEVEL_GUARD_POINTS): 1000 pts Nasdaq, 150 pts gold.
+# Covers Andy's ideal level-to-level trade
+# (short 27,656 -> 26,964 = 692 pts).
+TARGET_FALLBACK_MAX_POINTS = 10 * KEY_LEVEL_GUARD_POINTS
+
+# Minimum target distance (Andy 2026-12-04): a level must sit
+# at least this far from entry to be a target, so a level 1-2
+# pts from entry can never be one. 0.5x the guard distance:
+# 50 pts Nasdaq, 7.5 pts gold — half the city's own "near a
+# level" scale, and well above 15M noise.
+TARGET_MIN_DISTANCE_POINTS = 0.5 * KEY_LEVEL_GUARD_POINTS
 
 
 # ============================================================
@@ -96,6 +122,190 @@ def select_short_stop(entry_price, candidates):
     selected = max(valid, key=lambda candidate: candidate["price"])
 
     return selected
+
+
+def _is_live_session_extreme(level, distance):
+    """True when the level is a killzone extreme from the session
+    still in progress AND price is sitting on it (within guard
+    distance). A live extreme is not a take-profit destination —
+    it is where price already is. A completed session's extreme
+    is a fixed level and stays a candidate."""
+
+    return (
+        level.get("kind") == "KILLZONE"
+        and level.get("status") == "IN SESSION"
+        and distance <= KEY_LEVEL_GUARD_POINTS
+    )
+
+
+def select_level_target(direction, entry_price, setup):
+    """Next SIGNIFICANT key level in the direction of the trade
+    (Andy 2026-12-04).
+
+    Returns (distance, price, name) of the nearest significant
+    level beyond entry, or None when no significant level lies
+    in the trade's direction. Candidates are all reused from the
+    setup result — nothing is computed here:
+      - line levels from setup["trading_key_levels"], significant
+        kinds only: killzone session extremes, previous day/week
+        highs/lows, double patterns, session and 1H/4H swing
+        highs/lows. Pivots and POC/VAH/VAL are waypoints, not
+        destinations, and are excluded.
+      - supply/demand zones: a LONG targets the nearest SUPPLY
+        zone (near edge = zone low); a SHORT the nearest DEMAND
+        zone (near edge = zone high)
+    FVGs are resistance areas only (Andy 2026-12-04) — never a
+    destination to aim at, so they are not targets in either
+    direction. They keep their existing roles elsewhere
+    (rejection strength confirmation etc.).
+    A level must sit at least TARGET_MIN_DISTANCE_POINTS from
+    entry to be a target. The near edge is the target: it is the
+    first price where the level starts to matter, and the trade
+    is done when price reaches it — it does not need to run
+    through the whole zone.
+    """
+
+    candidates = []
+
+    def _add(distance, price, name):
+
+        if distance is None or price is None:
+            return
+
+        # Minimum target distance: a level closer than this is
+        # noise, not a destination.
+        if distance < TARGET_MIN_DISTANCE_POINTS:
+            return
+
+        candidates.append((distance, price, name))
+
+    if direction == "LONG":
+
+        for lvl in setup.get("trading_key_levels") or []:
+
+            price = safe_float(lvl.get("price"))
+
+            if price is None:
+                continue
+
+            # Significant levels only: pivots and POC/VAH/VAL
+            # are waypoints, not destinations.
+            if lvl.get("kind") in ("PIVOT", "VOLUME PROFILE"):
+                continue
+
+            if price > entry_price:
+
+                if _is_live_session_extreme(lvl, price - entry_price):
+                    continue
+
+                _add(
+                    price - entry_price,
+                    price,
+                    str(lvl.get("name", "Key level")),
+                )
+
+        for zone in setup.get("supply_demand_zones") or []:
+
+            if zone.get("type") != "SUPPLY":
+                continue
+
+            edge = safe_float(zone.get("low"))
+
+            if edge is not None and edge > entry_price:
+                _add(
+                    edge - entry_price,
+                    edge,
+                    f"{zone.get('timeframe', '')} Supply zone",
+                )
+
+        # No FVG targets: FVGs are resistance areas only, never
+        # a destination to aim at (Andy 2026-12-04).
+
+    elif direction == "SHORT":
+
+        for lvl in setup.get("trading_key_levels") or []:
+
+            price = safe_float(lvl.get("price"))
+
+            if price is None:
+                continue
+
+            # Significant levels only: pivots and POC/VAH/VAL
+            # are waypoints, not destinations.
+            if lvl.get("kind") in ("PIVOT", "VOLUME PROFILE"):
+                continue
+
+            if price < entry_price:
+
+                if _is_live_session_extreme(lvl, entry_price - price):
+                    continue
+
+                _add(
+                    entry_price - price,
+                    price,
+                    str(lvl.get("name", "Key level")),
+                )
+
+        for zone in setup.get("supply_demand_zones") or []:
+
+            if zone.get("type") != "DEMAND":
+                continue
+
+            edge = safe_float(zone.get("high"))
+
+            if edge is not None and edge < entry_price:
+                _add(
+                    entry_price - edge,
+                    edge,
+                    f"{zone.get('timeframe', '')} Demand zone",
+                )
+
+        # No FVG targets: FVGs are resistance areas only, never
+        # a destination to aim at (Andy 2026-12-04).
+
+    if not candidates:
+        return None
+
+    candidates.sort(key=lambda candidate: candidate[0])
+
+    return candidates[0]
+
+
+def level_target_or_fallback(direction, entry_price, risk_distance, setup):
+    """Target for a validated entry: next key level, else 3R.
+
+    Returns (target_price, target_source, is_fallback). The
+    fallback fires when there is no key level in the trade's
+    direction, or the nearest one is farther than
+    TARGET_FALLBACK_MAX_POINTS. No minimum-R gate is applied
+    here (Andy 2026-12-04): a late entry honestly produces a
+    poor level-based R, and that is reported, not hidden.
+    """
+
+    found = select_level_target(direction, entry_price, setup)
+
+    if found is not None and found[0] <= TARGET_FALLBACK_MAX_POINTS:
+
+        distance, price, name = found
+
+        return price, name, False
+
+    if direction == "LONG":
+
+        target = entry_price + (risk_distance * RISK_REWARD)
+
+    else:
+
+        target = entry_price - (risk_distance * RISK_REWARD)
+
+    return (
+        target,
+        (
+            "3R fallback — no significant level within "
+            f"{TARGET_FALLBACK_MAX_POINTS} pts"
+        ),
+        True,
+    )
 
 
 # ============================================================
@@ -177,6 +387,8 @@ def validate_entry(snapshot):
         "entry_price": None,
         "stop_price": None,
         "target_price": None,
+        "target_source": None,
+        "target_fallback_3r": False,
 
         "risk_distance": None,
         "risk_reward": None,
@@ -357,13 +569,22 @@ def validate_entry(snapshot):
 
             return result
 
-        target_price = entry_price + (
-            risk_distance * RISK_REWARD
+        target_price, target_source, target_is_fallback = (
+            level_target_or_fallback(
+                "LONG",
+                entry_price,
+                risk_distance,
+                setup,
+            )
         )
 
+        reward_distance = abs(target_price - entry_price)
+
         result["risk_distance"] = risk_distance
-        result["risk_reward"] = f"1:{RISK_REWARD}"
+        result["risk_reward"] = round(reward_distance / risk_distance, 2)
         result["target_price"] = target_price
+        result["target_source"] = target_source
+        result["target_fallback_3r"] = target_is_fallback
 
         result["validation_status"] = "ENTRY_VALIDATED"
 
@@ -549,13 +770,22 @@ def validate_entry(snapshot):
 
             return result
 
-        target_price = entry_price - (
-            risk_distance * RISK_REWARD
+        target_price, target_source, target_is_fallback = (
+            level_target_or_fallback(
+                "SHORT",
+                entry_price,
+                risk_distance,
+                setup,
+            )
         )
 
+        reward_distance = abs(target_price - entry_price)
+
         result["risk_distance"] = risk_distance
-        result["risk_reward"] = f"1:{RISK_REWARD}"
+        result["risk_reward"] = round(reward_distance / risk_distance, 2)
         result["target_price"] = target_price
+        result["target_source"] = target_source
+        result["target_fallback_3r"] = target_is_fallback
 
         result["validation_status"] = "ENTRY_VALIDATED"
 
@@ -649,7 +879,8 @@ def print_entry_validation(result):
 
     print(f"Risk Distance: {result.get('risk_distance')}")
     print(f"Target: {result.get('target_price')}")
-    print(f"Risk / Reward: {result.get('risk_reward')}")
+    print(f"Target Source: {result.get('target_source')}")
+    print(f"Risk / Reward: 1:{result.get('risk_reward')}")
 
     print("-" * 60)
 
