@@ -1978,6 +1978,729 @@ def detect_rejection_setup(
     }
 
 
+def _htf_fvg_zones(snapshot):
+    """1H/4H FVG zones (the key level AREAS) for the decision
+    path. The Key Zones dropdown was display-only; these are the
+    same zones, now read by the trading path."""
+
+    try:
+
+        from agents.supply_demand import (
+            htf_fvg_zones as _htf,
+        )
+
+        zones = []
+
+        for tf, key in (
+            ("4H", "4H"),
+            ("1H", "1H"),
+        ):
+
+            zones.extend(
+                _htf(
+                    snapshot.get(key) or [],
+                    tf,
+                )
+            )
+
+        return zones
+
+    except Exception:
+
+        return []
+
+
+def _supply_demand_zones(snapshot):
+    """Supply/demand zones on 1H and 4H (Andy 2026-12-04)."""
+
+    try:
+
+        from agents.supply_demand import (
+            detect_supply_demand_zones as _detect,
+        )
+
+        zones = []
+
+        for tf, key in (
+            ("4H", "4H"),
+            ("1H", "1H"),
+        ):
+
+            zones.extend(
+                _detect(
+                    snapshot.get(key) or [],
+                    tf,
+                )
+            )
+
+        return zones
+
+    except Exception:
+
+        return []
+
+
+def _daily_bias(snapshot, structure):
+    """Andy's bias read (4H, then the same on 1H). Never raises:
+    on failure the bias is NEUTRAL, which does not block trend
+    setups on its own."""
+
+    try:
+
+        from agents.daily_bias import (
+            compute_daily_bias as _bias,
+        )
+
+        return _bias(
+            snapshot,
+            structure,
+            KEY_LEVEL_GUARD_POINTS,
+        )
+
+    except Exception:
+
+        return {
+            "direction": "NEUTRAL",
+            "confidence": "LOW",
+            "4H": {},
+            "1H": {},
+            "reason": "Bias unavailable.",
+        }
+
+
+def _level_side(name):
+    """Is a line level a low/support level or a high/resistance
+    level? PP and POC are neutral (either side)."""
+
+    text = str(name or "").upper()
+
+    if any(
+        token in text
+        for token in (
+            "LOW", "S1", "S2", "VAL",
+            "PDL", "PWL", "DOUBLE BOTTOM", "DEMAND",
+        )
+    ):
+        return "LOW"
+
+    if any(
+        token in text
+        for token in (
+            "HIGH", "R1", "R2", "VAH",
+            "PDH", "PWH", "DOUBLE TOP", "SUPPLY",
+        )
+    ):
+        return "HIGH"
+
+    return None
+
+
+def check_at_key_level(
+    direction,
+    current_price,
+    levels,
+    sd_zones,
+    htf_zones,
+    sweep,
+    closed_candles,
+):
+    """Positive key-level rule (Andy 2026-12-04): a setup only
+    forms AT a key level. LONG looks for a demand-side level at
+    or below price (demand zone, bullish HTF FVG, low-type line
+    level, a level just broken and retested, or the swept low);
+    SHORT mirrors. Returns {"at_level", "level", "kind",
+    "zone_tests", "reason"}. Tolerance is the guard distance for
+    line levels; zones use their own bounds plus the zone buffer.
+    """
+
+    result = {
+        "at_level": False,
+        "level": None,
+        "kind": None,
+        "zone_tests": None,
+        "reason": "Price is not at a key level.",
+    }
+
+    if current_price is None:
+        return result
+
+    tolerance = KEY_LEVEL_GUARD_POINTS
+    want_zone = "DEMAND" if direction == "LONG" else "SUPPLY"
+
+    # 1. Supply/demand zones — price inside the zone.
+    for zone in sd_zones or []:
+
+        if zone.get("type") != want_zone:
+            continue
+
+        low = safe_float(zone.get("low"))
+        high = safe_float(zone.get("high"))
+
+        if low is None or high is None:
+            continue
+
+        if low - ZONE_BUFFER <= current_price <= high + ZONE_BUFFER:
+
+            result.update(
+                {
+                    "at_level": True,
+                    "level": {
+                        "name": (
+                            f"{zone.get('timeframe', '')} "
+                            f"{want_zone.title()} zone"
+                        ),
+                        "price": (low + high) / 2.0,
+                        "low": low,
+                        "high": high,
+                    },
+                    "kind": "SUPPLY/DEMAND",
+                    "zone_tests": zone.get("tests", 0),
+                    "reason": (
+                        f"Price is inside the "
+                        f"{zone.get('timeframe', '')} "
+                        f"{want_zone.title()} zone "
+                        f"{low:.1f}–{high:.1f} "
+                        f"({zone.get('tests', 0)} tests)."
+                    ),
+                }
+            )
+
+            return result
+
+    # 2. HTF FVG zones — role SUPPORT for longs, RESISTANCE
+    # for shorts.
+    want_role = "SUPPORT" if direction == "LONG" else "RESISTANCE"
+
+    for fz in htf_zones or []:
+
+        if fz.get("role") != want_role:
+            continue
+
+        if fz.get("status") == "FILLED":
+            continue
+
+        lo = safe_float(fz.get("lower_bound"))
+        hi = safe_float(fz.get("upper_bound"))
+
+        if lo is None or hi is None:
+            continue
+
+        if lo - ZONE_BUFFER <= current_price <= hi + ZONE_BUFFER:
+
+            result.update(
+                {
+                    "at_level": True,
+                    "level": {
+                        "name": (
+                            f"{fz.get('timeframe', '')} "
+                            f"{'Bullish' if fz.get('type') == 'BULLISH_FVG' else 'Bearish'} "
+                            f"FVG"
+                        ),
+                        "price": (lo + hi) / 2.0,
+                        "low": lo,
+                        "high": hi,
+                    },
+                    "kind": "HTF FVG",
+                    "zone_tests": None,
+                    "reason": (
+                        f"Price is inside the "
+                        f"{fz.get('timeframe', '')} FVG zone "
+                        f"{lo:.1f}–{hi:.1f}."
+                    ),
+                }
+            )
+
+            return result
+
+    # 3. Line levels on the trade side (or neutral levels such as
+    # PP / POC, which count for either direction). A level on the
+    # opposing side counts only if price has broken it and
+    # retested it — it has flipped from resistance to support
+    # (or the reverse).
+    for lvl in levels or []:
+
+        price = safe_float(lvl.get("price"))
+
+        if price is None:
+            continue
+
+        side = _level_side(lvl.get("name"))
+
+        if direction == "LONG" and side == "HIGH":
+
+            if not _level_broken_and_retested(
+                closed_candles,
+                price,
+                "LONG",
+            ):
+                continue
+
+        if direction == "SHORT" and side == "LOW":
+
+            if not _level_broken_and_retested(
+                closed_candles,
+                price,
+                "SHORT",
+            ):
+                continue
+
+        if abs(current_price - price) <= tolerance:
+
+            result.update(
+                {
+                    "at_level": True,
+                    "level": lvl,
+                    "kind": "LEVEL",
+                    "zone_tests": None,
+                    "reason": (
+                        f"Price is at {lvl.get('name')} "
+                        f"{price:.1f}."
+                    ),
+                }
+            )
+
+            return result
+
+    # 4. The swept extreme itself is a key level (the low/high
+    # that was swept).
+    if isinstance(sweep, dict):
+
+        sweep_price = safe_float(sweep.get("sweep_price"))
+
+        if (
+            sweep_price is not None
+            and abs(current_price - sweep_price) <= tolerance
+        ):
+
+            result.update(
+                {
+                    "at_level": True,
+                    "level": {
+                        "name": "Swept level",
+                        "price": sweep_price,
+                    },
+                    "kind": "SWEEP",
+                    "zone_tests": None,
+                    "reason": (
+                        f"Price is at the swept level "
+                        f"{sweep_price:.1f}."
+                    ),
+                }
+            )
+
+            return result
+
+    return result
+
+
+def _ema_against(direction, ema_state):
+    """EMA cloud trending against the trade direction, with no
+    recent flip in the trade direction (Andy's switch signal).
+    A recent flip in the trade direction means the cloud is
+    turning with the trade — not against it."""
+
+    if not isinstance(ema_state, dict):
+        return False
+
+    trend = ema_state.get("trend")
+    flip = ema_state.get("flip") or {}
+
+    want = "BULLISH" if direction == "LONG" else "BEARISH"
+
+    if trend == want:
+        return False
+
+    if flip.get("recent") and flip.get("direction") == direction:
+        return False
+
+    return trend in ("BULLISH", "BEARISH")
+
+
+def _volume_overlaps(level, cluster):
+    """Does the setup's key level overlap the high-volume cluster
+    (the 3 biggest volume lines together)?"""
+
+    if not isinstance(cluster, dict):
+        return False
+
+    lo = safe_float(cluster.get("low"))
+    hi = safe_float(cluster.get("high"))
+
+    if lo is None or hi is None:
+        return False
+
+    if isinstance(level, dict):
+
+        level_low = safe_float(level.get("low"))
+        level_high = safe_float(level.get("high"))
+
+        if level_low is not None and level_high is not None:
+            return level_low <= hi and level_high >= lo
+
+        price = safe_float(level.get("price"))
+
+        return price is not None and lo <= price <= hi
+
+    return False
+
+
+def _confluence_quality(
+    base_quality,
+    zone_tests,
+    ema_against,
+    volume_overlap,
+    fvg_confirms,
+    apply_trend_penalty=True,
+):
+    """Confluence feeds QUALITY, not a pile of gates (Andy
+    2026-12-04). Base quality comes from the setup type (HIGH /
+    GOOD). A stale zone (>= 2 tests) or an EMA cloud against the
+    direction drops one tier; volume-cluster overlap AND FVG
+    strength confirmation together lift one tier (capped at
+    HIGH). Below GOOD the setup does not form — the existing
+    minimum quality, applied to a richer quality read.
+
+    apply_trend_penalty=False for rejection and break-retest
+    setups: they are counter-trend by design (the rejection fires
+    precisely because the higher timeframes have not caught up,
+    the break-retest because the break IS the trend change), so
+    penalising them for the EMA cloud not having flipped yet
+    would kill the very trades they exist for. For those paths
+    only the zone-freshness downgrade and the volume/FVG upgrade
+    apply."""
+
+    order = ["LOW", "GOOD", "HIGH"]
+
+    try:
+        idx = order.index(base_quality)
+    except ValueError:
+        idx = 1
+
+    if zone_tests is not None and zone_tests >= 2:
+        idx -= 1
+
+    if apply_trend_penalty and ema_against:
+        idx -= 1
+
+    if volume_overlap and fvg_confirms:
+        idx += 1
+
+    idx = max(0, min(2, idx))
+
+    return order[idx]
+
+
+def _fvg_confirms(fvg):
+    """FVG strength confirmation (Andy 2026-12-04): FVGs confirm
+    the STRENGTH of the move off the level. STRONG / MODERATE
+    confirms; WEAK does not."""
+
+    if not isinstance(fvg, dict):
+        return False
+
+    strength = fvg.get("strength")
+
+    if strength is None:
+        return True
+
+    return strength in ("STRONG", "MODERATE")
+
+
+def detect_break_retest_setup(
+    closed_candles,
+    levels,
+    sd_zones,
+    htf_zones,
+    confirmations,
+    daily_bias,
+):
+    """Break-and-retest entry, mode (b) (Andy 2026-12-04).
+
+    LONG: a held resistance level was broken by a CLOSE above it
+    in the recent lookback, price pulled back to the level, and
+    the latest CLOSED candle held it as support (closed at/above
+    the level) on bullish displacement, with a bullish FVG
+    underneath. SHORT: mirror image. Direction must match the
+    daily bias — a break-retest trades WITH the bias; the
+    rejection setup is the only path that fires against it.
+
+    Returns a dict like detect_rejection_setup, or None.
+    """
+
+    if len(closed_candles) < 3 or not levels:
+        return None
+
+    bias_direction = (daily_bias or {}).get("direction")
+
+    if bias_direction not in ("LONG", "SHORT"):
+        return None
+
+    direction = bias_direction
+
+    latest = closed_candles[-1]
+
+    latest_close = safe_float(latest.get("close"))
+    latest_open = safe_float(latest.get("open"))
+    latest_low = safe_float(latest.get("low"))
+    latest_high = safe_float(latest.get("high"))
+
+    if None in (
+        latest_close,
+        latest_open,
+        latest_low,
+        latest_high,
+    ):
+        return None
+
+    # The retest candle must close in the break direction.
+    if direction == "LONG" and latest_close <= latest_open:
+        return None
+
+    if direction == "SHORT" and latest_close >= latest_open:
+        return None
+
+    # Displacement must be ON the retest candle itself.
+    displacement = None
+
+    for move in analyze_displacement(closed_candles):
+
+        if not isinstance(move, dict):
+            continue
+
+        if (
+            move.get("type")
+            == (
+                "BULLISH_DISPLACEMENT"
+                if direction == "LONG"
+                else "BEARISH_DISPLACEMENT"
+            )
+            and move.get("candle") == len(closed_candles)
+        ):
+
+            displacement = move
+            break
+
+    if displacement is None:
+        return None
+
+    # FVG in the trade direction on the trade side of price.
+    fvg = (confirmations or {}).get(
+        "bullish_fvg" if direction == "LONG" else "bearish_fvg"
+    )
+
+    if not isinstance(fvg, dict):
+        return None
+
+    if direction == "LONG":
+
+        fvg_high = safe_float(fvg.get("upper_bound"))
+
+        if fvg_high is None or fvg_high >= latest_close:
+            return None
+
+    else:
+
+        fvg_low = safe_float(fvg.get("lower_bound"))
+
+        if fvg_low is None or fvg_low <= latest_close:
+            return None
+
+    # Candidate levels: line levels plus zone edges (a supply
+    # zone's high is resistance for a long break, a demand zone's
+    # low is support for a short break; HTF FVG edges likewise).
+    candidates = [
+        {
+            "name": lvl.get("name"),
+            "price": safe_float(lvl.get("price")),
+            "kind": lvl.get("kind"),
+            "zone_tests": None,
+        }
+        for lvl in levels
+    ]
+
+    for zone in sd_zones or []:
+
+        if direction == "LONG" and zone.get("type") == "SUPPLY":
+
+            candidates.append(
+                {
+                    "name": (
+                        f"{zone.get('timeframe', '')} Supply zone high"
+                    ),
+                    "price": safe_float(zone.get("high")),
+                    "kind": "SUPPLY/DEMAND",
+                    "zone_tests": zone.get("tests", 0),
+                }
+            )
+
+        if direction == "SHORT" and zone.get("type") == "DEMAND":
+
+            candidates.append(
+                {
+                    "name": (
+                        f"{zone.get('timeframe', '')} Demand zone low"
+                    ),
+                    "price": safe_float(zone.get("low")),
+                    "kind": "SUPPLY/DEMAND",
+                    "zone_tests": zone.get("tests", 0),
+                }
+            )
+
+    for fz in htf_zones or []:
+
+        if direction == "LONG" and fz.get("role") == "RESISTANCE":
+
+            candidates.append(
+                {
+                    "name": (
+                        f"{fz.get('timeframe', '')} Bearish FVG high"
+                    ),
+                    "price": safe_float(fz.get("upper_bound")),
+                    "kind": "HTF FVG",
+                    "zone_tests": None,
+                }
+            )
+
+        if direction == "SHORT" and fz.get("role") == "SUPPORT":
+
+            candidates.append(
+                {
+                    "name": (
+                        f"{fz.get('timeframe', '')} Bullish FVG low"
+                    ),
+                    "price": safe_float(fz.get("lower_bound")),
+                    "kind": "HTF FVG",
+                    "zone_tests": None,
+                }
+            )
+
+    window = closed_candles[-REACTION_LOOKBACK:]
+
+    best = None
+
+    for candidate in candidates:
+
+        level_price = candidate.get("price")
+
+        if level_price is None:
+            continue
+
+        # The level is now support (LONG) / resistance (SHORT):
+        # the latest close sits on the trade side of it.
+        if direction == "LONG" and level_price > latest_close + ZONE_BUFFER:
+            continue
+
+        if direction == "SHORT" and level_price < latest_close - ZONE_BUFFER:
+            continue
+
+        # (i) HELD before the break: a candle touched the level
+        # without closing through it. (ii) BROKEN: a later
+        # candle closed through it. The hold must come first.
+        held_idx = None
+        break_idx = None
+
+        for j, candle in enumerate(window):
+
+            c_high = safe_float(candle.get("high"))
+            c_low = safe_float(candle.get("low"))
+            c_close = safe_float(candle.get("close"))
+
+            if None in (c_high, c_low, c_close):
+                continue
+
+            if direction == "LONG":
+
+                if (
+                    held_idx is None
+                    and c_high >= level_price - ZONE_BUFFER
+                    and c_close <= level_price
+                ):
+                    held_idx = j
+
+                if break_idx is None and c_close > level_price:
+                    break_idx = j
+
+            else:
+
+                if (
+                    held_idx is None
+                    and c_low <= level_price + ZONE_BUFFER
+                    and c_close >= level_price
+                ):
+                    held_idx = j
+
+                if break_idx is None and c_close < level_price:
+                    break_idx = j
+
+        if held_idx is None or break_idx is None:
+            continue
+
+        if held_idx >= break_idx:
+            continue
+
+        # The break must come before the retest: the latest
+        # candle IS the retest, so the break must be an earlier
+        # candle in the window.
+        if break_idx >= len(window) - 1:
+            continue
+
+        # (iii) RETEST: the latest candle's range touched the
+        # level and it closed on the trade side of it.
+        if direction == "LONG":
+
+            if not (
+                latest_low <= level_price + ZONE_BUFFER
+                and latest_close >= level_price - ZONE_BUFFER
+            ):
+                continue
+
+        else:
+
+            if not (
+                latest_high >= level_price - ZONE_BUFFER
+                and latest_close <= level_price + ZONE_BUFFER
+            ):
+                continue
+
+        # Nearest broken level to price wins — the level being
+        # retested now.
+        distance = abs(latest_close - level_price)
+
+        if best is None or distance < best[0]:
+            best = (
+                distance, candidate, level_price,
+                break_idx, held_idx,
+            )
+
+    if best is None:
+        return None
+
+    _, level, level_price, break_idx, held_idx = best
+
+    return {
+        "direction": direction,
+        "setup_type": (
+            "BREAK_RETEST_LONG"
+            if direction == "LONG"
+            else "BREAK_RETEST_SHORT"
+        ),
+        "level_name": level["name"],
+        "level_price": level_price,
+        "level_kind": level["kind"],
+        "zone_tests": level.get("zone_tests"),
+        "displacement": displacement,
+        "fvg": fvg,
+        "rejection_close": latest_close,
+        "rejection_time": latest.get("time"),
+        # The bars that make the setup auditable: the level was
+        # HELD here, BROKEN here, and the latest candle is the
+        # retest. window is closed_candles[-REACTION_LOOKBACK:].
+        "held_bar_time": window[held_idx].get("time"),
+        "break_bar_time": window[break_idx].get("time"),
+        "retest_bar_time": latest.get("time"),
+    }
+
+
 def check_settle_window(
     snapshot,
 ):
@@ -2443,6 +3166,48 @@ def build_setup(
     )
 
     # ========================================================
+    # SUPPLY / DEMAND + DAILY BIAS + ANTICIPATION
+    # (Andy 2026-12-04)
+    # ========================================================
+    #
+    # The city must understand supply/demand zones, only trade
+    # at key levels, trade with the daily bias, and think ahead
+    # — the trade is pre-decided at the level before price
+    # arrives. These are computed once here and reused by the
+    # branches below and by the armed plans on the result.
+
+    sd_zones = _supply_demand_zones(snapshot)
+
+    htf_fvg_zones = _htf_fvg_zones(snapshot)
+
+    daily_bias = _daily_bias(snapshot, structure)
+
+    volume_cluster = (
+        display_indicators.get("volume_profile") or {}
+    ).get("top_lines")
+
+    ema_state = display_indicators.get("ema") or {}
+
+    try:
+
+        from agents.supply_demand import (
+            compute_armed_plans as _armed_plans,
+        )
+
+        armed_plans = _armed_plans(
+            current_price,
+            trading_levels,
+            sd_zones,
+            htf_fvg_zones,
+            daily_bias,
+            KEY_LEVEL_GUARD_POINTS,
+        )
+
+    except Exception:
+
+        armed_plans = []
+
+    # ========================================================
     # HARD GATES
     # ========================================================
 
@@ -2478,7 +3243,9 @@ def build_setup(
     # setup (fallback branch) and settle-window verdict — all
     # recorded on the result for the dashboard/diagnostics.
     key_level_guard = None
+    key_level_check = None
     rejection = None
+    break_retest = None
     settle_window = check_settle_window(snapshot)
 
     # ========================================================
@@ -2577,84 +3344,157 @@ def build_setup(
 
         else:
 
-            # KEY-LEVEL PROXIMITY GUARD (Andy 2026-12-04): do not
-            # buy into resistance. If the entry sits within
-            # KEY_LEVEL_GUARD_POINTS below a known resistance level
-            # (and price has not broken and retested it), the setup
-            # stays WAITing instead of forming.
-            key_level_guard = check_key_level_guard(
-                trading_levels,
-                current_price,
-                "LONG",
-                closed_candles,
-            )
-
-            if key_level_guard["blocked"]:
+            # DAILY BIAS (Andy 2026-12-04): trend setups only
+            # form with the bias. A neutral bias does not block;
+            # a clear opposing bias does.
+            if daily_bias.get("direction") == "SHORT":
 
                 status = (
-                    "KEY_LEVEL_GUARD"
+                    "COUNTER_BIAS"
                 )
 
                 action = "WAIT"
 
-                final_reason = key_level_guard["reason"]
+                final_reason = (
+                    "Daily bias is SHORT — no trend long."
+                )
 
             else:
 
-                status = (
-                    "POTENTIAL_LONG_ENTRY"
+                # POSITIVE KEY-LEVEL RULE (Andy 2026-12-04): a
+                # setup only forms AT a key level.
+                key_level_check = check_at_key_level(
+                    "LONG",
+                    current_price,
+                    trading_levels,
+                    sd_zones,
+                    htf_fvg_zones,
+                    bullish_sweep,
+                    closed_candles,
                 )
 
-                action = (
-                    "READY_FOR_ENTRY_VALIDATION"
-                )
+                if not key_level_check["at_level"]:
 
-                if (
-                    bullish_retest_confirmed
-                ):
-
-                    setup_type = (
-                        "FVG_RETEST"
+                    status = (
+                        "NO_KEY_LEVEL"
                     )
 
-                    setup_quality = "HIGH"
+                    action = "WAIT"
 
-                elif (
-                    bullish_sweep
-                    is not None
-                    and bullish_displacement
-                    is not None
-                ):
-
-                    setup_type = (
-                        "LIQUIDITY_SWEEP"
-                    )
-
-                    setup_quality = "HIGH"
-
-                elif (
-                    bullish_displacement
-                    is not None
-                ):
-
-                    setup_type = (
-                        "ZONE_DISPLACEMENT"
-                    )
-
-                    setup_quality = "GOOD"
+                    final_reason = key_level_check["reason"]
 
                 else:
 
-                    setup_type = (
-                        "ZONE_CONFIRMATION"
+                    # KEY-LEVEL PROXIMITY GUARD (Andy 2026-12-04): do not
+                    # buy into resistance. If the entry sits within
+                    # KEY_LEVEL_GUARD_POINTS below a known resistance level
+                    # (and price has not broken and retested it), the setup
+                    # stays WAITing instead of forming.
+                    key_level_guard = check_key_level_guard(
+                        trading_levels,
+                        current_price,
+                        "LONG",
+                        closed_candles,
                     )
 
-                    setup_quality = "GOOD"
+                    if key_level_guard["blocked"]:
 
-                final_reason = (
-                    "All hard trading gates "
-                    "passed."
-                )
+                        status = (
+                            "KEY_LEVEL_GUARD"
+                        )
+
+                        action = "WAIT"
+
+                        final_reason = key_level_guard["reason"]
+
+                    else:
+
+                        status = (
+                            "POTENTIAL_LONG_ENTRY"
+                        )
+
+                        action = (
+                            "READY_FOR_ENTRY_VALIDATION"
+                        )
+
+                        if (
+                            bullish_retest_confirmed
+                        ):
+
+                            setup_type = (
+                                "FVG_RETEST"
+                            )
+
+                            setup_quality = "HIGH"
+
+                        elif (
+                            bullish_sweep
+                            is not None
+                            and bullish_displacement
+                            is not None
+                        ):
+
+                            setup_type = (
+                                "LIQUIDITY_SWEEP"
+                            )
+
+                            setup_quality = "HIGH"
+
+                        elif (
+                            bullish_displacement
+                            is not None
+                        ):
+
+                            setup_type = (
+                                "ZONE_DISPLACEMENT"
+                            )
+
+                            setup_quality = "GOOD"
+
+                        else:
+
+                            setup_type = (
+                                "ZONE_CONFIRMATION"
+                            )
+
+                            setup_quality = "GOOD"
+
+                        # CONFLUENCE QUALITY (Andy 2026-12-04):
+                        # volume cluster, EMA and FVG strength
+                        # feed quality, not a pile of gates.
+                        setup_quality = _confluence_quality(
+                            setup_quality,
+                            key_level_check["zone_tests"],
+                            _ema_against("LONG", ema_state),
+                            _volume_overlaps(
+                                key_level_check["level"],
+                                volume_cluster,
+                            ),
+                            _fvg_confirms(bullish_fvg),
+                        )
+
+                        if setup_quality == "LOW":
+
+                            status = (
+                                "LOW_CONFLUENCE"
+                            )
+
+                            action = "WAIT"
+
+                            setup_type = "NONE"
+
+                            final_reason = (
+                                "Confluence too weak — stale "
+                                "zone, EMA against, no volume "
+                                "or FVG confirmation."
+                            )
+
+                        else:
+
+                            final_reason = (
+                                "All hard trading gates "
+                                "passed."
+                            )
 
     # ========================================================
     # SHORT
@@ -2733,84 +3573,157 @@ def build_setup(
 
         else:
 
-            # KEY-LEVEL PROXIMITY GUARD (Andy 2026-12-04): do not
-            # sell into support. Mirror of the long guard — if the
-            # entry sits within KEY_LEVEL_GUARD_POINTS above a
-            # known support level (and price has not broken and
-            # retested it), the setup stays WAITing.
-            key_level_guard = check_key_level_guard(
-                trading_levels,
-                current_price,
-                "SHORT",
-                closed_candles,
-            )
-
-            if key_level_guard["blocked"]:
+            # DAILY BIAS (Andy 2026-12-04): trend setups only
+            # form with the bias. A neutral bias does not block;
+            # a clear opposing bias does.
+            if daily_bias.get("direction") == "LONG":
 
                 status = (
-                    "KEY_LEVEL_GUARD"
+                    "COUNTER_BIAS"
                 )
 
                 action = "WAIT"
 
-                final_reason = key_level_guard["reason"]
+                final_reason = (
+                    "Daily bias is LONG — no trend short."
+                )
 
             else:
 
-                status = (
-                    "POTENTIAL_SHORT_ENTRY"
+                # POSITIVE KEY-LEVEL RULE (Andy 2026-12-04): a
+                # setup only forms AT a key level.
+                key_level_check = check_at_key_level(
+                    "SHORT",
+                    current_price,
+                    trading_levels,
+                    sd_zones,
+                    htf_fvg_zones,
+                    bearish_sweep,
+                    closed_candles,
                 )
 
-                action = (
-                    "READY_FOR_ENTRY_VALIDATION"
-                )
+                if not key_level_check["at_level"]:
 
-                if (
-                    bearish_retest_confirmed
-                ):
-
-                    setup_type = (
-                        "FVG_RETEST"
+                    status = (
+                        "NO_KEY_LEVEL"
                     )
 
-                    setup_quality = "HIGH"
+                    action = "WAIT"
 
-                elif (
-                    bearish_sweep
-                    is not None
-                    and bearish_displacement
-                    is not None
-                ):
-
-                    setup_type = (
-                        "LIQUIDITY_SWEEP"
-                    )
-
-                    setup_quality = "HIGH"
-
-                elif (
-                    bearish_displacement
-                    is not None
-                ):
-
-                    setup_type = (
-                        "ZONE_DISPLACEMENT"
-                    )
-
-                    setup_quality = "GOOD"
+                    final_reason = key_level_check["reason"]
 
                 else:
 
-                    setup_type = (
-                        "ZONE_CONFIRMATION"
+                    # KEY-LEVEL PROXIMITY GUARD (Andy 2026-12-04): do not
+                    # sell into support. Mirror of the long guard — if the
+                    # entry sits within KEY_LEVEL_GUARD_POINTS above a
+                    # known support level (and price has not broken and
+                    # retested it), the setup stays WAITing.
+                    key_level_guard = check_key_level_guard(
+                        trading_levels,
+                        current_price,
+                        "SHORT",
+                        closed_candles,
                     )
 
-                    setup_quality = "GOOD"
+                    if key_level_guard["blocked"]:
 
-                final_reason = (
-                    "All hard trading gates "
-                    "passed."
-                )
+                        status = (
+                            "KEY_LEVEL_GUARD"
+                        )
+
+                        action = "WAIT"
+
+                        final_reason = key_level_guard["reason"]
+
+                    else:
+
+                        status = (
+                            "POTENTIAL_SHORT_ENTRY"
+                        )
+
+                        action = (
+                            "READY_FOR_ENTRY_VALIDATION"
+                        )
+
+                        if (
+                            bearish_retest_confirmed
+                        ):
+
+                            setup_type = (
+                                "FVG_RETEST"
+                            )
+
+                            setup_quality = "HIGH"
+
+                        elif (
+                            bearish_sweep
+                            is not None
+                            and bearish_displacement
+                            is not None
+                        ):
+
+                            setup_type = (
+                                "LIQUIDITY_SWEEP"
+                            )
+
+                            setup_quality = "HIGH"
+
+                        elif (
+                            bearish_displacement
+                            is not None
+                        ):
+
+                            setup_type = (
+                                "ZONE_DISPLACEMENT"
+                            )
+
+                            setup_quality = "GOOD"
+
+                        else:
+
+                            setup_type = (
+                                "ZONE_CONFIRMATION"
+                            )
+
+                            setup_quality = "GOOD"
+
+                        # CONFLUENCE QUALITY (Andy 2026-12-04):
+                        # volume cluster, EMA and FVG strength
+                        # feed quality, not a pile of gates.
+                        setup_quality = _confluence_quality(
+                            setup_quality,
+                            key_level_check["zone_tests"],
+                            _ema_against("SHORT", ema_state),
+                            _volume_overlaps(
+                                key_level_check["level"],
+                                volume_cluster,
+                            ),
+                            _fvg_confirms(bearish_fvg),
+                        )
+
+                        if setup_quality == "LOW":
+
+                            status = (
+                                "LOW_CONFLUENCE"
+                            )
+
+                            action = "WAIT"
+
+                            setup_type = "NONE"
+
+                            final_reason = (
+                                "Confluence too weak — stale "
+                                "zone, EMA against, no volume "
+                                "or FVG confirmation."
+                            )
+
+                        else:
+
+                            final_reason = (
+                                "All hard trading gates "
+                                "passed."
+                            )
 
     # ========================================================
     # NO VALID DIRECTION
@@ -2858,39 +3771,127 @@ def build_setup(
 
         if rejection is not None:
 
-            direction = rejection["direction"]
-
-            setup_type = rejection["setup_type"]
-
-            setup_quality = (
-                "GOOD"
-                if rejection["opposing_pattern"] is not None
-                else "HIGH"
+            # CONFLUENCE QUALITY — same read as the trend
+            # branches. The rejection path requires an FVG by
+            # construction, so FVG confirmation is already true.
+            # No trend penalty: a rejection is counter-trend by
+            # design (see _confluence_quality).
+            rejection_quality = _confluence_quality(
+                (
+                    "GOOD"
+                    if rejection["opposing_pattern"] is not None
+                    else "HIGH"
+                ),
+                None,
+                _ema_against(rejection["direction"], ema_state),
+                _volume_overlaps(
+                    {"price": rejection["level_price"]},
+                    volume_cluster,
+                ),
+                True,
+                apply_trend_penalty=False,
             )
 
-            status = (
-                "POTENTIAL_LONG_ENTRY"
-                if direction == "LONG"
-                else "POTENTIAL_SHORT_ENTRY"
+            if rejection_quality != "LOW":
+
+                direction = rejection["direction"]
+
+                setup_type = rejection["setup_type"]
+
+                setup_quality = rejection_quality
+
+                status = (
+                    "POTENTIAL_LONG_ENTRY"
+                    if direction == "LONG"
+                    else "POTENTIAL_SHORT_ENTRY"
+                )
+
+                action = "READY_FOR_ENTRY_VALIDATION"
+
+                selected_key_reaction = None
+
+                fvg_side = (
+                    "overhead"
+                    if direction == "SHORT"
+                    else "underneath"
+                )
+
+                final_reason = (
+                    f"Rejection of {rejection['level_name']} "
+                    f"{rejection['level_price']} — sweep, close back, "
+                    f"{rejection['displacement']['strength']} "
+                    f"displacement, fresh "
+                    f"{rejection['fvg']['type']} {fvg_side}."
+                )
+
+    # ========================================================
+    # BREAK-AND-RETEST (fallback — Andy 2026-12-04, mode b)
+    # ========================================================
+    #
+    # If no trend setup and no rejection formed, check for a
+    # break past the last held resistance/support, a retest,
+    # and a trade in the break direction. The direction must
+    # match the daily bias; like the rejection path it may fire
+    # while the higher timeframes have not aligned yet — the
+    # break IS the trend change. The trend-gate bypass for it
+    # lives in evaluate_final_decision, next to the rejection
+    # bypass.
+
+    if action != "READY_FOR_ENTRY_VALIDATION":
+
+        break_retest = detect_break_retest_setup(
+            closed_candles,
+            trading_levels,
+            sd_zones,
+            htf_fvg_zones,
+            confirmations,
+            daily_bias,
+        )
+
+        if break_retest is not None:
+
+            break_retest_quality = _confluence_quality(
+                (
+                    "HIGH"
+                    if _fvg_confirms(break_retest.get("fvg"))
+                    else "GOOD"
+                ),
+                break_retest.get("zone_tests"),
+                _ema_against(break_retest["direction"], ema_state),
+                _volume_overlaps(
+                    {"price": break_retest["level_price"]},
+                    volume_cluster,
+                ),
+                _fvg_confirms(break_retest.get("fvg")),
+                apply_trend_penalty=False,
             )
 
-            action = "READY_FOR_ENTRY_VALIDATION"
+            if break_retest_quality != "LOW":
 
-            selected_key_reaction = None
+                direction = break_retest["direction"]
 
-            fvg_side = (
-                "overhead"
-                if direction == "SHORT"
-                else "underneath"
-            )
+                setup_type = break_retest["setup_type"]
 
-            final_reason = (
-                f"Rejection of {rejection['level_name']} "
-                f"{rejection['level_price']} — sweep, close back, "
-                f"{rejection['displacement']['strength']} "
-                f"displacement, fresh "
-                f"{rejection['fvg']['type']} {fvg_side}."
-            )
+                setup_quality = break_retest_quality
+
+                status = (
+                    "POTENTIAL_LONG_ENTRY"
+                    if direction == "LONG"
+                    else "POTENTIAL_SHORT_ENTRY"
+                )
+
+                action = "READY_FOR_ENTRY_VALIDATION"
+
+                selected_key_reaction = None
+
+                final_reason = (
+                    f"Break-and-retest of "
+                    f"{break_retest['level_name']} "
+                    f"{break_retest['level_price']} — break, "
+                    f"retest held, "
+                    f"{break_retest['displacement'].get('strength', '')} "
+                    f"displacement."
+                )
 
     # ========================================================
     # POST-OPEN SETTLE WINDOW (Andy 2026-12-04)
@@ -3145,11 +4146,40 @@ def build_setup(
         "key_level_guard":
             key_level_guard,
 
+        "key_level_check":
+            key_level_check,
+
         "rejection":
             rejection,
 
+        "break_retest":
+            break_retest,
+
         "settle_window":
             settle_window,
+
+        # ----------------------------------------------------
+        # SUPPLY / DEMAND + DAILY BIAS + ANTICIPATION
+        # (Andy 2026-12-04)
+        # ----------------------------------------------------
+
+        "daily_bias":
+            daily_bias,
+
+        "supply_demand_zones":
+            sd_zones,
+
+        "htf_fvg_zones":
+            htf_fvg_zones,
+
+        "high_volume_cluster":
+            volume_cluster,
+
+        "ema_confirmation":
+            ema_state,
+
+        "armed_plans":
+            armed_plans,
     }
 
 
