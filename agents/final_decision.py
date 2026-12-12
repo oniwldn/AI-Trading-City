@@ -21,6 +21,8 @@ No broker orders.
 No live trading.
 """
 
+import os
+
 from data.market_data import get_market_snapshot
 from agents.setup_engine import build_setup
 from agents.entry_validator import validate_entry
@@ -35,12 +37,24 @@ ACCOUNT_BALANCE = 100000
 RISK_PERCENT = 1
 RISK_REWARD = 3
 
+# Strategy flag (rewire design 12 Dec 2026).  Legacy remains the
+# default until the blend passes its backtest + shadow period and
+# Andy approves the flip.  The STRATEGY environment variable can
+# override for local testing; rollback is flipping this one value.
+STRATEGY = "legacy"
+
+
+def get_strategy(strategy=None):
+    """Active strategy: explicit argument, env override, else legacy."""
+    value = strategy or os.environ.get("STRATEGY") or STRATEGY
+    return "blend" if str(value).strip().lower() == "blend" else "legacy"
+
 
 # ============================================================
 # FINAL DECISION ENGINE
 # ============================================================
 
-def evaluate_final_decision(snapshot):
+def _evaluate_legacy_final_decision(snapshot):
     """
     Run the complete AI Trading City trade-validation chain.
 
@@ -314,6 +328,96 @@ def evaluate_final_decision(snapshot):
 
         "manual_trade_required": True,
     }
+
+
+def _evaluate_blend_final_decision(snapshot, context=None):
+    """Simplified blend chain: state machine -> entry validation
+    (already inside the state machine result, so the setup is built
+    once) -> Risk Vault.  The old all-three-timeframes trend gate
+    does not apply; 4H+1H bias agreement plus the 15M displacement/
+    FVG leg is the gate, per the approved design."""
+    context = context if isinstance(context, dict) else {}
+    blend = context.get("blend_result")
+    if blend is None:
+        setup = build_setup(snapshot, strategy="blend", context=context)
+        blend = setup.get("blend") or setup
+    else:
+        setup = context.get("blend_setup") or blend
+
+    bias = blend.get("bias") or {}
+    trend_gate = {
+        "passed": bool(blend.get("tradeable_bias")),
+        "bypassed_for_rejection": False,
+        "bypassed_for_break_retest": False,
+        "4H": (bias.get("4H") or {}).get("direction"),
+        "1H": (bias.get("1H") or {}).get("direction"),
+        "15M": "DISPLACEMENT/FVG",
+        "direction": blend.get("direction"),
+        "permission": "TRADE_ALLOWED" if blend.get("tradeable_bias") else "NO_TRADE",
+    }
+    base = {
+        "strategy": "blend",
+        "trend_gate": trend_gate,
+        "setup": setup,
+        "blend": blend,
+        "header_state": blend.get("header_state"),
+        "entry": blend.get("entry_validation"),
+        "risk": None,
+    }
+
+    plan = blend.get("trade_plan")
+    if blend.get("state") != "TRIGGERED" or not plan:
+        return {
+            **base,
+            "final_decision": "NO_TRADE",
+            "reason": blend.get("reason") or "Blend setup has not triggered.",
+        }
+
+    risk = validate_trade(
+        ACCOUNT_BALANCE,
+        RISK_PERCENT,
+        plan.get("entry"),
+        plan.get("stop"),
+        plan.get("risk_reward") or RISK_REWARD,
+    )
+    if not risk.get("valid", False):
+        return {
+            **base,
+            "final_decision": "NO_TRADE",
+            "reason": "Risk Vault rejected the blend trade.",
+            "risk": risk,
+        }
+
+    trade_plan = {
+        **plan,
+        "risk_amount": risk.get("risk_amount"),
+        "actual_risk": risk.get("actual_risk"),
+        "position_size": risk.get("position_size"),
+    }
+    return {
+        **base,
+        "final_decision": "TRADE_APPROVED",
+        "reason": (
+            "Blend sequence complete and Risk Vault passed. "
+            "Demo/paper only — manual trade required."
+        ),
+        "risk": risk,
+        "trade_plan": trade_plan,
+        "manual_trade_required": True,
+    }
+
+
+def evaluate_final_decision(snapshot, strategy=None, context=None):
+    """Run the active strategy's decision chain.
+
+    Default is legacy, unchanged.  ``strategy="blend"`` (or the
+    STRATEGY environment variable) runs the blended R8 + Socrates
+    state machine instead.  ``context`` carries demo history, news
+    events, indicators and the Phase 4 confirmation hook result.
+    """
+    if get_strategy(strategy) == "blend":
+        return _evaluate_blend_final_decision(snapshot, context=context)
+    return _evaluate_legacy_final_decision(snapshot)
 
 
 # ============================================================

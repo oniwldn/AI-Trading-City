@@ -3133,7 +3133,7 @@ def check_settle_window(
 # MAIN SETUP ENGINE
 # ============================================================
 
-def build_setup(
+def _build_legacy_setup(
     snapshot,
 ):
 
@@ -4703,6 +4703,69 @@ def build_setup(
 
         "armed_plans":
             armed_plans,
+    }
+
+
+def build_setup(snapshot, strategy=None, context=None):
+    """Build the active strategy's setup.
+
+    ``strategy=None`` / ``"legacy"`` is the unchanged pre-rewire
+    dispatcher.  ``strategy="blend"`` calls the R8 + Socrates state
+    machine and adapts its result to the keys the dashboard and
+    final decision already read.  Legacy setup branches stay in
+    place behind the flag for rollback; nothing is deleted.
+    """
+    if str(strategy or "legacy").lower() != "blend":
+        return _build_legacy_setup(snapshot)
+
+    from agents.blend_engine import evaluate_blend
+
+    blend = evaluate_blend(snapshot, context=context)
+    bias = blend.get("bias") or {}
+    direction = blend.get("direction")
+    current = snapshot.get("current_price") if isinstance(snapshot, dict) else None
+    current_price = (
+        safe_float(current.get("bid")) if isinstance(current, dict) else safe_float(current)
+    )
+    origin = blend.get("origin_magnet") or {}
+    armed_plans = []
+    if origin:
+        armed_plans.append(
+            {
+                "name": origin.get("label") or "Origin magnet",
+                "price": origin.get("centre"),
+                "direction": direction,
+                "trigger": blend.get("waiting_for"),
+                "distance": origin.get("distance"),
+                "status": blend.get("state"),
+                "with_bias": True,
+            }
+        )
+    return {
+        **blend,
+        "blend": blend,
+        "market": snapshot.get("market") if isinstance(snapshot, dict) else MARKET,
+        "current_price": current_price,
+        "overall_bias": (
+            "BULLISH" if direction == "LONG" else "BEARISH" if direction == "SHORT" else "NEUTRAL"
+        ),
+        "four_hour_bias": (bias.get("4H") or {}).get("direction"),
+        "one_hour_bias": (bias.get("1H") or {}).get("direction"),
+        "fifteen_minute_bias": None,
+        "trend_alignment": {
+            "trend_4h": (bias.get("4H") or {}).get("direction"),
+            "trend_1h": (bias.get("1H") or {}).get("direction"),
+            "trend_15m": None,
+            "aligned": blend.get("tradeable_bias"),
+            "direction": direction,
+            "reason": "Blend bias gate: 4H + 1H agree; 15M agreement is the displacement/FVG leg.",
+        },
+        "trend_aligned": blend.get("tradeable_bias"),
+        "trend_direction": direction,
+        "trade_permission": "TRADE_ALLOWED" if blend.get("tradeable_bias") else "NO_TRADE",
+        "daily_bias": bias,
+        "armed_plans": armed_plans,
+        "supply_demand_zones": (context or {}).get("supply_demand_zones") or [],
     }
 
 

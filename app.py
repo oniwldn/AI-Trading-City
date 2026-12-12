@@ -73,15 +73,25 @@ from agents.key_level_engine import analyze_market as analyze_key_levels
 from agents.reaction_structure_engine import analyze_market as analyze_reaction_structure
 from agents.look_ahead_engine import analyze_look_ahead
 from agents.execution_engine import analyze_execution
-from agents.final_decision import evaluate_final_decision
+from agents.final_decision import evaluate_final_decision, get_strategy
 from execution.demo_trader import (
     record_demo_trade,
+    read_demo_rows,
     update_demo_trades,
     demo_summary,
     set_persist_hook,
     last_persist_status,
     retry_persist,
 )
+# Blend strategy (R8 + Socrates rewire, approved 12 Dec 2026).
+# Display-only while STRATEGY=legacy (the default): the panel shows
+# the magnet map and state machine, but the legacy chain still
+# decides and records.  Optional at import time like the other
+# modules — without it the tower renders as before.
+try:
+    from agents.blend_engine import evaluate_blend
+except Exception:  # pragma: no cover - blend module missing
+    evaluate_blend = None
 # Persistent demo log (2026-12-03): the Streamlit deployment's
 # local disk is wiped on sleep/redeploy, which lost DEMO-001.
 # execution/github_log.py syncs each tower's log from the GitHub
@@ -662,7 +672,10 @@ def render_tower(cfg):
         reaction_structure = analyze_reaction_structure(snapshot)
         look_ahead = analyze_look_ahead(snapshot)
         execution_analysis = analyze_execution(snapshot, historical_map)
-        final_decision = evaluate_final_decision(snapshot)
+        # Final decision runs after indicators + blend evaluation
+        # below, so the blend chain gets its full context in one
+        # pass (no setup built twice).  Legacy ignores the context.
+        final_decision = {}
 
     current_price_data = snapshot.get("current_price", {})
     current_bid = current_price_data.get("bid") if isinstance(current_price_data, dict) else current_price_data
@@ -797,6 +810,51 @@ def render_tower(cfg):
                 "current_price": current_price,
             }
 
+    # ============================================================
+    # BLEND SETUP (R8 + SOCRATES) — display-only under legacy.
+    # The magnet map + state machine evaluate every render so Andy
+    # can watch the new setup form; while STRATEGY=legacy (default)
+    # nothing here records or gates a trade.  When the flag flips
+    # after backtest + shadow, the same result feeds the final
+    # decision chain.  News is fetched once here and reused by the
+    # OPEN NEWS panel below.
+    # ============================================================
+    blend_result = None
+    blend_error = None
+    _news_prefetched = None
+    if not market_closed_mode:
+        _blend_news_events = []
+        if get_high_impact_events is not None:
+            try:
+                _news_prefetched = get_high_impact_events(PROJECT_ROOT)
+                _blend_news_events = (_news_prefetched or {}).get("events") or []
+            except Exception:
+                _news_prefetched = None
+                _blend_news_events = []
+        try:
+            _blend_demo_rows = read_demo_rows(
+                log_path=_demo_log_path, symbol=_demo_symbol
+            )
+        except Exception:
+            _blend_demo_rows = []
+        _blend_context = {
+            "structure": structure,
+            "demo_rows": _blend_demo_rows,
+            "news_events": _blend_news_events,
+            "indicators": indicators,
+            "supply_demand_zones": setup.get("supply_demand_zones") or [],
+        }
+        if evaluate_blend is not None:
+            try:
+                blend_result = evaluate_blend(snapshot, context=_blend_context)
+            except Exception as _blend_exc:  # display must never crash the tower
+                blend_error = str(_blend_exc)
+                blend_result = None
+        final_decision = evaluate_final_decision(
+            snapshot,
+            context={**_blend_context, "blend_result": blend_result},
+        )
+
     look_ahead_scenarios = look_ahead.get("future_scenarios", []) or []
     look_ahead_top = look_ahead_scenarios[0] if look_ahead_scenarios else {}
     reaction_m30 = reaction_structure.get("M30", {})
@@ -807,15 +865,19 @@ def render_tower(cfg):
     execution_direction = execution_analysis.get("execution_direction")
     execution_score = execution_analysis.get("execution_score")
 
-    # Frontend hard-gate display. This does not change backend trading logic.
+    # Frontend trade state — single source: the final decision.
+    # (The old header derived BLOCKED from the trend gate on its
+    # own, so it could read BLOCKED while the backend had approved
+    # a rejection/break-retest trade.  The trend gate still shows
+    # in AT A GLANCE as information; it no longer owns the header.)
     if market_closed_mode:
         frontend_trade_state = "MARKET CLOSED — WAITING"
-    elif not trend_gate.get("aligned"):
-        frontend_trade_state = "BLOCKED — TREND GATE"
+    elif final_decision.get("final_decision") == "TRADE_APPROVED" and city_on:
+        frontend_trade_state = "TRADE APPROVED — MANUAL"
     elif not city_on:
         frontend_trade_state = "DORMANT — CITY OFF"
-    elif final_decision.get("final_decision") == "TRADE_APPROVED":
-        frontend_trade_state = "TRADE APPROVED — MANUAL"
+    elif get_strategy() == "blend" and final_decision.get("header_state"):
+        frontend_trade_state = final_decision["header_state"]
     else:
         frontend_trade_state = final_decision.get("final_decision", "WAIT")
 
@@ -849,6 +911,9 @@ def render_tower(cfg):
             source=cfg["get_demo_source"](),
             symbol=snapshot.get("symbol"),
             log_path=_demo_log_path,
+            # Blend daily cap enforced again at recording time;
+            # legacy passes None and records exactly as before.
+            max_trades_per_day=2 if get_strategy() == "blend" else None,
         )
 
     # Andy-directed pending orders (2026-12-04, "tell the city
@@ -3578,6 +3643,18 @@ def render_tower(cfg):
         f"{demo_stats['wins']}W / {demo_stats['losses']}L · "
         f"{demo_stats['total_r']}R total"
     )
+    if blend_result:
+        _glance_blend = (
+            f"Blend setup ({'live' if get_strategy() == 'blend' else 'display only'}): "
+            f"**{blend_result.get('state') or '—'}**"
+            + (f" {blend_result['direction']}" if blend_result.get("direction") else "")
+            + f" · waiting on: {blend_result.get('waiting_for') or '—'}"
+            + f" · trades today {blend_result.get('trades_today', 0)}/{blend_result.get('daily_cap', 2)}"
+        )
+    elif blend_error:
+        _glance_blend = "Blend setup: unavailable this render (see OPEN BLEND SETUP)."
+    else:
+        _glance_blend = "Blend setup: — (market closed)"
     st.markdown(
         f"**{snapshot.get('market', cfg['market'])} {_glance_price}** · feed: {snapshot.get('source', active_source_label)}  \n"
         f"Bias: **{overall_bias or '—'}** · direction: {direction or '—'} · "
@@ -3585,6 +3662,7 @@ def render_tower(cfg):
         f"Trend gate 4H/1H/15M: **{'PASS' if trend_gate.get('aligned') else 'BLOCKED'}** · "
         f"War Council: **{_glance_verdict}**  \n"
         f"Final decision: **{frontend_trade_state}**  \n"
+        f"{_glance_blend}  \n"
         f"Demo paper trades: **{_glance_demo}** (paper only — no real orders)"
         + (
             "  \n⚠️ **PRICE LOOKS STALE** — bid moved >2% since the last check; verify against the live feed before acting."
@@ -3817,8 +3895,9 @@ def render_tower(cfg):
     # asks for that later (Saturday decision, not this build).
     # ============================================================
 
-    _news = None
-    if get_high_impact_events is not None:
+    # Fetched once in the blend block above; reused here.
+    _news = _news_prefetched
+    if _news is None and get_high_impact_events is not None:
         try:
             _news = get_high_impact_events(PROJECT_ROOT)
         except Exception:
@@ -3900,7 +3979,83 @@ def render_tower(cfg):
                 f"Source: {_news_src} · high-impact USD only (CPI, NFP, FOMC, PPI, GDP, retail sales, ISM) · "
                 f"fetched {_news_fetched} Brisbane"
                 + (" · STALE — showing the last good fetch" if _news.get("stale") else "")
-                + ". Display only — news never changes a trade on its own."
+                + ". The blend setup sits out 30 min before to 15 min after "
+                "high-impact USD releases; legacy trading is unaffected."
+            )
+
+
+    # ============================================================
+    # BLEND SETUP — R8 + SOCRATES STATE MACHINE (display-only
+    # while STRATEGY=legacy).  One setup, repeated: sweep the
+    # origin magnet, displacement, retracement into the 15M FVG,
+    # 5M displacement trigger, target the nearest opposing magnet.
+    # ============================================================
+
+    with st.expander("OPEN BLEND SETUP · R8 + SOCRATES", expanded=False):
+        if market_closed_mode:
+            st.caption("Blend setup unavailable — market closed, no live candles.")
+        elif blend_result is None:
+            st.caption(
+                "Blend setup unavailable this render"
+                + (f" ({blend_error})" if blend_error else "")
+                + " — the tower is unaffected."
+            )
+        else:
+            _b = blend_result
+            _b_bias = _b.get("bias") or {}
+            st.write(
+                f"**State: {_b.get('state') or '—'}**"
+                + (f" · {_b['direction']}" if _b.get("direction") else "")
+                + f" · strategy flag: {get_strategy()}"
+                + (" (display only — legacy still decides)" if get_strategy() != "blend" else "")
+            )
+            st.write(
+                f"Bias (4H + 1H): **{_b_bias.get('direction') or '—'}** "
+                f"({_b_bias.get('confidence') or '—'}) — {_b_bias.get('reason') or ''}"
+            )
+
+            def _magnet_line(_label, _magnet):
+                if not _magnet:
+                    return f"{_label}: —"
+                _structural = ", ".join(_magnet.get("structural_labels") or [])
+                return (
+                    f"{_label}: **{_magnet.get('label')}** "
+                    f"{_magnet['lower']:,.1f}–{_magnet['upper']:,.1f} "
+                    f"(centre {_magnet['centre']:,.1f}, {_magnet.get('timeframe')}, "
+                    f"{_magnet.get('touches')} touches"
+                    + (f", {_structural}" if _structural else "")
+                    + f", {_magnet.get('distance', 0):,.1f} away)"
+                )
+
+            st.write(_magnet_line("Origin magnet", _b.get("origin_magnet")))
+            st.write(_magnet_line("Target magnet", _b.get("target_magnet")))
+            st.write(f"Waiting on: {_b.get('waiting_for') or '—'}")
+            st.write(f"Why: {_b.get('reason') or '—'}")
+            if _b.get("invalid_reason"):
+                st.write(f"Invalidated: {_b['invalid_reason']}")
+            _b_conf = _b.get("confirmation") or {}
+            st.write(
+                f"Confirmation (Phase 4 hook): {_b_conf.get('state') or 'ABSTAIN'}"
+                + (f" — {_b_conf['detail']}" if _b_conf.get("detail") else "")
+            )
+            st.write(
+                f"Trades opened today: {_b.get('trades_today', 0)}/{_b.get('daily_cap', 2)}"
+                + (f" · cooldown until {_b['cooldown_until']}" if _b.get("cooldown_until") else "")
+                + (" · NEWS SIT-OUT" if _b.get("news_pause") else "")
+                + (f" · session {_b['session']}" if _b.get("session") else "")
+            )
+            if _b.get("entry") is not None:
+                st.write(
+                    f"Plan: entry {_b['entry']:,.1f} · stop {_b['stop']:,.1f} · "
+                    f"target {_b['target']:,.1f} · {_b.get('risk_reward')}R · "
+                    f"{_b.get('setup_quality') or ''}"
+                )
+            for _warning in _b.get("warnings") or []:
+                st.caption(f"⚠️ {_warning} (warning only — never blocks)")
+            st.caption(
+                "Full sequence or no trade: sweep → displacement → FVG "
+                "retracement → 5M trigger. Target is the nearest opposing "
+                "magnet, minimum 1.5R, no skipping. Demo/paper only."
             )
 
 
@@ -4182,22 +4337,47 @@ def render_tower(cfg):
                 )
 
         _key_levels = indicators.get("key_levels") or []
-        if _key_levels:
+        _magnets = []
+        if blend_result:
+            _magnet_map = blend_result.get("magnet_map") or {}
+            _magnets = (_magnet_map.get("above") or []) + (_magnet_map.get("below") or [])
+        if _key_levels or _magnets:
             with st.expander("OPEN KEY LEVELS", expanded=False):
-                st.write("**Key levels — daily pivots + POC / value area (entries validate against these; also targets)**")
-                st.dataframe(
-                    [
-                        {
-                            "Level": k.get("label"),
-                            "Price": f"{k['price']:,.1f}" if isinstance(k.get("price"), (int, float)) else "—",
-                            "Kind": k.get("kind"),
-                            "Use": k.get("use"),
-                        }
-                        for k in _key_levels
-                    ],
-                    use_container_width=True,
-                    hide_index=True,
-                )
+                if _magnets:
+                    st.write("**Blend magnets — Daily/4H pivots + PDH/PDL/PWH/PWL + session extremes (nearest first)**")
+                    st.dataframe(
+                        [
+                            {
+                                "Magnet": m.get("label"),
+                                "Zone": f"{m['lower']:,.1f}–{m['upper']:,.1f}",
+                                "Centre": f"{m['centre']:,.1f}",
+                                "TF": m.get("timeframe"),
+                                "Touches": m.get("touches"),
+                                "Rank": m.get("rank"),
+                                "Side": m.get("side"),
+                                "Distance": f"{m.get('distance', 0):,.1f}",
+                                "Structural": ", ".join(m.get("structural_labels") or []) or "—",
+                            }
+                            for m in _magnets
+                        ],
+                        use_container_width=True,
+                        hide_index=True,
+                    )
+                if _key_levels:
+                    st.write("**Key levels — daily pivots + POC / value area (entries validate against these; also targets)**")
+                    st.dataframe(
+                        [
+                            {
+                                "Level": k.get("label"),
+                                "Price": f"{k['price']:,.1f}" if isinstance(k.get("price"), (int, float)) else "—",
+                                "Kind": k.get("kind"),
+                                "Use": k.get("use"),
+                            }
+                            for k in _key_levels
+                        ],
+                        use_container_width=True,
+                        hide_index=True,
+                    )
 
         _liq = indicators.get("liquidity_targets") or []
         if _liq:

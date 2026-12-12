@@ -43,7 +43,7 @@
 import csv
 import os
 import threading
-from datetime import datetime, timezone
+from datetime import datetime, time as dtime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -161,6 +161,15 @@ def _read_rows(log_path=None, symbol=None):
     ) as handle:
         rows = list(csv.DictReader(handle))
     return _rows_for_symbol(rows, symbol)
+
+
+def read_demo_rows(log_path=None, symbol=None):
+    """Public read-only access to demo rows for one tower.
+
+    The blend state machine reads history for its daily cap,
+    cooldown and no-flip/recycled-target guards.  This never writes.
+    """
+    return _read_rows(log_path=log_path, symbol=symbol)
 
 
 def _read_all_rows(log_path=None):
@@ -298,7 +307,7 @@ def _float(value):
 # ============================================================
 
 def record_demo_trade(trade_plan, source="SIMULATED", symbol=None,
-                      log_path=None):
+                      log_path=None, max_trades_per_day=None):
     """
     Record one approved trade plan as a DEMO (paper) trade.
 
@@ -345,11 +354,13 @@ def record_demo_trade(trade_plan, source="SIMULATED", symbol=None,
         return _record_demo_trade_locked(
             trade_plan, source, symbol, log_path,
             direction, entry, stop, target,
+            max_trades_per_day=max_trades_per_day,
         )
 
 
 def _record_demo_trade_locked(trade_plan, source, symbol, log_path,
-                              direction, entry, stop, target):
+                              direction, entry, stop, target,
+                              max_trades_per_day=None):
     """record_demo_trade body; runs under _WRITE_LOCK."""
     all_rows = _read_all_rows(log_path)
     rows = _rows_for_symbol(all_rows, symbol)
@@ -359,6 +370,31 @@ def _record_demo_trade_locked(trade_plan, source, symbol, log_path,
             return (
                 None,
                 f"demo trade {row.get('trade_id')} already open",
+            )
+
+    # Blend daily cap (opt-in via max_trades_per_day; legacy calls
+    # pass None and are unchanged).  Trading day = 08:00-00:30
+    # Brisbane, counted on opened trades for this tower.
+    if max_trades_per_day is not None:
+        now_brisbane = datetime.now(timezone.utc).astimezone(BRISBANE)
+        day_start = datetime.combine(now_brisbane.date(), dtime(8, 0), tzinfo=BRISBANE)
+        if now_brisbane < day_start and now_brisbane.time() < dtime(0, 30):
+            day_start -= timedelta(days=1)
+        day_end = day_start + timedelta(hours=16, minutes=30)
+        opened_today = 0
+        for row in rows:
+            try:
+                opened = datetime.fromisoformat(str(row.get("opened_at_utc") or ""))
+            except ValueError:
+                continue
+            if opened.tzinfo is None:
+                opened = opened.replace(tzinfo=timezone.utc)
+            if day_start <= opened.astimezone(BRISBANE) < day_end:
+                opened_today += 1
+        if opened_today >= int(max_trades_per_day):
+            return (
+                None,
+                f"daily cap reached ({opened_today}/{int(max_trades_per_day)} opened today)",
             )
 
     # Refresh guard: the dashboard re-runs the whole script on

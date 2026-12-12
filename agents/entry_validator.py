@@ -308,6 +308,122 @@ def level_target_or_fallback(direction, entry_price, risk_distance, setup):
     )
 
 
+def validate_blend_entry(
+    direction,
+    entry_price,
+    sweep_extreme,
+    target_price,
+    atr_15m,
+    atr_1h,
+    spread=0.0,
+    min_stop_buffer=10.0,
+    min_r=1.5,
+    stop_buffer_atr_15m=0.10,
+    stop_buffer_spread_multiple=2.0,
+    min_stop_width_atr_15m=0.25,
+    max_stop_width_atr_1h=1.0,
+):
+    """Validate one blended-strategy entry (design 12 Dec 2026).
+
+    One stop anchor only: beyond the sweep extreme plus
+    max(0.10 x ATR(15M), 2 x spread, tower minimum).  A stop closer
+    than 0.25 x ATR(15M) is widened to that width; a stop wider
+    than 1.0 x ATR(1H) rejects the setup instead of being tightened.
+    The target is the near edge of the nearest opposing magnet and
+    must offer at least ``min_r`` — there is deliberately no
+    mechanical fallback and no skipping to a farther magnet.
+    """
+    direction = str(direction or "").upper()
+    entry = safe_float(entry_price)
+    extreme = safe_float(sweep_extreme)
+    target = safe_float(target_price)
+    atr_15m = safe_float(atr_15m)
+    atr_1h = safe_float(atr_1h)
+    spread = safe_float(spread) or 0.0
+
+    result = {
+        "valid": False,
+        "validation_status": "ENTRY_REJECTED",
+        "direction": direction,
+        "entry_price": entry,
+        "stop_price": None,
+        "target_price": target,
+        "risk_distance": None,
+        "reward_distance": None,
+        "risk_reward": None,
+        "stop_buffer": None,
+        "reason": "",
+    }
+    if direction not in ("LONG", "SHORT"):
+        result["reason"] = "Blend entry has no LONG/SHORT direction."
+        return result
+    if None in (entry, extreme, target):
+        result["reason"] = "Blend entry is missing entry, sweep extreme or target magnet."
+        return result
+    if not atr_15m or atr_15m <= 0 or not atr_1h or atr_1h <= 0:
+        result["reason"] = "Blend entry needs ATR(15M) and ATR(1H) for stop sizing."
+        return result
+    if direction == "LONG" and not (extreme < entry < target):
+        result["reason"] = "Long blend levels are not ordered sweep < entry < target."
+        return result
+    if direction == "SHORT" and not (target < entry < extreme):
+        result["reason"] = "Short blend levels are not ordered target < entry < sweep."
+        return result
+
+    buffer = max(
+        stop_buffer_atr_15m * atr_15m,
+        stop_buffer_spread_multiple * max(0.0, spread),
+        float(min_stop_buffer or 0.0),
+    )
+    if direction == "LONG":
+        stop = extreme - buffer
+        min_width = min_stop_width_atr_15m * atr_15m
+        if entry - stop < min_width:
+            stop = entry - min_width
+        risk = entry - stop
+        reward = target - entry
+    else:
+        stop = extreme + buffer
+        min_width = min_stop_width_atr_15m * atr_15m
+        if stop - entry < min_width:
+            stop = entry + min_width
+        risk = stop - entry
+        reward = entry - target
+
+    result.update(
+        {
+            "stop_price": stop,
+            "risk_distance": risk,
+            "reward_distance": reward,
+            "risk_reward": (reward / risk if risk > 0 else None),
+            "stop_buffer": buffer,
+        }
+    )
+    max_width = max_stop_width_atr_1h * atr_1h
+    if risk > max_width:
+        result["reason"] = (
+            f"Stop width {risk:.2f} exceeds the {max_width:.2f} cap "
+            "(1.0 x ATR(1H)) — setup skipped, stop not tightened."
+        )
+        return result
+    if result["risk_reward"] is None or result["risk_reward"] < min_r:
+        result["reason"] = (
+            f"Nearest magnet offers {result['risk_reward']:.2f}R, below the "
+            f"{min_r:.2f}R floor — no trade and no skipping to a farther magnet."
+            if result["risk_reward"] is not None
+            else "Nearest magnet offers no measurable reward."
+        )
+        return result
+
+    result["valid"] = True
+    result["validation_status"] = "ENTRY_VALIDATED"
+    result["reason"] = (
+        f"Blend entry validated: stop beyond sweep extreme, target at nearest "
+        f"magnet, {result['risk_reward']:.2f}R."
+    )
+    return result
+
+
 # ============================================================
 # ENTRY VALIDATION
 # ============================================================
