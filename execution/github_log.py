@@ -51,6 +51,7 @@
 
 import base64
 import csv
+import hashlib
 import io
 import json
 import os
@@ -332,153 +333,78 @@ def sync_log_from_github(local_path, remote_path, token=None):
 # PUSH: after a local write — save the log back to the repo
 # ============================================================
 
-def push_log_to_github(local_path, remote_path, token, message=None):
-    """Push the local log file to the repo (Contents API).
+def _content_hash(text):
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
-    Synchronous and verified (2026-12-03 fix — the old fire-and-
-    forget daemon-thread push silently lost the Nasdaq SHORT at
-    23:01 while the gold LONG landed one second later):
-      * retries on ANY failure (not just 409) — up to 3 attempts
-        with backoff, so one transient GitHub 500 can no longer
-        drop a trade;
-      * after a PUT it re-fetches the remote file and verifies
-        every local trade_id is present at least as advanced —
-        the push only reports success when the trade is confirmed
-        in the repo;
-      * "already up to date" is decided on parsed rows, never on
-        raw-string equality.
-    Merges the repo copy in first, so a concurrent push from
-    another session can never wipe a trade. Returns (True, detail)
-    on verified success, (False, detail) otherwise. Never raises.
-    Callers must surface a False result visibly — a failed push
-    must never again be silent.
+
+# Hash of the local content last verified as saved on GitHub, per
+# remote path (2026-12-12 save-loop fix). The hook fires after
+# every local write and the dashboard retries a failed push on
+# later renders; when the serialised content has not changed
+# since the last verified push there is nothing new to save, so
+# return success without touching the network. Recorded ONLY on
+# verified success / confirmed up-to-date, so a failed push is
+# still retried with the same content.
+_LAST_PUSHED_HASH = {}
+
+
+def _fetch_remote_via_api(remote_path, token,
+                          timeout=_PUSH_TIMEOUT_SECS):
+    """Read a repo file through the Contents API.
+
+    Returns (state, text, sha): state is "ok" (text/sha set),
+    "missing" (HTTP 404 — file not in the repo yet), or "error"
+    (anything else; the caller must not guess remote content).
+
+    Push decisions must use this, never the raw URL:
+    raw.githubusercontent.com is CDN-cached and can lag behind
+    a commit, which is exactly what caused the 2026-12-12 save
+    loop — the up-to-date check and the post-PUT verification
+    kept reading pre-push content, so the app re-PUT identical
+    content every few seconds (empty-diff commits, verified:
+    consecutive burst commits carried the identical blob) and
+    reported failure forever, which made the dashboard retry
+    on every render.
     """
-    if not token:
-        return False, "no GitHub token configured"
-    local_path = Path(local_path)
-    if not local_path.exists():
-        return False, "local log file does not exist"
-    try:
-        local_text = local_path.read_text(encoding="utf-8")
-    except Exception as exc:
-        return False, f"cannot read local log: {exc}"
-    if not local_text.strip():
-        # A file this hook just wrote always has at least a header.
-        # An empty read means it was caught mid-truncate by a
-        # concurrent writer — reporting "already up to date" here
-        # used to silently drop the trade (2026-12-03). Fail
-        # loudly instead; the dashboard retries on the next render.
-        return False, (
-            "local log read empty — refusing to report success "
-            "(possible concurrent truncate)"
-        )
-
-    contents_url = (
+    url = (
         f"https://api.github.com/repos/{GITHUB_OWNER}/"
-        f"{GITHUB_REPO}/contents/{remote_path}"
+        f"{GITHUB_REPO}/contents/{remote_path}?ref={GITHUB_REF}"
     )
-
-    last_error = "unknown error"
-    with _PUSH_LOCK:
-        for attempt in range(_PUSH_MAX_ATTEMPTS):
-            try:
-                remote_text = fetch_remote_csv(
-                    remote_path, token=token,
-                    timeout=_PUSH_TIMEOUT_SECS,
-                )
-            except Exception:
-                remote_text = None
-            local_rows = _rows_by_id(local_text)
-            remote_rows = (
-                _rows_by_id(remote_text) if remote_text else {}
-            )
-            if remote_text is not None and _remote_covers(
-                local_rows, remote_rows
-            ):
-                return True, "already up to date on GitHub"
-
-            merged = merge_csv_texts(local_text, remote_text or "")
-
-            status, current = _http_get_json(
-                contents_url, token=token,
-                timeout=_PUSH_TIMEOUT_SECS,
-            )
-            sha = None
-            if status == 200 and current:
-                sha = current.get("sha")
-            elif status not in (200, 404):
-                last_error = f"GitHub read failed (HTTP {status})"
-                if attempt < _PUSH_MAX_ATTEMPTS - 1:
-                    time.sleep(_PUSH_BACKOFF_SECS[attempt])
-                    continue
-                return False, last_error
-
-            payload = {
-                "message": message
-                or f"Demo log update: {remote_path}",
-                "content": base64.b64encode(
-                    merged.encode("utf-8")
-                ).decode("ascii"),
-                "branch": GITHUB_REF,
-            }
-            if sha:
-                payload["sha"] = sha
-            status, _ = _http_put_json(
-                contents_url, payload, token,
-                timeout=_PUSH_TIMEOUT_SECS,
-            )
-            if status not in (200, 201):
-                last_error = f"GitHub write failed (HTTP {status})"
-                if attempt < _PUSH_MAX_ATTEMPTS - 1:
-                    time.sleep(_PUSH_BACKOFF_SECS[attempt])
-                    continue
-                return False, last_error
-
-            # VERIFY: re-fetch and confirm every local trade is
-            # in the repo at least as advanced. A PUT that returns
-            # 200 but somehow did not land must not report success.
-            try:
-                check_text = fetch_remote_csv(
-                    remote_path, token=token,
-                    timeout=_PUSH_TIMEOUT_SECS,
-                )
-            except Exception:
-                check_text = None
-            if check_text is not None and _remote_covers(
-                local_rows, _rows_by_id(check_text)
-            ):
-                return True, "pushed to GitHub (verified)"
-            last_error = (
-                "GitHub write not confirmed on re-read "
-                f"(HTTP {status} but trade missing)"
-            )
-            if attempt < _PUSH_MAX_ATTEMPTS - 1:
-                time.sleep(_PUSH_BACKOFF_SECS[attempt])
-                continue
-            return False, last_error
-    return False, f"GitHub write failed after retry: {last_error}"
+    status, payload = _http_get_json(url, token=token, timeout=timeout)
+    if status == 404:
+        return "missing", None, None
+    if status != 200 or not payload:
+        return "error", None, None
+    try:
+        text = base64.b64decode(
+            payload.get("content") or ""
+        ).decode("utf-8")
+    except Exception:
+        return "error", None, None
+    return "ok", text, payload.get("sha")
 
 
-# ============================================================
-# GENERIC FILE PUSH (pending orders — same discipline as the
-# demo-log push above, but with caller-supplied merge/verify
-# so non-CSV files can use it too)
-# ============================================================
+def _push_text_to_github(local_path, remote_path, token, message,
+                         merge_texts, covers):
+    """Shared verified-push core (demo logs + generic files).
 
-def push_file_to_github(local_path, remote_path, token, message=None,
-                        merge_texts=None, covers=None):
-    """Push any local text file to the repo (Contents API).
+    Synchronous and verified (2026-12-03 discipline kept):
+    retries on failure, merges the repo copy in first so a
+    concurrent push can never wipe a change, and after a PUT
+    re-reads through the Contents API and verifies with
+    covers(merged, remote) before reporting success.
+    merge_texts(local, remote) -> text to PUT;
+    covers(local, remote) -> True when remote already holds
+    everything local has.
 
-    Synchronous and verified, same discipline as
-    push_log_to_github (2026-12-03 fix): retries on ANY failure
-    (up to 3 attempts with backoff), merges the repo copy in
-    first via merge_texts(local, remote) so a concurrent push
-    can never wipe a change, and after a PUT re-fetches and
-    verifies with covers(local, remote) before reporting
-    success. merge_texts/covers default to plain text (local
-    wins on merge, exact equality on verify). Returns
-    (True, detail) on verified success, (False, detail)
-    otherwise. Never raises.
+    Save-loop guards (2026-12-12): unchanged local content
+    since the last verified push returns success with no
+    network call; merged content identical to the remote is
+    never PUT; a failed remote read never PUTs blind (merging
+    against an unknown remote could wipe rows another session
+    saved — the local file holds the data and the dashboard
+    retries on a later render instead).
+    Returns (True, detail) / (False, detail). Never raises.
     """
     if not token:
         return False, "no GitHub token configured"
@@ -490,18 +416,17 @@ def push_file_to_github(local_path, remote_path, token, message=None,
     except Exception as exc:
         return False, f"cannot read local file: {exc}"
     if not local_text.strip():
+        # A file this hook just wrote always has at least a header.
+        # An empty read means it was caught mid-truncate by a
+        # concurrent writer — reporting "already up to date" here
+        # used to silently drop the trade (2026-12-03). Fail
+        # loudly instead; the dashboard retries on a later render.
         return False, (
             "local file read empty — refusing to report success "
             "(possible concurrent truncate)"
         )
 
-    if merge_texts is None:
-        def merge_texts(local, remote):
-            return local
-    if covers is None:
-        def covers(local, remote):
-            return local == remote
-
+    local_hash = _content_hash(local_text)
     contents_url = (
         f"https://api.github.com/repos/{GITHUB_OWNER}/"
         f"{GITHUB_REPO}/contents/{remote_path}"
@@ -509,34 +434,30 @@ def push_file_to_github(local_path, remote_path, token, message=None,
 
     last_error = "unknown error"
     with _PUSH_LOCK:
+        if _LAST_PUSHED_HASH.get(remote_path) == local_hash:
+            return True, "already up to date on GitHub (unchanged)"
         for attempt in range(_PUSH_MAX_ATTEMPTS):
-            try:
-                remote_text = fetch_remote_csv(
-                    remote_path, token=token,
-                    timeout=_PUSH_TIMEOUT_SECS,
-                )
-            except Exception:
-                remote_text = None
-            if remote_text is not None and covers(
-                local_text, remote_text
-            ):
-                return True, "already up to date on GitHub"
-
-            merged = merge_texts(local_text, remote_text or "")
-
-            status, current = _http_get_json(
-                contents_url, token=token,
-                timeout=_PUSH_TIMEOUT_SECS,
+            state, remote_text, sha = _fetch_remote_via_api(
+                remote_path, token
             )
-            sha = None
-            if status == 200 and current:
-                sha = current.get("sha")
-            elif status not in (200, 404):
-                last_error = f"GitHub read failed (HTTP {status})"
+            if state == "error":
+                last_error = "GitHub read failed before push"
                 if attempt < _PUSH_MAX_ATTEMPTS - 1:
                     time.sleep(_PUSH_BACKOFF_SECS[attempt])
                     continue
                 return False, last_error
+
+            if state == "ok" and covers(local_text, remote_text):
+                _LAST_PUSHED_HASH[remote_path] = local_hash
+                return True, "already up to date on GitHub"
+
+            merged = merge_texts(local_text, remote_text or "")
+            if state == "ok" and merged == remote_text:
+                # Identical serialised content — a PUT would
+                # create an empty-diff commit (the 2026-12-12
+                # save loop). Nothing to save.
+                _LAST_PUSHED_HASH[remote_path] = local_hash
+                return True, "already up to date on GitHub"
 
             payload = {
                 "message": message or f"File update: {remote_path}",
@@ -558,16 +479,14 @@ def push_file_to_github(local_path, remote_path, token, message=None,
                     continue
                 return False, last_error
 
-            # VERIFY: re-fetch and confirm the merged content is
-            # in the repo before reporting success.
-            try:
-                check_text = fetch_remote_csv(
-                    remote_path, token=token,
-                    timeout=_PUSH_TIMEOUT_SECS,
-                )
-            except Exception:
-                check_text = None
-            if check_text is not None and covers(merged, check_text):
+            # VERIFY: re-read through the Contents API (the
+            # authoritative copy, not the CDN-cached raw URL)
+            # and confirm what we PUT is actually in the repo.
+            state, check_text, _ = _fetch_remote_via_api(
+                remote_path, token
+            )
+            if state == "ok" and covers(merged, check_text):
+                _LAST_PUSHED_HASH[remote_path] = local_hash
                 return True, "pushed to GitHub (verified)"
             last_error = (
                 "GitHub write not confirmed on re-read "
@@ -578,6 +497,61 @@ def push_file_to_github(local_path, remote_path, token, message=None,
                 continue
             return False, last_error
     return False, f"GitHub write failed after retry: {last_error}"
+
+
+def push_log_to_github(local_path, remote_path, token, message=None):
+    """Push the local demo log file to the repo (Contents API).
+
+    Synchronous and verified (2026-12-03 fix — the old fire-and-
+    forget daemon-thread push silently lost the Nasdaq SHORT at
+    23:01 while the gold LONG landed one second later), with the
+    2026-12-12 save-loop guards in _push_text_to_github.
+    "Already up to date" is decided on parsed rows, never on
+    raw-string equality alone. Merges the repo copy in first, so
+    a concurrent push from another session can never wipe a
+    trade. Returns (True, detail) on verified success,
+    (False, detail) otherwise. Never raises. Callers must
+    surface a False result visibly — a failed push must never
+    again be silent.
+    """
+    return _push_text_to_github(
+        local_path,
+        remote_path,
+        token,
+        message or f"Demo log update: {remote_path}",
+        merge_csv_texts,
+        lambda local, remote: _remote_covers(
+            _rows_by_id(local), _rows_by_id(remote)
+        ),
+    )
+
+
+# ============================================================
+# GENERIC FILE PUSH (pending orders — same discipline as the
+# demo-log push above, but with caller-supplied merge/verify
+# so non-CSV files can use it too)
+# ============================================================
+
+def push_file_to_github(local_path, remote_path, token, message=None,
+                        merge_texts=None, covers=None):
+    """Push any local text file to the repo (Contents API).
+
+    Same verified discipline and save-loop guards as
+    push_log_to_github. merge_texts/covers default to plain
+    text (local wins on merge, exact equality on verify).
+    Returns (True, detail) on verified success,
+    (False, detail) otherwise. Never raises.
+    """
+    if merge_texts is None:
+        def merge_texts(local, remote):
+            return local
+    if covers is None:
+        def covers(local, remote):
+            return local == remote
+    return _push_text_to_github(
+        local_path, remote_path, token, message,
+        merge_texts, covers,
+    )
 
 
 # ============================================================

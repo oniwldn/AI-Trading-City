@@ -959,11 +959,25 @@ def render_tower(cfg):
     # this tower's log failed, try again now — the local file still
     # holds the trade in this process, so a transient GitHub blip
     # no longer means a silently lost trade. Bounded by the same
-    # push budget as the hook itself.
+    # push budget as the hook itself. Throttled to one retry a
+    # minute (2026-12-12 save-loop fix): retrying on every render
+    # turned a stale-read verification failure into a commit
+    # every few seconds.
     _persist_status = last_persist_status(_demo_log_path)
     if _persist_status.get("ok") is False:
-        _retry_ok, _retry_detail = retry_persist(_demo_log_path)
-        _persist_status = last_persist_status(_demo_log_path)
+        _retry_due = True
+        try:
+            _last_try = datetime.fromisoformat(
+                str(_persist_status.get("at") or "")
+            )
+            _retry_due = (
+                datetime.now(timezone.utc) - _last_try
+            ).total_seconds() >= 60
+        except Exception:
+            _retry_due = True
+        if _retry_due:
+            _retry_ok, _retry_detail = retry_persist(_demo_log_path)
+            _persist_status = last_persist_status(_demo_log_path)
 
 
     # HELPERS
