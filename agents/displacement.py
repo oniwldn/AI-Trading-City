@@ -19,7 +19,7 @@ from market_data import get_market_snapshot
 # DISPLACEMENT DETECTION
 # ============================================================
 
-def detect_displacement(candles, lookback=3):
+def detect_displacement(candles, lookback=3, body_ratio_min=0.60, body_expansion_min=1.50):
     """
     Detect strong directional candles.
 
@@ -86,8 +86,8 @@ def detect_displacement(candles, lookback=3):
         # STRENGTH CONDITIONS
         # ----------------------------------------------------
 
-        strong_body = body_ratio >= 0.60
-        expanded_body = body_expansion >= 1.50
+        strong_body = body_ratio >= body_ratio_min
+        expanded_body = body_expansion >= body_expansion_min
 
         # ----------------------------------------------------
         # BULLISH DISPLACEMENT

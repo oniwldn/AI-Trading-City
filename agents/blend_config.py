@@ -46,6 +46,19 @@ class BlendConfig:
     # the displacement candle.
     displacement_same_candle: bool = False
 
+    # Gate-relaxation study (12 Dec 2026, dev window only).  All
+    # defaults preserve the approved behaviour exactly.
+    # bias_mode: "agree" (4H+1H must agree, approved), "4h"
+    # (4H read alone is tradeable), "either" (4H read preferred,
+    # 1H read tradeable when 4H is neutral).
+    bias_mode: str = "agree"
+    # A 5M displacement candle (same body rules) may satisfy the
+    # displacement leg when no 15M displacement prints in window.
+    allow_5m_displacement: bool = False
+    # A 15M close through the FVG far edge only invalidates when
+    # it exceeds the edge by more than this x ATR(15M).
+    fvg_close_through_tolerance_atr_15m: float = 0.0
+
     # Stop / target / risk.
     min_r: float = 1.5
     stop_buffer_atr_15m: float = 0.10

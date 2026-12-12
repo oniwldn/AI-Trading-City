@@ -388,6 +388,83 @@ class BlendSequenceTests(unittest.TestCase):
         self.assertIn("entry windows", result["reason"])
 
 
+class RelaxationGateTests(unittest.TestCase):
+    """Dev-study gates: all default off / neutral."""
+
+    def test_bias_modes(self):
+        snapshot, now = long_snapshot()
+        disagree = {
+            "direction": "NEUTRAL", "confidence": "LOW",
+            "4H": {"direction": "LONG"}, "1H": {"direction": "SHORT"},
+            "reason": "4H and 1H do not agree.",
+        }
+        result = evaluate_blend(
+            snapshot, context=long_context(now, bias=disagree), config=CONFIG
+        )
+        self.assertEqual(result["state"], "NO_BIAS")
+        for mode in ("4h", "either"):
+            result = evaluate_blend(
+                snapshot, context=long_context(now, bias=disagree),
+                config=replace(CONFIG, bias_mode=mode),
+            )
+            self.assertEqual(result["state"], "TRIGGERED", (mode, result["reason"]))
+
+        weak_1h = {
+            "direction": "LONG", "confidence": "LOW",
+            "4H": {"direction": "NEUTRAL"}, "1H": {"direction": "LONG"},
+            "reason": "1H only.",
+        }
+        result = evaluate_blend(
+            snapshot, context=long_context(now, bias=weak_1h),
+            config=replace(CONFIG, bias_mode="4h"),
+        )
+        self.assertEqual(result["state"], "NO_BIAS")
+        result = evaluate_blend(
+            snapshot, context=long_context(now, bias=weak_1h),
+            config=replace(CONFIG, bias_mode="either"),
+        )
+        self.assertEqual(result["state"], "TRIGGERED", result["reason"])
+
+    def test_5m_displacement_gate(self):
+        snapshot, now = long_snapshot()
+        base = datetime(2026, 12, 14, 9, 0, tzinfo=BRISBANE)
+        # Replace the 15M displacement with a quiet candle; the
+        # leg still leaves a 15M FVG (102.5-103.8).
+        snapshot["15M"][21] = candle(
+            base + timedelta(minutes=315), 101.5, 102.5, 100.5, 101.8
+        )
+        snapshot["15M"][23] = candle(
+            base + timedelta(minutes=345), 106.0, 106.2, 103.2, 104.8
+        )
+        snapshot["M15"] = snapshot["15M"]
+        snapshot["5M"] = snapshot["5M"] + [
+            candle(base + timedelta(minutes=320), 101.5, 105.0, 101.4, 104.8)
+        ]
+        result = evaluate_blend(snapshot, context=long_context(now), config=CONFIG)
+        self.assertNotEqual(result["state"], "TRIGGERED")
+        result = evaluate_blend(
+            snapshot, context=long_context(now),
+            config=replace(CONFIG, allow_5m_displacement=True),
+        )
+        self.assertEqual(result["state"], "TRIGGERED", result["reason"])
+        self.assertEqual(result["displacement"].get("timeframe"), "5M")
+
+    def test_fvg_close_through_tolerance_gate(self):
+        snapshot, now = long_snapshot()
+        base = datetime(2026, 12, 14, 9, 0, tzinfo=BRISBANE)
+        snapshot["15M"][-1] = candle(
+            base + timedelta(minutes=345), 106.0, 106.2, 101.5, 102.0
+        )
+        snapshot["M15"] = snapshot["15M"]
+        result = evaluate_blend(snapshot, context=long_context(now), config=CONFIG)
+        self.assertEqual(result["state"], "INVALID")
+        result = evaluate_blend(
+            snapshot, context=long_context(now),
+            config=replace(CONFIG, fvg_close_through_tolerance_atr_15m=10.0),
+        )
+        self.assertNotEqual(result["state"], "INVALID", result["reason"])
+
+
 class EntryValidatorTests(unittest.TestCase):
     def test_stop_buffer_min_width_and_max_width(self):
         result = validate_blend_entry(

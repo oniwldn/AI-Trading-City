@@ -289,7 +289,12 @@ def _origin_target(magnets, direction, price):
 def _displacement_indices(candles, direction, config):
     wanted = "BULLISH_DISPLACEMENT" if direction == "LONG" else "BEARISH_DISPLACEMENT"
     found = {}
-    for item in detect_displacement(candles, lookback=config.displacement_lookback):
+    for item in detect_displacement(
+        candles,
+        lookback=config.displacement_lookback,
+        body_ratio_min=config.displacement_body_ratio,
+        body_expansion_min=config.displacement_body_expansion,
+    ):
         if item.get("type") != wanted:
             continue
         if item.get("body_ratio", 0) < config.displacement_body_ratio:
@@ -358,6 +363,10 @@ def _sequence_candidate(
     target,
     atr_15m,
     config,
+    disp_map_15m=None,
+    disp_map_5m=None,
+    fvgs_15m=None,
+    fvgs_5m=None,
 ):
     """Replay one sweep candidate; return its furthest state."""
     result = {
@@ -374,29 +383,74 @@ def _sequence_candidate(
 
     # A 15M close through the origin far edge before displacement
     # means the level failed.
-    disp_map = _displacement_indices(candles_15m, direction, config)
+    disp_map = disp_map_15m if disp_map_15m is not None else _displacement_indices(candles_15m, direction, config)
     displacement_index = sweep.get("displacement_index")
+    disp = disp_map.get(displacement_index) if displacement_index is not None else None
     deadline = close_index + config.sweep_to_displacement_bars
     search_from = close_index if config.displacement_same_candle else close_index + 1
+    origin_fail_index = None
     for index in range(search_from, min(deadline, len(candles_15m) - 1) + 1):
         if displacement_index is not None:
             break
         candle = candles_15m[index]
-        if direction == "LONG" and candle["close"] < origin["lower"]:
-            result.update(state="INVALID", invalid_reason="15M close through origin magnet — level failed")
-            return result
-        if direction == "SHORT" and candle["close"] > origin["upper"]:
-            result.update(state="INVALID", invalid_reason="15M close through origin magnet — level failed")
-            return result
+        if (direction == "LONG" and candle["close"] < origin["lower"]) or (
+            direction == "SHORT" and candle["close"] > origin["upper"]
+        ):
+            origin_fail_index = index
+            break
         if index in disp_map:
             displacement_index = index
+            disp = disp_map[index]
+            break
+    if displacement_index is None and config.allow_5m_displacement:
+        # Relaxation (dev study): a 5M displacement candle with
+        # the same body rules, closing inside the same window,
+        # satisfies the leg.  The FVG/retracement legs still run
+        # on 15M from the candle containing it.
+        sweep_close = candles_15m[close_index].get("_close_time")
+        window_end = None
+        if sweep_close is not None:
+            window_end = sweep_close + timedelta(
+                minutes=15 * config.sweep_to_displacement_bars
+            )
+        fail_close = (
+            candles_15m[origin_fail_index].get("_close_time")
+            if origin_fail_index is not None
+            else None
+        )
+        disp_5m = disp_map_5m if disp_map_5m is not None else _displacement_indices(candles_5m, direction, config)
+        for index in sorted(disp_5m):
+            candle = candles_5m[index]
+            start, close_time = candle.get("_start"), candle.get("_close_time")
+            if start is None or close_time is None or sweep_close is None:
+                continue
+            if close_time <= sweep_close or close_time > window_end:
+                continue
+            if fail_close is not None and close_time > fail_close:
+                continue
+            containing = close_index + 1
+            for j in range(search_from, min(deadline, len(candles_15m) - 1) + 1):
+                c15 = candles_15m[j]
+                if c15.get("_start") and c15.get("_close_time") and c15["_start"] <= start < c15["_close_time"]:
+                    containing = j
+                    break
+            displacement_index = min(containing, len(candles_15m) - 1)
+            disp = {**disp_5m[index], "timeframe": "5M"}
             break
     if displacement_index is None:
-        if len(candles_15m) - 1 >= deadline:
-            result.update(state="INVALID", invalid_reason="No 15M displacement within 1 hour of the sweep")
+        if origin_fail_index is not None:
+            result.update(state="INVALID", invalid_reason="15M close through origin magnet — level failed")
+        elif len(candles_15m) - 1 >= deadline:
+            if config.sweep_to_displacement_bars == 4 and not config.allow_5m_displacement:
+                reason = "No 15M displacement within 1 hour of the sweep"
+            else:
+                reason = (
+                    f"No displacement within "
+                    f"{15 * config.sweep_to_displacement_bars} minutes of the sweep"
+                )
+            result.update(state="INVALID", invalid_reason=reason)
         return result
 
-    disp = disp_map[displacement_index]
     result["displacement"] = {
         **disp,
         "index": displacement_index,
@@ -409,7 +463,7 @@ def _sequence_candidate(
 
     wanted_fvg = "BULLISH_FVG" if direction == "LONG" else "BEARISH_FVG"
     fvg = None
-    for item in detect_fvgs(candles_15m):
+    for item in (fvgs_15m if fvgs_15m is not None else detect_fvgs(candles_15m)):
         formation_index = item["candle"] - 1
         if item.get("type") != wanted_fvg:
             continue
@@ -432,7 +486,7 @@ def _sequence_candidate(
         leg_start = candles_15m[displacement_index].get("_start")
         leg_end_index = min(displacement_index + 2, len(candles_15m) - 1)
         leg_end = candles_15m[leg_end_index].get("_close_time")
-        for item in detect_fvgs(candles_5m):
+        for item in (fvgs_5m if fvgs_5m is not None else detect_fvgs(candles_5m)):
             if item.get("type") != wanted_fvg:
                 continue
             formation = candles_5m[item["candle"] - 1]
@@ -462,12 +516,13 @@ def _sequence_candidate(
     result["waiting_for"] = "Retracement at least 25% into the 15M FVG"
 
     retracement_index = None
+    fvg_tolerance = config.fvg_close_through_tolerance_atr_15m * atr_15m
     retrace_deadline = displacement_index + config.displacement_to_retracement_bars
     scan_end = min(retrace_deadline, len(candles_15m) - 1)
     for index in range(fvg["index"] + 1, scan_end + 1):
         candle = candles_15m[index]
         if direction == "LONG":
-            if candle["close"] < fvg["lower_bound"]:
+            if candle["close"] < fvg["lower_bound"] - fvg_tolerance:
                 result.update(state="INVALID", invalid_reason="15M close through the FVG far edge — FVG failed")
                 return result
             if target is not None and candle["high"] >= target["lower"]:
@@ -478,7 +533,7 @@ def _sequence_candidate(
                 retracement_index = index
                 break
         else:
-            if candle["close"] > fvg["upper_bound"]:
+            if candle["close"] > fvg["upper_bound"] + fvg_tolerance:
                 result.update(state="INVALID", invalid_reason="15M close through the FVG far edge — FVG failed")
                 return result
             if target is not None and candle["low"] <= target["upper"]:
@@ -490,7 +545,14 @@ def _sequence_candidate(
                 break
     if retracement_index is None:
         if len(candles_15m) - 1 >= retrace_deadline:
-            result.update(state="INVALID", invalid_reason="No retracement into the FVG within 3 hours")
+            if config.displacement_to_retracement_bars == 12:
+                reason = "No retracement into the FVG within 3 hours"
+            else:
+                reason = (
+                    f"No retracement into the FVG within "
+                    f"{15 * config.displacement_to_retracement_bars} minutes"
+                )
+            result.update(state="INVALID", invalid_reason=reason)
         return result
 
     result["state"] = "RETRACING"
@@ -512,14 +574,14 @@ def _sequence_candidate(
     fvg_failed_at = None
     for index in range(retracement_index, len(candles_15m)):
         candle = candles_15m[index]
-        if direction == "LONG" and candle["close"] < fvg["lower_bound"]:
+        if direction == "LONG" and candle["close"] < fvg["lower_bound"] - fvg_tolerance:
             fvg_failed_at = candle.get("_close_time")
             break
-        if direction == "SHORT" and candle["close"] > fvg["upper_bound"]:
+        if direction == "SHORT" and candle["close"] > fvg["upper_bound"] + fvg_tolerance:
             fvg_failed_at = candle.get("_close_time")
             break
 
-    trigger_map = _displacement_indices(candles_5m, direction, config)
+    trigger_map = disp_map_5m if disp_map_5m is not None else _displacement_indices(candles_5m, direction, config)
     for index in sorted(trigger_map):
         candle = candles_5m[index]
         start = candle.get("_start")
@@ -603,6 +665,17 @@ def evaluate_blend(snapshot, context=None, config=DEFAULT_BLEND_CONFIG):
     tradeable_bias = bool(
         direction and bias.get("confidence") in ("MEDIUM", "HIGH")
     )
+    if config.bias_mode in ("4h", "either"):
+        # Relaxation (dev study): the 4H read alone is tradeable
+        # ("4h"); "either" also accepts the 1H read when the 4H
+        # has none.  Default "agree" never reaches here.
+        dir_4h = (bias.get("4H") or {}).get("direction")
+        dir_1h = (bias.get("1H") or {}).get("direction")
+        chosen = dir_4h if dir_4h in ("LONG", "SHORT") else None
+        if chosen is None and config.bias_mode == "either":
+            chosen = dir_1h if dir_1h in ("LONG", "SHORT") else None
+        direction = chosen
+        tradeable_bias = chosen is not None
 
     candles_15m = [
         row
@@ -755,6 +828,7 @@ def evaluate_blend(snapshot, context=None, config=DEFAULT_BLEND_CONFIG):
         # its near edge starts the sequence without a sweep.  The
         # candle's own extreme anchors the stop.
         disp_map = _displacement_indices(candles_15m, direction, config)
+        disp_map_15m = disp_map
         for index, candle in enumerate(candles_15m):
             if index not in disp_map:
                 continue
@@ -795,10 +869,19 @@ def evaluate_blend(snapshot, context=None, config=DEFAULT_BLEND_CONFIG):
 
     # Latest candidate wins; an in-progress candidate beats an older
     # invalid one, and a triggered candidate is checked in full.
+    # Precompute once per evaluation; every sweep candidate
+    # replays against the same maps (identical results, faster).
+    if not config.sweep_optional_at_magnet:
+        disp_map_15m = _displacement_indices(candles_15m, direction, config)
+    disp_map_5m = _displacement_indices(candles_5m, direction, config)
+    fvgs_15m = detect_fvgs(candles_15m)
+    fvgs_5m = detect_fvgs(candles_5m) if config.allow_5m_fvg else None
     candidate = None
     for sweep in sweeps:
         attempt = _sequence_candidate(
-            sweep, candles_15m, candles_5m, direction, origin, target, atr_15m, config
+            sweep, candles_15m, candles_5m, direction, origin, target, atr_15m, config,
+            disp_map_15m=disp_map_15m, disp_map_5m=disp_map_5m,
+            fvgs_15m=fvgs_15m, fvgs_5m=fvgs_5m,
         )
         candidate = attempt
     result.update(
