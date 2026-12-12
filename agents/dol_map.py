@@ -1,0 +1,396 @@
+"""Draw-on-Liquidity (DOL) map for the R8 + Andy-trades redesign.
+
+Structure-agnostic plumbing: this module only *marks levels*.  It
+does not decide direction, entries, targets or variants — those are
+held for the revised design (Andy's provided-trade structure primary,
+12 Dec 2026).
+
+Levels marked, with priority (lower = stronger DOL candidate):
+  1  Session extremes (Asia/London/New York high/low, current and
+     most-recent completed) and PDH/PDL (+ previous-day equilibrium
+     as context).  Andy's charts: 7/9 targets are Asia High/PDH.
+  2  Untapped 4H/1H swing highs/lows, equal highs/lows (EQH/EQL),
+     PWH/PWL.
+  3  Unfilled 4H/1H FVG edges.
+
+As-of / no-lookahead: only candles closed by ``now`` are read
+(agents.magnets.closed_candles), a swing is only marked once its
+right-hand confirmation candles have closed, "untapped" is judged
+only on candles after the swing formed and up to ``now``, and a
+session extreme uses only closed candles inside that session window.
+
+Demo/paper only.  Building this map never records a trade.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime, time as dtime, timedelta
+from zoneinfo import ZoneInfo
+
+from agents.fvg_detector import detect_fvgs
+from agents.key_level_engine import (
+    calculate_atr,
+    detect_local_highs,
+    detect_local_lows,
+)
+from agents.magnets import closed_candles, snapshot_now
+from agents.r8v2_config import DEFAULT_R8V2_CONFIG
+
+BRISBANE = ZoneInfo("Australia/Brisbane")
+
+_SESSIONS = (
+    ("ASIA", dtime(9, 0), dtime(18, 0)),
+    ("LONDON", dtime(18, 0), dtime(0, 30)),
+    ("NEW YORK", dtime(0, 30), dtime(7, 0)),
+)
+
+
+def _float(value, default=None):
+    try:
+        if value is None:
+            return default
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def _level(label, kind, side, price, priority, source, formed_at=None,
+           lower=None, upper=None, untapped=True, extra=None):
+    price = _float(price)
+    if price is None:
+        return None
+    level = {
+        "id": f"{label}:{price:.5f}",
+        "label": label,
+        "kind": kind,          # SESSION / PREV_DAY / SWING / EQ / HTF_FVG
+        "side": side,          # HIGH (liquidity above) / LOW (below)
+        "price": price,
+        "lower": _float(lower, price),
+        "upper": _float(upper, price),
+        "priority": priority,
+        "source": source,
+        "formed_at": formed_at.isoformat() if formed_at else None,
+        "untapped": bool(untapped),
+    }
+    if extra:
+        level.update(extra)
+    return level
+
+
+def _session_windows(now_brisbane):
+    """(name, start, end, current) for current + last completed
+    window of each session, Brisbane time."""
+    windows = []
+    for name, start_t, end_t in _SESSIONS:
+        found_current = None
+        found_completed = None
+        for offset in (0, -1, -2, -3):
+            day = now_brisbane.date() + timedelta(days=offset)
+            start = datetime.combine(day, start_t, tzinfo=BRISBANE)
+            end_day = day if end_t > start_t else day + timedelta(days=1)
+            end = datetime.combine(end_day, end_t, tzinfo=BRISBANE)
+            if start <= now_brisbane < end and found_current is None:
+                found_current = (name, start, end, True)
+            elif end <= now_brisbane and found_completed is None:
+                found_completed = (name, start, end, False)
+        if found_current:
+            windows.append(found_current)
+        if found_completed:
+            windows.append(found_completed)
+    return windows
+
+
+def _session_levels(candles_5m, now):
+    levels = []
+    now_brisbane = now.astimezone(BRISBANE)
+    for name, start, end, current in _session_windows(now_brisbane):
+        rows = [
+            row for row in candles_5m
+            if row.get("_start") is not None
+            and start <= row["_start"].astimezone(BRISBANE) < end
+        ]
+        if not rows:
+            continue
+        tag = "CURRENT" if current else "PREV"
+        source = (
+            f"{name.title()} session {start.strftime('%a %d %b %H:%M')}"
+            f"-{end.strftime('%H:%M')} Brisbane"
+            + (" (in progress, closed candles only)" if current else "")
+        )
+        # A current session extreme is by construction the extreme
+        # so far; it is "untapped" until price trades through it,
+        # which extends it.  A completed extreme is untapped if no
+        # later closed candle traded through it.
+        after = [
+            row for row in candles_5m
+            if row.get("_start") is not None
+            and row["_start"].astimezone(BRISBANE) >= end
+        ]
+        high = max(row["high"] for row in rows)
+        low = min(row["low"] for row in rows)
+        levels.append(_level(
+            f"{name} HIGH" if not current else f"{name} HIGH (SO FAR)",
+            "SESSION", "HIGH", high, 1, source,
+            formed_at=start, untapped=not any(r["high"] > high for r in after),
+            extra={"session": name, "current": current, "tag": tag},
+        ))
+        levels.append(_level(
+            f"{name} LOW" if not current else f"{name} LOW (SO FAR)",
+            "SESSION", "LOW", low, 1, source,
+            formed_at=start, untapped=not any(r["low"] < low for r in after),
+            extra={"session": name, "current": current, "tag": tag},
+        ))
+    return [lv for lv in levels if lv]
+
+
+def _previous_day_levels(daily, now):
+    today = now.astimezone(BRISBANE).date()
+    dated = [
+        (row["_start"].astimezone(BRISBANE).date(), row)
+        for row in daily if row.get("_start") is not None
+    ]
+    prior = [(day, row) for day, row in dated if day < today]
+    levels = []
+    if not prior:
+        return levels
+    last_day, last_row = prior[-1]
+    source = f"Previous day {last_day.isoformat()} (Brisbane)"
+    levels.append(_level("PDH", "PREV_DAY", "HIGH", last_row["high"], 1,
+                         source, formed_at=last_row.get("_start")))
+    levels.append(_level("PDL", "PREV_DAY", "LOW", last_row["low"], 1,
+                         source, formed_at=last_row.get("_start")))
+    equilibrium = (last_row["high"] + last_row["low"]) / 2.0
+    levels.append(_level("PD EQ", "PREV_DAY", "EQ", equilibrium, 1,
+                         source + " equilibrium (context)",
+                         formed_at=last_row.get("_start")))
+    monday = today - timedelta(days=today.weekday())
+    prior_week = [row for day, row in prior
+                  if monday - timedelta(days=7) <= day < monday]
+    if len(prior_week) >= 3:
+        levels.append(_level(
+            "PWH", "PREV_DAY", "HIGH",
+            max(r["high"] for r in prior_week), 2,
+            "Previous week (Brisbane)"))
+        levels.append(_level(
+            "PWL", "PREV_DAY", "LOW",
+            min(r["low"] for r in prior_week), 2,
+            "Previous week (Brisbane)"))
+    return [lv for lv in levels if lv]
+
+
+def _swing_levels(timeframe, candles, config):
+    """Untapped swing highs/lows + EQH/EQL clusters for one TF."""
+    levels = []
+    if len(candles) < config.swing_left + config.swing_right + 1:
+        return levels
+    atr = calculate_atr(candles)
+    highs = detect_local_highs(
+        candles, config.swing_left, config.swing_right, timeframe)
+    lows = detect_local_lows(
+        candles, config.swing_left, config.swing_right, timeframe)
+
+    def untapped(point, side):
+        # Judged only on candles after the swing candle, all of
+        # which had closed by `now` (closed_candles upstream).
+        for row in candles[point.index + 1:]:
+            if side == "HIGH" and row["high"] > point.price:
+                return False
+            if side == "LOW" and row["low"] < point.price:
+                return False
+        return True
+
+    for points, side in ((highs, "HIGH"), (lows, "LOW")):
+        for point in points:
+            if not untapped(point, side):
+                continue
+            formed = candles[point.index].get("_start")
+            levels.append(_level(
+                f"{timeframe} SWING {side}", "SWING", side, point.price, 2,
+                f"Untapped {timeframe} swing {side.lower()}",
+                formed_at=formed,
+                extra={"timeframe": timeframe, "index": point.index},
+            ))
+        # Equal highs/lows: clusters of swing points within
+        # tolerance, at least eq_min_touches, still untapped.
+        tolerance = config.eq_tolerance_atr_1h * atr if atr > 0 else 0.0
+        if tolerance > 0:
+            ordered = sorted(points, key=lambda p: p.price)
+            cluster = []
+            clusters = []
+            for point in ordered:
+                if cluster and point.price - cluster[-1].price > tolerance:
+                    clusters.append(cluster)
+                    cluster = []
+                cluster.append(point)
+            if cluster:
+                clusters.append(cluster)
+            for group in clusters:
+                if len(group) < config.eq_min_touches:
+                    continue
+                # Liquidity rests beyond the extreme touch.
+                extreme = (max(p.price for p in group) if side == "HIGH"
+                           else min(p.price for p in group))
+                probe = max(group, key=lambda p: p.index)
+                if not untapped(
+                        type("P", (), {"index": probe.index,
+                                       "price": extreme})(), side):
+                    continue
+                levels.append(_level(
+                    "EQH" if side == "HIGH" else "EQL", "EQ", side,
+                    extreme, 2,
+                    f"{len(group)} equal {timeframe} "
+                    f"{'highs' if side == 'HIGH' else 'lows'}",
+                    formed_at=candles[probe.index].get("_start"),
+                    lower=min(p.price for p in group),
+                    upper=max(p.price for p in group),
+                    extra={"timeframe": timeframe,
+                           "touches": len(group)},
+                ))
+    return [lv for lv in levels if lv]
+
+
+def _htf_fvg_levels(timeframe, candles, config):
+    """Unfilled (no close through far edge) HTF FVG edges."""
+    levels = []
+    if len(candles) < 3:
+        return levels
+    atr = calculate_atr(candles)
+    min_size = config.htf_fvg_min_atr * atr if atr > 0 else 0.0
+    for fvg in detect_fvgs(candles):
+        if fvg["size"] < min_size:
+            continue
+        index = fvg["candle"] - 1  # formation candle (third)
+        lower, upper = fvg["lower_bound"], fvg["upper_bound"]
+        bullish = fvg["type"] == "BULLISH_FVG"
+        filled = any(
+            (row["close"] < lower if bullish else row["close"] > upper)
+            for row in candles[index + 1:]
+        )
+        if filled:
+            continue
+        # The DOL edge is the far edge in the gap's direction:
+        # bullish gap above price draws up to its upper edge, and
+        # its lower edge is the entry-zone side.  Mark both edges
+        # with the zone so either use is possible downstream.
+        levels.append(_level(
+            f"{timeframe} FVG {'HIGH' if bullish else 'LOW'}",
+            "HTF_FVG", "HIGH" if bullish else "LOW",
+            upper if bullish else lower, 3,
+            f"Unfilled {timeframe} {'bullish' if bullish else 'bearish'} FVG",
+            formed_at=candles[index].get("_start"),
+            lower=lower, upper=upper,
+            extra={"timeframe": timeframe, "fvg_type": fvg["type"],
+                   "size": fvg["size"], "index": index},
+        ))
+    return [lv for lv in levels if lv]
+
+
+def build_dol_map(snapshot, now=None, config=DEFAULT_R8V2_CONFIG):
+    """Build the DOL map for one tower snapshot as of ``now``.
+
+    Returns a JSON-friendly dict: all ``levels`` sorted by price,
+    ``above``/``below`` relative to current price (priority then
+    nearest first, capped for display), ``nearest_above`` /
+    ``nearest_below`` DOL candidates, and ATR context.  EQ levels
+    (previous-day equilibrium) are context and appear in ``levels``
+    but are never nearest-DOL candidates.
+    """
+    snapshot = snapshot if isinstance(snapshot, dict) else {}
+    evaluated_at = snapshot_now(snapshot, now)
+    current = snapshot.get("current_price")
+    price = _float(current.get("bid")) if isinstance(current, dict) \
+        else _float(current)
+
+    daily = closed_candles(snapshot.get("Daily") or [], "Daily", evaluated_at)
+    four_hour = closed_candles(
+        snapshot.get("4H") or [], "4H", evaluated_at
+    )[-config.swing_lookback_4h:]
+    one_hour = closed_candles(
+        snapshot.get("1H") or [], "1H", evaluated_at
+    )[-config.swing_lookback_1h:]
+    candles_5m = closed_candles(snapshot.get("5M") or [], "5M", evaluated_at)
+    candles_15m = closed_candles(
+        snapshot.get("15M") or snapshot.get("M15") or [], "15M", evaluated_at)
+
+    levels = []
+    levels.extend(_session_levels(candles_5m, evaluated_at))
+    levels.extend(_previous_day_levels(daily, evaluated_at))
+    levels.extend(_swing_levels("4H", four_hour, config))
+    levels.extend(_swing_levels("1H", one_hour, config))
+    levels.extend(_htf_fvg_levels("4H", four_hour, config))
+    levels.extend(_htf_fvg_levels("1H", one_hour, config))
+
+    # De-duplicate identical label+price (e.g. Asia High == PDH is
+    # kept as two labels at one price only if labels differ).
+    seen = set()
+    unique = []
+    for level in levels:
+        key = (level["label"], round(level["price"], 5))
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(level)
+    levels = unique
+
+    for level in levels:
+        if price is None:
+            level["relation"] = "UNKNOWN"
+            level["distance"] = None
+        elif level["price"] > price:
+            level["relation"] = "ABOVE"
+            level["distance"] = level["price"] - price
+        elif level["price"] < price:
+            level["relation"] = "BELOW"
+            level["distance"] = price - level["price"]
+        else:
+            level["relation"] = "AT"
+            level["distance"] = 0.0
+
+    def candidates(relation, side):
+        rows = [
+            lv for lv in levels
+            if lv["relation"] == relation and lv["side"] == side
+            and lv["untapped"]
+        ]
+        rows.sort(key=lambda lv: (lv["priority"], lv["distance"]))
+        return rows
+
+    above = candidates("ABOVE", "HIGH")
+    below = candidates("BELOW", "LOW")
+    # Origin candidates: marked levels on the other side (a low
+    # below price for a long sequence, a high above for a short).
+    origins_below = [
+        lv for lv in levels
+        if lv["relation"] in ("BELOW", "AT") and lv["side"] == "LOW"
+    ]
+    origins_above = [
+        lv for lv in levels
+        if lv["relation"] in ("ABOVE", "AT") and lv["side"] == "HIGH"
+    ]
+    origins_below.sort(key=lambda lv: (lv["priority"], lv["distance"] or 0))
+    origins_above.sort(key=lambda lv: (lv["priority"], lv["distance"] or 0))
+
+    levels.sort(key=lambda lv: lv["price"])
+    return {
+        "levels": levels,
+        "above": above[: config.display_per_side],
+        "below": below[: config.display_per_side],
+        "nearest_above": above[0] if above else None,
+        "nearest_below": below[0] if below else None,
+        "origins_below": origins_below[: config.display_per_side],
+        "origins_above": origins_above[: config.display_per_side],
+        "current_price": price,
+        "atr": {
+            "Daily": calculate_atr(daily),
+            "4H": calculate_atr(four_hour),
+            "1H": calculate_atr(one_hour),
+            "15M": calculate_atr(candles_15m),
+        },
+        "evaluated_at": evaluated_at.isoformat(),
+        "summary": (
+            f"{len(levels)} DOL levels marked; nearest above "
+            f"{above[0]['label'] + ' ' + format(above[0]['price'], '.2f') if above else 'none'}, "
+            f"nearest below "
+            f"{below[0]['label'] + ' ' + format(below[0]['price'], '.2f') if below else 'none'}."
+        ),
+    }
