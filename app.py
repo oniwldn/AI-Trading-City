@@ -81,7 +81,9 @@ except Exception:  # pragma: no cover
 # Fresh start (Andy, 12 Dec 2026): demo rows opened before this
 # instant are legacy, archived, and must never reappear in the
 # new build — prune them from local logs after any sync/merge.
-FRESH_START_UTC = "2026-12-12T05:00:00+00:00"
+# 06:00 UTC: also voids a gold demo trade the stale legacy app
+# recorded at 05:14 UTC on 12 Dec before the rewire deployed.
+FRESH_START_UTC = "2026-12-12T06:00:00+00:00"
 SHADOW_SUMMARY_URL = (
     "https://raw.githubusercontent.com/oniwldn/AI-Trading-City/"
     "master/data/shadow_summary.json"
@@ -744,6 +746,33 @@ def render_nasdaq(cfg):
                        if isinstance(wr, (int, float))
                        else "— no closed trades yet"))
 
+    # Trade chart first among the dropdowns (Andy, 12 Dec 2026).
+    with st.expander("OPEN TRADE CHART · US100 CANDLES",
+                     expanded=False):
+        chart_tf = st.selectbox(
+            "Chart timeframe", ["5M", "M15", "1H", "4H"], index=0,
+            key="trade_chart_tf_nasdaq")
+        candles = snapshot.get(chart_tf) or snapshot.get("5M") or []
+        if build_trade_chart is not None and candles:
+            try:
+                levels = [
+                    {"price": lv.get("price"), "label": lv.get("label"),
+                     "color": "#c98a4b", "dash": "dot"}
+                    for lv in ((dol_map or {}).get("levels") or [])[:12]
+                    if isinstance(lv.get("price"), (int, float))
+                ]
+                figure = build_trade_chart(
+                    candles, demo_stats.get("recent_trades") or [],
+                    "NASDAQ TOWER · US100", levels=levels)
+                if figure is not None:
+                    st.plotly_chart(figure, use_container_width=True)
+                else:
+                    st.caption("Chart unavailable right now.")
+            except Exception:
+                st.caption("Chart unavailable right now.")
+        else:
+            st.caption("Chart unavailable — market closed or no candles.")
+
     with st.expander("OPEN SHADOW SIGNALS · OPEN + RECENT",
                      expanded=False):
         if open_signals:
@@ -822,32 +851,6 @@ def render_nasdaq(cfg):
         if not shown:
             st.caption("No closed shadow trades yet — splits appear "
                        "as outcomes land.")
-
-    # Trade chart (candles; fresh demo log, so no legacy lines).
-    st.markdown("### 📊 TRADE CHART · US100 CANDLES")
-    chart_tf = st.selectbox(
-        "Chart timeframe", ["5M", "M15", "1H", "4H"], index=0,
-        key="trade_chart_tf_nasdaq")
-    candles = snapshot.get(chart_tf) or snapshot.get("5M") or []
-    if build_trade_chart is not None and candles:
-        try:
-            levels = [
-                {"price": lv.get("price"), "label": lv.get("label"),
-                 "color": "#c98a4b", "dash": "dot"}
-                for lv in ((dol_map or {}).get("levels") or [])[:12]
-                if isinstance(lv.get("price"), (int, float))
-            ]
-            figure = build_trade_chart(
-                candles, demo_stats.get("recent_trades") or [],
-                "NASDAQ TOWER · US100", levels=levels)
-            if figure is not None:
-                st.plotly_chart(figure, use_container_width=True)
-            else:
-                st.caption("Chart unavailable right now.")
-        except Exception:
-            st.caption("Chart unavailable right now.")
-    else:
-        st.caption("Chart unavailable — market closed or no candles.")
 
     _render_news()
     _render_demo_fresh(cfg, demo_closed, demo_stats)
