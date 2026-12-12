@@ -38,6 +38,7 @@ from zoneinfo import ZoneInfo
 from agents.magnets import parse_candle_time
 from agents.r8v2_config import DEFAULT_R8V2_CONFIG, VARIANTS
 from execution import shadow_journal
+from execution.shadow_summary import SummaryPublisher
 
 BRISBANE = ZoneInfo("Australia/Brisbane")
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -161,6 +162,7 @@ class ShadowEvaluator:
         sleep=time.sleep,
         now_fn=lambda: datetime.now(timezone.utc),
         news_events_fn=None,
+        summary_publisher=None,
     ):
         self.log_path = log_path
         self.interval_seconds = max(
@@ -178,6 +180,14 @@ class ShadowEvaluator:
         self.sleep = sleep
         self.now_fn = now_fn
         self.news_events_fn = news_events_fn
+        # Dashboard summary publisher (throttled, failure-isolated):
+        # publishes data/shadow_summary.json to the repo so the
+        # Streamlit Cloud dashboard can read shadow state.
+        # Only the live evaluator publishes; injected test engines
+        # must never push fixture summaries to the repo.
+        self.summary_publisher = summary_publisher or (
+            SummaryPublisher(log_path=log_path) if engine is None
+            else None)
         self.backoff_seconds = 0
 
     def _news_events(self, now):
@@ -303,6 +313,12 @@ class ShadowEvaluator:
                 "signals": signals_logged,
             }
         self.backoff_seconds = 0
+        try:
+            if self.summary_publisher is not None:
+                self.summary_publisher.maybe_publish(
+                    poll_status="OK", now=now)
+        except Exception:
+            pass  # publishing must never disturb polling/logging
         return {
             "status": "OK",
             "signals": signals_logged,

@@ -1,0 +1,100 @@
+"""Shadow summary publish mechanism (dashboard bridge).
+
+Run with: python -m unittest tests.test_shadow_summary
+"""
+import json
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+from execution import shadow_journal
+from execution.shadow_summary import (
+    SummaryPublisher, build_summary, publish_summary,
+)
+
+NOW = datetime(2026, 12, 14, 0, 0, tzinfo=timezone.utc)
+
+
+def _seed(log):
+    shadow_journal.log_signal({
+        "signal_id": "s1", "variant": "V2.1-A", "direction": "LONG",
+        "entry": 100.0, "stop": 90.0, "target": 130.0,
+        "planned_rr": 3.0, "labels": ["SECOND_SWEEP"],
+        "origin_label": "Asia Low", "dol_label": "Asia High",
+        "dol_price": 130.0, "trigger_time": NOW.isoformat(),
+    }, log, now=NOW)
+    shadow_journal.log_outcome({
+        "signal_id": "s1", "variant": "V2.1-A", "direction": "LONG",
+        "outcome_r": 3.0, "would_have_reached_dol": True,
+        "closed_at": NOW.isoformat(),
+    }, log, now=NOW)
+    shadow_journal.log_invalidation({
+        "variant": "V2.1-A", "reason": "NO_1H_FVG_ZONE",
+    }, log, now=NOW)
+
+
+class ShadowSummaryTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.log = Path(self.tmp.name) / "shadow.jsonl"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_build_summary_shape(self):
+        _seed(self.log)
+        summary = build_summary(self.log, last_poll_at=NOW.isoformat(),
+                                poll_status="OK", now=NOW)
+        self.assertEqual(summary["counts"], {
+            "signals": 1, "outcomes": 1, "near_miss": 1, "open": 0})
+        self.assertEqual(summary["variants"]["V2.1-A"]["wins"], 1)
+        self.assertEqual(summary["variants"]["V2.1-A"]["win_rate"], 1.0)
+        self.assertEqual(summary["variants"]["V2.1-B"]["signals"], 0)
+        self.assertEqual(summary["near_miss_counts"],
+                         {"NO_1H_FVG_ZONE": 1})
+        self.assertEqual(summary["recent_signals"][0]["labels"],
+                         ["SECOND_SWEEP"])
+        json.dumps(summary)
+
+    def test_build_summary_empty_journal(self):
+        summary = build_summary(Path(self.tmp.name) / "missing.jsonl",
+                                now=NOW)
+        self.assertEqual(summary["counts"]["signals"], 0)
+        self.assertEqual(set(summary["variants"]), {"V2.1-A", "V2.1-B", "V2.1-C"})
+
+    def test_publisher_throttles_unless_counts_change(self):
+        _seed(self.log)
+        calls = []
+        pub = SummaryPublisher(
+            log_path=self.log,
+            publish_fn=lambda s: calls.append(s) or (True, "ok"))
+        self.assertTrue(pub.maybe_publish(now=NOW)[0])
+        self.assertFalse(
+            pub.maybe_publish(now=NOW + timedelta(minutes=5))[0])
+        self.assertTrue(
+            pub.maybe_publish(now=NOW + timedelta(minutes=16))[0])
+        shadow_journal.log_invalidation(
+            {"variant": "V2.1-B", "reason": "ZONE_FAILED"}, self.log, now=NOW)
+        self.assertTrue(
+            pub.maybe_publish(now=NOW + timedelta(minutes=17))[0])
+        self.assertEqual(len(calls), 3)
+
+    def test_publish_summary_put_with_sha(self):
+        calls = []
+
+        def runner(method, path, body=None):
+            calls.append((method, path, body))
+            if method == "get":
+                return {"sha": "abc", "content": ""}
+            return {"content": {"sha": "def"}}
+
+        ok, _ = publish_summary({"counts": {}}, helper_runner=runner)
+        self.assertTrue(ok)
+        self.assertEqual(calls[1][0], "put")
+        self.assertEqual(calls[1][2]["sha"], "abc")
+        self.assertIn("shadow_summary", calls[1][1])
+
+
+if __name__ == "__main__":
+    unittest.main()
