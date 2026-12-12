@@ -1,24 +1,25 @@
-"""Code-only shadow evaluator skeleton (R8 + Andy-trades redesign).
+"""Code-only shadow evaluator for pure-R8 v2.1.
 
-Plain script, no LLM in the loop: poll OANDA snapshots every
-1-5 minutes in session, run the v2 engine, log shadow signals and
-outcomes to the shadow journal.  Built and tested 12 Dec 2026;
-NOT started as a service/cron — shadow start waits for the revised
-design, dial freeze after the 13 Dec masterclass, and Andy's go.
+Plain script, no LLM in the loop: poll the OANDA Nasdaq snapshot
+every 1-5 minutes in session, run all three pre-registered v2.1
+variants (A/B/C, never pooled), log shadow signals, outcomes and
+near-miss audit events to the shadow journal.
 
-Safety gates, checked every poll:
-  * city_hold true in the watch state file -> do nothing.
-  * city_on false in data/city_state.json -> do nothing.
-  (Shadow is observation only, but the build instruction is explicit:
-  while Mordor is on hold, this evaluator does nothing.  Clearing
-  that for shadow is Andy's call at shadow start.)
-  * Outside Asia/London session hours or weekends -> idle.
-  * Fetch failures back off exponentially (30s doubling to a 300s
-    cap) and never hammer the practice feed; the snapshot builders
-    already cache for 60s and retry transient 5xx once, and 429 is
-    a hard stop for that poll cycle.
+Gate: a separate ``shadow_on`` flag in the watch state file,
+default off, distinct from ``city_on`` / ``city_hold``.  The
+evaluator shadow-runs only when ``shadow_on`` is true; Mordor's
+hold is untouched either way, and shadow observation never records
+a demo trade or places an order.  Shadow start waits for the dial
+freeze after the Sun 13 Dec 2026 masterclass and Andy's explicit
+go — nothing here flips the flag, and no cron/service is started
+by this build.
 
-Nothing here writes demo logs or places orders.  Demo/paper only.
+Other gates: outside Asia/London hours or weekends -> idle.
+Fetch failures back off exponentially (30s doubling to a 300s
+cap); 429 is a hard stop for that poll cycle via the snapshot
+builders' own handling.  Guards (caps, cooldown, one-open,
+daily-loss, no-flip, short cap) are derived per variant from the
+shadow journal each poll, keeping the engine stateless.
 
 Usage (later, after Andy's go):
     python -m execution.shadow_evaluator --log <path> --interval 300
@@ -34,7 +35,8 @@ from datetime import datetime, time as dtime, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from agents.r8v2_config import DEFAULT_R8V2_CONFIG
+from agents.magnets import parse_candle_time
+from agents.r8v2_config import DEFAULT_R8V2_CONFIG, VARIANTS
 from execution import shadow_journal
 
 BRISBANE = ZoneInfo("Australia/Brisbane")
@@ -50,32 +52,31 @@ BACKOFF_START_SECONDS = 30
 BACKOFF_CAP_SECONDS = 300
 
 
-def read_hold_state(state_file=DEFAULT_STATE_FILE, city_state_file=None):
-    """(held, reason).  Missing/unreadable state = held (fail closed)."""
-    city_state_file = city_state_file or (REPO_ROOT / "data" / "city_state.json")
+def read_shadow_state(state_file=DEFAULT_STATE_FILE):
+    """(shadow_on, reason).  Missing/unreadable/false = off.
+
+    ``shadow_on`` is distinct from ``city_on`` / ``city_hold``:
+    shadow observation neither needs nor changes Mordor's state.
+    """
     try:
         watch = json.loads(Path(state_file).read_text(encoding="utf-8"))
     except Exception:
-        return True, "watch state unreadable — failing closed"
-    if watch.get("city_hold"):
-        return True, "city_hold is true"
-    try:
-        city = json.loads(Path(city_state_file).read_text(encoding="utf-8"))
-    except Exception:
-        return True, "city_state unreadable — failing closed"
-    if not city.get("city_on"):
-        return True, "city_on is false"
-    if not watch.get("city_on"):
-        return True, "watch city_on is false"
-    return False, "clear"
+        return False, "watch state unreadable — shadow off (fail closed)"
+    if watch.get("shadow_on") is True:
+        return True, "shadow_on is true"
+    return False, "shadow_on is not true (default off)"
+
+
+# Backwards-compatible alias for the plumbing-era name; semantics
+# are now the shadow gate above, not the city hold.
+def read_hold_state(state_file=DEFAULT_STATE_FILE, city_state_file=None):
+    on, reason = read_shadow_state(state_file)
+    return (not on), reason
 
 
 def in_session(now):
-    """Asia + London session hours, weekdays, Brisbane.
-
-    TODO(revised-design): session scope may narrow to Asia-only on
-    Andy's evidence; this is plumbing, not a strategy decision.
-    """
+    """Asia + London hours, weekdays, Brisbane (London audit and
+    comparator entries need the evening poll)."""
     local = now.astimezone(BRISBANE)
     if local.weekday() >= 5:
         return False
@@ -83,13 +84,59 @@ def in_session(now):
     return dtime(9, 0) <= t or t < dtime(0, 30)
 
 
-def _default_fetchers():
-    from data import oanda_us100, oanda_xauusd
-
-    return {
-        "nasdaq": oanda_us100.get_market_snapshot,
-        "gold": oanda_xauusd.get_market_snapshot,
+def guards_for_variant(rows, variant, now):
+    """Engine guards derived from journal rows for one variant."""
+    today = now.astimezone(BRISBANE).date()
+    signals = [
+        r for r in rows
+        if r.get("record_type") == "signal" and r.get("variant") == variant
+    ]
+    outcomes = {
+        r.get("signal_id"): r for r in rows
+        if r.get("record_type") == "outcome" and r.get("variant") == variant
     }
+
+    def brisbane_date(value):
+        parsed = parse_candle_time(value)
+        return parsed.astimezone(BRISBANE).date() if parsed else None
+
+    opened_today = [
+        s for s in signals
+        if brisbane_date(s.get("opened_at") or s.get("trigger_time")) == today
+    ]
+    realised_today = sum(
+        (outcomes[s["signal_id"]].get("outcome_r") or 0.0)
+        for s in signals
+        if s.get("signal_id") in outcomes
+        and brisbane_date(outcomes[s["signal_id"]].get("closed_at")) == today
+    )
+    entry_times = [
+        parse_candle_time(s.get("opened_at") or s.get("trigger_time"))
+        for s in signals
+    ]
+    entry_times = [t for t in entry_times if t is not None]
+    return {
+        "opened_today": len(opened_today),
+        "shorts_today": sum(
+            1 for s in opened_today if s.get("direction") == "SHORT"),
+        "open_signal": any(
+            s.get("signal_id") not in outcomes for s in signals),
+        "last_entry_time": max(entry_times).isoformat() if entry_times else None,
+        "daily_realised_r": realised_today,
+        "flipped_origins": [
+            (s["origin_price"], s["direction"]) for s in opened_today
+            if s.get("origin_price") is not None
+        ],
+    }
+
+
+def _default_fetchers():
+    from execution.shadow_feed import get_nasdaq_snapshot
+
+    # v2.1 is Nasdaq-only (gold deferred in the design).  Feed via
+    # the registered custom.oanda helper (credential surrogate),
+    # the supported path for a code-only service process.
+    return {"nasdaq": get_nasdaq_snapshot}
 
 
 def _default_engine(snapshot, context, config):
@@ -106,10 +153,11 @@ class ShadowEvaluator:
         log_path=shadow_journal.DEFAULT_SHADOW_LOG,
         interval_seconds=300,
         state_file=DEFAULT_STATE_FILE,
-        city_state_file=None,
+        city_state_file=None,  # accepted for plumbing-era callers; unused
         fetchers=None,
         engine=None,
         config=DEFAULT_R8V2_CONFIG,
+        variants=None,
         sleep=time.sleep,
         now_fn=lambda: datetime.now(timezone.utc),
         news_events_fn=None,
@@ -120,10 +168,13 @@ class ShadowEvaluator:
             min(MAX_INTERVAL_SECONDS, int(interval_seconds)),
         )
         self.state_file = state_file
-        self.city_state_file = city_state_file
-        self.fetchers = fetchers  # None -> live OANDA builders, lazy
+        self.fetchers = fetchers  # None -> live OANDA builder, lazy
         self.engine = engine or _default_engine
         self.config = config
+        # Pre-registered variant set; a single injected config (tests)
+        # evaluates just that variant.
+        self.variants = variants or (
+            VARIANTS if engine is None else {config.variant: config})
         self.sleep = sleep
         self.now_fn = now_fn
         self.news_events_fn = news_events_fn
@@ -143,9 +194,9 @@ class ShadowEvaluator:
     def poll_once(self):
         """One poll cycle.  Returns a status dict; never raises."""
         now = self.now_fn()
-        held, reason = read_hold_state(self.state_file, self.city_state_file)
-        if held:
-            return {"status": "HELD", "reason": reason, "signals": 0}
+        shadow_on, reason = read_shadow_state(self.state_file)
+        if not shadow_on:
+            return {"status": "SHADOW_OFF", "reason": reason, "signals": 0}
         if not in_session(now):
             return {"status": "OUT_OF_SESSION", "signals": 0}
 
@@ -153,6 +204,7 @@ class ShadowEvaluator:
         news_events = self._news_events(now)
         signals_logged = 0
         outcomes_logged = 0
+        audit_logged = 0
         failures = 0
 
         for tower, fetch in fetchers.items():
@@ -178,45 +230,65 @@ class ShadowEvaluator:
                         outcome, self.log_path, now=now)
                     outcomes_logged += int(created)
 
-            context = {
-                "now": now,
-                "news_events": news_events,
-                "shadow_rows": shadow_journal.read_records(self.log_path),
-            }
-            try:
-                result = self.engine(snapshot, context, self.config)
-            except Exception as exc:
-                failures += 1
-                print(f"shadow evaluator: {tower} engine failed: {exc}")
-                continue
-            plan = (result or {}).get("trade_plan")
-            if plan:
-                signal = {
-                    **plan,
-                    "tower": tower,
-                    "variant": plan.get("variant") or self.config.variant,
-                    "labels": result.get("labels") or plan.get("labels") or [],
-                    "dol_label": (result.get("dol") or {}).get("label"),
-                    "dol_price": (result.get("dol") or {}).get("price"),
-                    "origin_label": (result.get("origin") or {}).get("label"),
-                    "sequence_audit": result.get("sequence_audit"),
+            rows = shadow_journal.read_records(self.log_path)
+            for variant, config in self.variants.items():
+                context = {
+                    "now": now,
+                    "news_events": news_events,
+                    "shadow_rows": rows,
+                    "guards": guards_for_variant(rows, variant, now),
                 }
-                _record, created = shadow_journal.log_signal(
-                    signal, self.log_path, now=now)
-                signals_logged += int(created)
-            if result and result.get("invalid_reason"):
-                shadow_journal.log_invalidation(
-                    {
+                try:
+                    result = self.engine(snapshot, context, config)
+                except Exception as exc:
+                    failures += 1
+                    print(
+                        f"shadow evaluator: {tower} {variant} "
+                        f"engine failed: {exc}")
+                    continue
+                plan = (result or {}).get("trade_plan")
+                if plan:
+                    signal = {
+                        **plan,
                         "tower": tower,
-                        "variant": self.config.variant,
-                        "direction": result.get("direction"),
-                        "reason": result["invalid_reason"],
-                        "state": result.get("state"),
-                    },
-                    self.log_path, now=now,
-                )
+                        "variant": plan.get("variant") or variant,
+                        "labels": result.get("labels")
+                        or plan.get("labels") or [],
+                        "dol_label": plan.get("dol_label")
+                        or (result.get("dol") or {}).get("label"),
+                        "dol_price": plan.get("dol_price")
+                        if plan.get("dol_price") is not None
+                        else (result.get("dol") or {}).get("price"),
+                        "origin_label": plan.get("origin_label")
+                        or (result.get("origin") or {}).get("label"),
+                        "sequence_audit": plan.get("sequence_audit")
+                        or result.get("sequence_audit"),
+                    }
+                    _record, created = shadow_journal.log_signal(
+                        signal, self.log_path, now=now)
+                    signals_logged += int(created)
+                    if created:
+                        rows = shadow_journal.read_records(self.log_path)
+                for event in (result or {}).get("audit_events") or []:
+                    _record, created = shadow_journal.log_invalidation(
+                        {**event, "tower": tower,
+                         "variant": event.get("variant") or variant},
+                        self.log_path, now=now)
+                    audit_logged += int(created)
 
-        if failures and failures == len(fetchers):
+        if failures and failures == len(fetchers) * len(self.variants):
+            self.backoff_seconds = (
+                BACKOFF_START_SECONDS if not self.backoff_seconds
+                else min(BACKOFF_CAP_SECONDS, self.backoff_seconds * 2)
+            )
+            return {
+                "status": "FEED_FAILURE",
+                "backoff_seconds": self.backoff_seconds,
+                "signals": signals_logged,
+            }
+        # Fetch-level failure (all towers) also backs off.
+        if failures and not signals_logged and not outcomes_logged \
+                and failures >= len(fetchers):
             self.backoff_seconds = (
                 BACKOFF_START_SECONDS if not self.backoff_seconds
                 else min(BACKOFF_CAP_SECONDS, self.backoff_seconds * 2)
@@ -231,6 +303,7 @@ class ShadowEvaluator:
             "status": "OK",
             "signals": signals_logged,
             "outcomes": outcomes_logged,
+            "audit_events": audit_logged,
             "failures": failures,
         }
 
@@ -239,14 +312,15 @@ class ShadowEvaluator:
         iterations = 0
         while max_iterations is None or iterations < max_iterations:
             status = self.poll_once()
+            print(
+                f"{datetime.now(timezone.utc).isoformat()} "
+                f"shadow poll {json.dumps(status)}", flush=True)
             iterations += 1
             if max_iterations is not None and iterations >= max_iterations:
                 return status
             wait = self.interval_seconds
             if status["status"] == "FEED_FAILURE":
                 wait = max(wait, status["backoff_seconds"])
-            elif status["status"] in ("HELD", "OUT_OF_SESSION"):
-                wait = self.interval_seconds
             self.sleep(wait)
         return {"status": "DONE"}
 

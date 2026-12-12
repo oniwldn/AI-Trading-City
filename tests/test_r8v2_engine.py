@@ -1,0 +1,316 @@
+"""Offline tests for pure-R8 v2.1 engine, variants and shadow gate.
+
+Synthetic Nasdaq-scale scenario: Asia Low / PDL sweep into an
+unfilled 1H FVG, 5M displacement trigger, tight stop, Asia High
+target.  No live feed, no demo-log writes.  Run with:
+    python -m unittest tests.test_r8v2_engine
+"""
+
+import json
+import tempfile
+import unittest
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from zoneinfo import ZoneInfo
+
+from agents.r8v2_config import VARIANTS
+from agents.r8v2_engine import evaluate_r8v2
+from execution import shadow_journal
+from execution.shadow_evaluator import ShadowEvaluator, read_shadow_state
+
+BRISBANE = ZoneInfo("Australia/Brisbane")
+MONDAY = datetime(2026, 12, 14, tzinfo=BRISBANE)
+
+
+def candle(start, open_, high, low, close):
+    return {
+        "time": start.astimezone(timezone.utc).isoformat(),
+        "open": open_, "high": high, "low": low, "close": close,
+        "bid_open": open_, "bid_high": high, "bid_low": low,
+        "bid_close": close,
+        "ask_open": open_ + 0.1, "ask_high": high + 0.1,
+        "ask_low": low + 0.1, "ask_close": close + 0.1,
+        "tick_volume": 100,
+    }
+
+
+def at(hour, minute=0):
+    return MONDAY.replace(hour=hour, minute=minute)
+
+
+def scenario(sweep_low=26895, trigger_hour=10, trigger_minute=5,
+             with_zone=True, comparator=False):
+    """Asia-range long sequence; trigger is the last 5M candle."""
+    daily = [candle(MONDAY - timedelta(days=10 - i), 27000, 27100, 26950,
+                    27020) for i in range(10)]
+    daily.append(candle(MONDAY - timedelta(days=1), 27050, 27200, 26908,
+                        27080))  # PDH 27200 / PDL 26908
+
+    one_hour = [candle(at(0) - timedelta(hours=30 - i), 26950, 26980,
+                       26920, 26955) for i in range(24)]
+    if with_zone:
+        # Bullish 1H FVG 26910-26940 (midpoint 26925), formed 09:00.
+        one_hour += [
+            candle(at(6), 26880, 26910, 26800, 26895),
+            candle(at(7), 26895, 27080, 26890, 26960),
+            candle(at(8), 26960, 27100, 26940, 26970),
+        ]
+    else:
+        one_hour += [
+            candle(at(6), 26950, 26980, 26920, 26955),
+            candle(at(7), 26955, 26985, 26925, 26960),
+            candle(at(8), 26960, 26990, 26930, 26970),
+        ]
+    for hour in range(9, trigger_hour):
+        one_hour.append(candle(at(hour), 26970, 27130, 26945, 27000))
+
+    four_hour = [candle(at(0) - timedelta(hours=4 * (20 - i)), 26980,
+                        27060, 26900, 27000) for i in range(20)]
+    fifteen = [candle(at(0) - timedelta(minutes=15 * (40 - i)), 26970,
+                      26990, 26950, 26975) for i in range(40)]
+
+    five = []
+    # New York session flat (NYAM/NYPM/RTH lows ~26960).
+    t = at(0, 30)
+    while t < at(7, 0):
+        five.append(candle(t, 26980, 26990, 26960, 26982))
+        t += timedelta(minutes=5)
+    # Asia: high 27120 early, drift down, low 26930 before sweep.
+    five.append(candle(at(9, 0), 27080, 27120, 27050, 27090))
+    t = at(9, 5)
+    price = 27080
+    while t < at(trigger_hour, trigger_minute) - timedelta(minutes=5):
+        nxt = max(26945, price - 12)
+        low = 26930 if t == at(9, 50) else nxt - 8
+        five.append(candle(t, price, price + 6, low, nxt))
+        price = nxt
+        t += timedelta(minutes=5)
+    sweep_t = at(trigger_hour, trigger_minute) - timedelta(minutes=5)
+    if comparator:
+        # Sweep, displacement, 5M FVG, retrace, trigger (see test).
+        five[-4:] = [
+            candle(sweep_t - timedelta(minutes=15), 26945, 26955, 26938,
+                   26942),
+            candle(sweep_t - timedelta(minutes=10), 26940, 26948, 26932,
+                   26944),
+            candle(sweep_t - timedelta(minutes=5), 26944, 26952, 26936,
+                   26940),
+            candle(sweep_t, 26940, 26920 + 28, sweep_low, 26915),
+        ]
+        # Fix sweep candle high to 26920 for the FVG geometry.
+        five[-1] = candle(sweep_t, 26918, 26920, sweep_low, 26915)
+        five.append(candle(at(trigger_hour, trigger_minute),
+                           26915, 26975, 26912, 26970))   # displacement
+        five.append(candle(at(trigger_hour, trigger_minute)
+                           + timedelta(minutes=5),
+                           26970, 26980, 26945, 26960))   # FVG 26920-26945
+        five.append(candle(at(trigger_hour, trigger_minute)
+                           + timedelta(minutes=10),
+                           26960, 26965, 26938, 26950))   # retrace >=25%
+        five.append(candle(at(trigger_hour, trigger_minute)
+                           + timedelta(minutes=15),
+                           26950, 26990, 26948, 26985))   # trigger
+        now = at(trigger_hour, trigger_minute) + timedelta(minutes=20)
+        current = 26985
+    else:
+        five.append(candle(sweep_t, 26940, 26948, sweep_low, 26915))
+        five.append(candle(at(trigger_hour, trigger_minute),
+                           26915, 26960, 26912, 26955))   # trigger
+        now = at(trigger_hour, trigger_minute) + timedelta(minutes=5)
+        current = 26955
+
+    snapshot = {
+        "market": "US100", "symbol": "US100",
+        "timestamp_utc": now.astimezone(timezone.utc).isoformat(),
+        "current_price": {"bid": current, "ask": current + 0.1,
+                          "spread": 0.1},
+        "Daily": daily, "4H": four_hour, "1H": one_hour,
+        "15M": fifteen, "5M": five,
+    }
+    return snapshot, now
+
+
+def mirrored(snapshot):
+    """Price-mirror a snapshot around 27000 (long -> short)."""
+    def flip(c):
+        o, h, l, cl = (54000 - c["open"], 54000 - c["low"],
+                       54000 - c["high"], 54000 - c["close"])
+        start = datetime.fromisoformat(c["time"])
+        return candle(start, o, h, l, cl)
+    out = dict(snapshot)
+    for tf in ("Daily", "4H", "1H", "15M", "5M"):
+        out[tf] = [flip(c) for c in snapshot[tf]]
+    bid = 54000 - snapshot["current_price"]["ask"]
+    out["current_price"] = {"bid": bid, "ask": bid + 0.1, "spread": 0.1}
+    return out
+
+
+class AndyVariantTests(unittest.TestCase):
+    def test_variant_a_triggers(self):
+        snap, now = scenario()
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-A"])
+        self.assertEqual(result["state"], "TRIGGERED", result["audit_events"])
+        plan = result["trade_plan"]
+        self.assertEqual(plan["direction"], "LONG")
+        self.assertEqual(plan["origin_label"], "ASIA LOW")
+        self.assertAlmostEqual(plan["entry"], 26955.1)
+        self.assertAlmostEqual(plan["stop"], 26890.0)  # sweep extreme - 5
+        self.assertAlmostEqual(plan["target"], 27120.0)  # Asia High
+        self.assertGreaterEqual(plan["planned_rr"], 2.0)
+        self.assertIn("ASIA_RANGE", plan["labels"])
+        self.assertIn("HTF_FVG", plan["labels"])
+        self.assertEqual(plan["partial_fraction"], 0.0)
+
+    def test_variant_b_same_entries_with_management(self):
+        snap, now = scenario()
+        a = evaluate_r8v2(snap, context={"now": now},
+                          config=VARIANTS["V2.1-A"])["trade_plan"]
+        b = evaluate_r8v2(snap, context={"now": now},
+                          config=VARIANTS["V2.1-B"])["trade_plan"]
+        self.assertEqual((a["entry"], a["stop"], a["target"]),
+                         (b["entry"], b["stop"], b["target"]))
+        self.assertEqual(b["partial_fraction"], 0.5)
+        self.assertEqual(b["partial_r"], 2.0)
+        self.assertEqual(b["be_after_r"], 2.0)
+
+    def test_no_1h_fvg_zone_is_audit_only(self):
+        snap, now = scenario(with_zone=False)
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-A"])
+        self.assertIsNone(result["trade_plan"])
+        reasons = [e["reason"] for e in result["audit_events"]]
+        self.assertIn("NO_1H_FVG_ZONE", reasons)
+
+    def test_stop_cap_blocks(self):
+        snap, now = scenario(sweep_low=26800)
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-A"])
+        self.assertIsNone(result["trade_plan"])
+        reasons = [e["reason"] for e in result["audit_events"]]
+        self.assertIn("STOP_TOO_WIDE", reasons)
+
+    def test_london_would_be_audit_only(self):
+        snap, now = scenario(trigger_hour=18, trigger_minute=35)
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-A"])
+        self.assertIsNone(result["trade_plan"])
+        reasons = [e["reason"] for e in result["audit_events"]]
+        self.assertIn("LONDON_WOULD_BE", reasons)
+
+    def test_short_mirror_higher_bar(self):
+        snap, now = scenario()
+        result = evaluate_r8v2(
+            mirrored(snap), context={"now": now},
+            config=VARIANTS["V2.1-A"])
+        # Mirrored planned RR ~2.5 clears the long floor, not the
+        # 3.0R short-mirror bar.
+        self.assertIsNone(result["trade_plan"])
+        reasons = [e["reason"] for e in result["audit_events"]]
+        self.assertIn("SHORT_RR_BAR", reasons)
+
+    def test_guards_block(self):
+        snap, now = scenario()
+        result = evaluate_r8v2(
+            snap, context={"now": now, "guards": {"open_signal": True}},
+            config=VARIANTS["V2.1-A"])
+        self.assertIsNone(result["trade_plan"])
+        reasons = [e["reason"] for e in result["audit_events"]]
+        self.assertIn("OPEN_SIGNAL", reasons)
+
+    def test_news_sitout(self):
+        snap, now = scenario()
+        events = [{"title": "CPI m/m", "country": "USD", "impact": "High",
+                   "when_utc": now.astimezone(timezone.utc).isoformat()}]
+        result = evaluate_r8v2(
+            snap, context={"now": now, "news_events": events},
+            config=VARIANTS["V2.1-A"])
+        self.assertIsNone(result["trade_plan"])
+        reasons = [e["reason"] for e in result["audit_events"]]
+        self.assertIn("NEWS_SITOUT", reasons)
+
+
+class ComparatorTests(unittest.TestCase):
+    def test_variant_c_fixed_1r(self):
+        snap, now = scenario(comparator=True)
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-C"])
+        self.assertEqual(result["state"], "TRIGGERED", result["audit_events"])
+        plan = result["trade_plan"]
+        self.assertEqual(plan["variant"], "V2.1-C")
+        self.assertAlmostEqual(plan["planned_rr"], 1.0)
+        self.assertGreaterEqual(
+            abs(plan["dol_price"] - plan["entry"]),
+            1.2 * plan["stop_width_points"])
+
+
+class JournalManagementTests(unittest.TestCase):
+    def test_partial_and_breakeven_outcome(self):
+        signal = {
+            "variant": "V2.1-B", "tower": "nasdaq", "direction": "LONG",
+            "opened_at": "2026-12-14T00:00:00+00:00",
+            "entry": 100.0, "stop": 90.0, "target": 130.0,
+            "dol_price": 130.0, "partial_fraction": 0.5,
+            "partial_r": 2.0, "be_after_r": 2.0,
+        }
+        start = datetime(2026, 12, 14, 10, 5, tzinfo=BRISBANE)
+        candles = [
+            candle(start, 100, 121, 99, 118),               # +2R partial
+            candle(start + timedelta(minutes=5), 118, 119, 99, 105),
+        ]                                                   # BE stop
+        outcome = shadow_journal.evaluate_shadow_outcome(signal, candles)
+        self.assertTrue(outcome["partial_taken"])
+        self.assertEqual(outcome["close_reason"], "BE_STOP_HIT")
+        # 0.5 x +2R partial + 0.5 x 0R runner - 0.05 slippage.
+        self.assertAlmostEqual(outcome["outcome_r"], 0.95)
+
+    def test_invalidation_dedupe(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "shadow.jsonl"
+            event = {"variant": "V2.1-A", "tower": "nasdaq",
+                     "direction": "LONG", "reason": "NO_1H_FVG_ZONE",
+                     "origin_label": "ASIA LOW", "origin_price": 26930,
+                     "sweep_time": "2026-12-14T00:00:00+00:00",
+                     "trigger_time": "2026-12-14T00:05:00+00:00"}
+            _r, created = shadow_journal.log_invalidation(event, log)
+            _r, again = shadow_journal.log_invalidation(event, log)
+            self.assertTrue(created)
+            self.assertFalse(again)
+            self.assertEqual(len(shadow_journal.read_records(log)), 1)
+
+
+class ShadowGateTests(unittest.TestCase):
+    def _evaluator(self, root, state):
+        state_file = root / "watch.json"
+        state_file.write_text(json.dumps(state))
+        snap, now = scenario()
+
+        def engine(_snap, _ctx, config):
+            return {"state": "WAITING", "trade_plan": None,
+                    "audit_events": [], "labels": []}
+
+        return ShadowEvaluator(
+            log_path=root / "shadow.jsonl", state_file=state_file,
+            fetchers={"nasdaq": lambda: snap}, engine=engine,
+            now_fn=lambda: now, sleep=lambda _s: None,
+            news_events_fn=lambda _now: [])
+
+    def test_shadow_on_runs_despite_city_hold(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            evaluator = self._evaluator(
+                Path(tmp),
+                {"city_on": False, "city_hold": True, "shadow_on": True})
+            self.assertEqual(evaluator.poll_once()["status"], "OK")
+
+    def test_shadow_off_by_default(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            evaluator = self._evaluator(
+                root, {"city_on": True, "city_hold": False})
+            self.assertEqual(evaluator.poll_once()["status"], "SHADOW_OFF")
+            on, _reason = read_shadow_state(root / "watch.json")
+            self.assertFalse(on)
+
+
+if __name__ == "__main__":
+    unittest.main()

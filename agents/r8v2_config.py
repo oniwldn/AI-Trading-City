@@ -1,33 +1,34 @@
-"""Configuration plumbing for the R8 + Andy-trades redesign.
+"""Configuration for pure-R8 v2.1 (Andy-primary structure x R8).
 
-Andy redirected the redesign on 12 Dec 2026: his provided-trade
-structure is primary where it conflicts with the earlier pure-R8
-design (target style, entry zone, stop width).  A design revision
-is being done separately, so this module deliberately does NOT
-define variants or freeze dials.  It carries only structure-agnostic
-plumbing values plus clearly marked TODO seams for the dials the
-revised design will set:
+Andy approved v2.1 as designed on Sat 12 Dec 2026.  Dial provenance
+follows the design doc (files/r8-v2-design/r8-v2-design.md):
+[A] Andy-history, [R] research, [G] guessed, [J] awaiting James.
 
-  TODO(revised-design): target structure (fixed-R vs target-the-DOL
-      vs range traversal) and variant definitions.
-  TODO(revised-design): entry-zone timeframe (5M vs 1H FVG).
-  TODO(revised-design): stop-width floors/caps and buffer.
-  TODO(revised-design): session scope (Asia-only evidence vs
-      Asia+London).
-  TODO(revised-design): displacement definition (also awaiting
-      James, U1) and sweep requirement (U2).
+DIALS FROZEN 12 Dec 2026 at design defaults (Andy's direction:
+final push now, do not wait for the masterclass).  Dials marked [J]
+are pre-masterclass defaults, displacement placeholder included.
+Andy still attends Sun 13 Dec; if seminar info changes a dial
+later, that is a labelled phase change with a new pre-registration,
+never a silent tweak.  No dial changes mid-shadow.
 
-Values below are placeholders so plumbing can be built and tested;
-none of them is a strategy decision.  Demo/paper only.
+Pre-registered shadow variants (never pooled):
+  V2.1-A  Andy structure, full position to DOL, no management.
+  V2.1-B  Same entries, 50% partial at +2R, BE after +2R, runner.
+  V2.1-C  Pure-R8 comparator: 5M FVG retracement, fixed 1:1,
+          Asia+London, direction-agnostic.
+
+Shadow logging only.  Nothing here trades, records a demo trade, or
+starts the shadow (separate ``shadow_on`` gate, default off).
+Demo/paper only.
 """
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 
 @dataclass(frozen=True)
 class R8V2Config:
-    # Identity only; variants are defined by the revised design.
-    variant: str = "UNSET"
+    variant: str = "V2.1-A"
+    kind: str = "ANDY"            # ANDY (A/B) or COMPARATOR (C)
 
     # --- DOL map plumbing (structure-agnostic) ---
     swing_lookback_4h: int = 300
@@ -39,24 +40,50 @@ class R8V2Config:
     htf_fvg_min_atr: float = 0.10
     display_per_side: int = 6
 
-    # --- TODO seams: placeholder values, revised design decides ---
-    target_r: float = 1.0            # TODO(revised-design)
-    dol_min_room_r: float = 1.2      # TODO(revised-design)
-    entry_zone_timeframe: str = "5M"  # TODO(revised-design): 5M vs 1H
-    sweep_required: bool = True      # TODO(revised-design / James U2)
-    displacement_lookback: int = 10
-    displacement_body_ratio: float = 0.60   # TODO(James U1)
-    displacement_body_expansion: float = 1.50
-    min_stop_width_atr_15m: float = 0.25    # TODO(revised-design)
-    max_stop_width_atr_1h: float = 1.0      # TODO(revised-design)
-    stop_buffer_atr_15m: float = 0.10       # TODO(revised-design)
+    # --- Displacement [R][J-U1 placeholder thresholds, G] ---
+    displacement_lookback: int = 10        # prior candles for avg body
+    displacement_body_ratio: float = 0.60  # body >= 60% of range
+    displacement_body_expansion: float = 1.50  # body >= 1.5x avg body
+    displacement_window_candles: int = 12  # confirmation within 1h of sweep
+    trigger_window_candles: int = 36       # trigger within 3h of sweep [G]
+
+    # --- Andy entry zone / proximity / stop [A] ---
+    zone_overlap_atr_15m: float = 0.10     # 1H FVG overlap tolerance [G]
+    entry_max_distance_points: float = 60.0
+    stop_floor_points: float = 15.0
+    stop_cap_points: float = 80.0
+    stop_buffer_min_points: float = 5.0    # buffer max(5pts, 2x spread) [J-U6]
     stop_buffer_spread_multiple: float = 2.0
 
-    # --- Session / caps plumbing (scope TODO) ---
-    asia_entry_start: tuple = (9, 15)    # TODO(revised-design)
-    asia_entry_end: tuple = (17, 45)
-    london_entry_start: tuple = (18, 15)
-    london_entry_end: tuple = (0, 15)
+    # --- Target [A][J-U5] ---
+    target_mode: str = "DOL"               # DOL (A/B) or FIXED_R (C)
+    target_r: float = 1.0                  # comparator fixed 1:1 [R]
+    min_planned_rr: float = 2.0            # Andy variants [A]
+    short_min_planned_rr: float = 3.0      # short-mirror higher bar [A]
+    max_shorts_per_day: int = 1
+    cluster_tolerance_atr_1h: float = 0.25  # DOL cluster width [G]
+    dol_min_room_r: float = 1.2            # comparator DOL room [R]
+
+    # --- Management (variant B) [J-U8] ---
+    partial_fraction: float = 0.0
+    partial_r: float = 2.0
+    be_after_r: float = 2.0
+
+    # --- Comparator entry zone (C) [R][J-U3 placeholder] ---
+    retrace_min_fraction: float = 0.25
+    retrace_window_candles: int = 36       # retracement within 3h [G]
+    comparator_min_stop_atr_15m: float = 0.25
+    comparator_max_stop_atr_1h: float = 1.0
+
+    # --- Sessions (Brisbane) [A][J-U10] ---
+    asia_entry_start: tuple = (9, 15)      # 09:00 open + 15m settle
+    asia_entry_end: tuple = (17, 0)        # Andy entries end; London audit
+    london_audit_end: tuple = (0, 30)      # would-be entries logged to here
+    comparator_asia_end: tuple = (17, 45)
+    comparator_london_start: tuple = (18, 15)
+    comparator_london_end: tuple = (0, 15)
+
+    # --- Risk / caps plumbing [J-U7 placeholders] ---
     risk_percent: float = 1.0
     max_trades_per_day: int = 2
     cooldown_minutes: int = 60
@@ -72,3 +99,12 @@ class R8V2Config:
 
 
 DEFAULT_R8V2_CONFIG = R8V2Config()
+
+VARIANTS = {
+    "V2.1-A": DEFAULT_R8V2_CONFIG,
+    "V2.1-B": replace(
+        DEFAULT_R8V2_CONFIG, variant="V2.1-B", partial_fraction=0.5),
+    "V2.1-C": replace(
+        DEFAULT_R8V2_CONFIG, variant="V2.1-C", kind="COMPARATOR",
+        target_mode="FIXED_R", min_planned_rr=0.0),
+}

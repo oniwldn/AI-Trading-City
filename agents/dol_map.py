@@ -189,15 +189,23 @@ def _swing_levels(timeframe, candles, config):
     lows = detect_local_lows(
         candles, config.swing_left, config.swing_right, timeframe)
 
+    # Suffix extremes: untapped judged only on candles after the
+    # swing candle, all closed by `now` (closed_candles upstream).
+    suffix_high = [None] * (len(candles) + 1)
+    suffix_low = [None] * (len(candles) + 1)
+    for idx in range(len(candles) - 1, -1, -1):
+        suffix_high[idx] = candles[idx]["high"] if suffix_high[idx + 1] is None \
+            else max(candles[idx]["high"], suffix_high[idx + 1])
+        suffix_low[idx] = candles[idx]["low"] if suffix_low[idx + 1] is None \
+            else min(candles[idx]["low"], suffix_low[idx + 1])
+
     def untapped(point, side):
-        # Judged only on candles after the swing candle, all of
-        # which had closed by `now` (closed_candles upstream).
-        for row in candles[point.index + 1:]:
-            if side == "HIGH" and row["high"] > point.price:
-                return False
-            if side == "LOW" and row["low"] < point.price:
-                return False
-        return True
+        after = point.index + 1
+        if after >= len(candles):
+            return True
+        if side == "HIGH":
+            return suffix_high[after] <= point.price
+        return suffix_low[after] >= point.price
 
     for points, side in ((highs, "HIGH"), (lows, "LOW")):
         for point in points:

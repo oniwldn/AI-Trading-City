@@ -36,12 +36,14 @@ DEFAULT_SHADOW_LOG = (
 # Quality labels recognised for journal splits.  Labels never gate;
 # unknown labels are still recorded verbatim.
 KNOWN_LABELS = (
-    "V2_A",
     "V2_A_PLUS",
     "SECOND_SWEEP",
     "HTF_FVG",
+    "HTF_FVG_DEPTH",
     "ASIA_RANGE",
     "OPENING_RANGE_RETEST",
+    "EMA_RECLAIM",
+    "SHORT_MIRROR",
     "BIAS_AGREE",
     "BIAS_AGAINST",
 )
@@ -126,12 +128,32 @@ def log_outcome(outcome, path=DEFAULT_SHADOW_LOG, now=None):
 
 
 def log_invalidation(event, path=DEFAULT_SHADOW_LOG, now=None):
-    """Append a died-setup audit event (design: invalidation audit)."""
+    """Append a died-setup / near-miss audit event once.
+
+    Deterministic event id (variant, direction, reason, origin,
+    sweep/trigger times) so repeated polls never spam the journal
+    with the same near-miss.  Returns (record, created).
+    """
     record = dict(event)
     record["record_type"] = "invalidation"
+    if not record.get("event_id"):
+        key = "|".join(
+            str(record.get(field) or "")
+            for field in ("variant", "tower", "direction", "reason",
+                          "origin_label", "origin_price",
+                          "sweep_time", "trigger_time"))
+        record["event_id"] = "INV-" + hashlib.sha256(
+            key.encode()).hexdigest()[:16]
     record.setdefault("logged_at", _now_iso(now))
+    existing = {
+        row.get("event_id")
+        for row in read_records(path)
+        if row.get("record_type") == "invalidation"
+    }
+    if record["event_id"] in existing:
+        return record, False
     append_record(record, path)
-    return record
+    return record, True
 
 
 def open_signals(path=DEFAULT_SHADOW_LOG):
@@ -157,6 +179,14 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
     target until the stop or the DOL is touched (stop-first), so
     target style is measured, not assumed.
 
+    Management (variant V2.1-B): when the signal carries
+    ``partial_fraction`` / ``partial_r`` / ``be_after_r``, that
+    fraction exits at +partial_r and the stop moves to breakeven
+    for the runner to target.  Conservative intrabar order: the
+    stop (or breakeven stop) counts before the partial/target when
+    one candle touches both, unless the partial was already taken
+    on an earlier candle.  Gap fills at candle open throughout.
+
     Returns an outcome dict, or None while unresolved (neither
     stop nor target touched yet).  Candles are mid OHLC dicts with
     optional bid_/ask_ OHLC; missing bid/ask falls back to mid.
@@ -169,6 +199,7 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
     risk = abs(entry - stop)
     if risk <= 0:
         return None
+    sign = 1 if direction == "LONG" else -1
     dol_price = signal.get("dol_price")
     opened = signal.get("opened_at") or signal.get("trigger_time")
     opened_dt = None
@@ -179,11 +210,24 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
         except ValueError:
             opened_dt = None
 
+    partial_fraction = signal.get("partial_fraction") or 0.0
+    partial_r = signal.get("partial_r")
+    be_after_r = signal.get("be_after_r")
+    partial_price = (
+        entry + sign * partial_r * risk
+        if partial_fraction and partial_r else None)
+    be_price = (
+        entry + sign * be_after_r * risk
+        if partial_fraction and be_after_r else None)
+
     mfe_r = mae_r = 0.0
     exit_price = close_reason = closed_at = None
     reached_dol = False
     dol_reached_at = None
     measurement_done = dol_price is None
+    partial_taken = False
+    partial_exit_price = None
+    active_stop = stop
 
     for candle in candles_5m or []:
         start = candle_start(candle)
@@ -195,18 +239,26 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
             low = candle.get("bid_low", candle["low"])
             fav = (high - entry) / risk
             adv = (entry - low) / risk
-            stop_hit = open_ <= stop or low <= stop
+            stop_hit = open_ <= active_stop or low <= active_stop
             target_hit = open_ >= target or high >= target
             dol_hit = dol_price is not None and high >= dol_price
+            partial_hit = partial_price is not None and (
+                open_ >= partial_price or high >= partial_price)
+            be_hit = be_price is not None and (
+                open_ >= be_price or high >= be_price)
         else:
             open_ = candle.get("ask_open", candle["open"])
             high = candle.get("ask_high", candle["high"])
             low = candle.get("ask_low", candle["low"])
             fav = (entry - low) / risk
             adv = (high - entry) / risk
-            stop_hit = open_ >= stop or high >= stop
+            stop_hit = open_ >= active_stop or high >= active_stop
             target_hit = open_ <= target or low <= target
             dol_hit = dol_price is not None and low <= dol_price
+            partial_hit = partial_price is not None and (
+                open_ <= partial_price or low <= partial_price)
+            be_hit = be_price is not None and (
+                open_ <= be_price or low <= be_price)
 
         if not measurement_done or exit_price is None:
             mfe_r = max(mfe_r, fav)
@@ -214,24 +266,33 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
 
         if exit_price is None:
             if stop_hit:  # stop-first, gap fills at open
-                exit_price = open_ if (
-                    (direction == "LONG" and open_ <= stop)
-                    or (direction == "SHORT" and open_ >= stop)
-                ) else stop
-                close_reason = "STOP_HIT"
+                gap = (direction == "LONG" and open_ <= active_stop) or \
+                    (direction == "SHORT" and open_ >= active_stop)
+                exit_price = open_ if gap else active_stop
+                close_reason = "BE_STOP_HIT" if partial_taken else "STOP_HIT"
                 closed_at = start
-            elif target_hit:
-                exit_price = open_ if (
-                    (direction == "LONG" and open_ >= target)
-                    or (direction == "SHORT" and open_ <= target)
-                ) else target
-                close_reason = "TARGET_HIT"
-                closed_at = start
+            else:
+                if not partial_taken and partial_hit:
+                    gap = (direction == "LONG" and open_ >= partial_price) \
+                        or (direction == "SHORT"
+                            and open_ <= partial_price)
+                    partial_exit_price = open_ if gap else partial_price
+                    partial_taken = True
+                if partial_taken and be_hit:
+                    active_stop = entry  # breakeven for the runner
+                if target_hit:
+                    gap = (direction == "LONG" and open_ >= target) or \
+                        (direction == "SHORT" and open_ <= target)
+                    exit_price = open_ if gap else target
+                    close_reason = "TARGET_HIT"
+                    closed_at = start
 
         if not measurement_done:
-            if stop_hit:
-                # Stop before DOL (stop-first within the candle):
-                # measurement ends, DOL not reached.
+            # Measurement uses the original stop, stop-first.
+            original_stop_hit = (
+                (open_ <= stop or low <= stop) if direction == "LONG"
+                else (open_ >= stop or high >= stop))
+            if original_stop_hit:
                 measurement_done = True
             elif dol_hit:
                 reached_dol = True
@@ -243,10 +304,14 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
 
     if exit_price is None:
         return None
-    gross_r = (
-        (exit_price - entry) / risk if direction == "LONG"
-        else (entry - exit_price) / risk
-    )
+    runner_r = sign * (exit_price - entry) / risk
+    if partial_taken:
+        partial_gross_r = sign * (partial_exit_price - entry) / risk
+        gross_r = partial_fraction * partial_gross_r \
+            + (1 - partial_fraction) * runner_r
+    else:
+        partial_gross_r = None
+        gross_r = runner_r
     return {
         "signal_id": signal.get("signal_id") or signal_id(signal),
         "variant": signal.get("variant"),
@@ -260,6 +325,8 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
         "close_reason": close_reason,
         "gross_r": gross_r,
         "outcome_r": gross_r - slippage_r,
+        "partial_taken": partial_taken,
+        "partial_r_realised": partial_gross_r,
         "mfe_r": mfe_r,
         "mae_r": mae_r,
         "would_have_reached_dol": reached_dol,

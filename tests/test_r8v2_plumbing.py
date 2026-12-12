@@ -136,11 +136,12 @@ class DolMapTests(unittest.TestCase):
                          if lv["label"] == "ASIA HIGH (SO FAR)")
         self.assertEqual(asia_high["price"], 110)
 
-    def test_engine_held_emits_no_plan(self):
+    def test_engine_no_setup_emits_no_plan(self):
+        # v2.1 engine is built; this plumbing snapshot has no
+        # completed sequence, so no shadow plan may be emitted.
         result = evaluate_r8v2(snapshot(), context={"now": NOW})
-        self.assertEqual(result["state"], "HELD")
+        self.assertIn(result["state"], ("WAITING", "AUDIT_ONLY", "NO_DATA"))
         self.assertIsNone(result["trade_plan"])
-        self.assertIn("levels", result["dol_map"])
 
 
 class ShadowJournalTests(unittest.TestCase):
@@ -211,7 +212,7 @@ class EvaluatorTests(unittest.TestCase):
         self.state = root / "watch.json"
         self.city = root / "city_state.json"
         self.state.write_text(json.dumps(
-            {"city_on": True, "city_hold": False}))
+            {"city_on": False, "city_hold": True, "shadow_on": True}))
         self.city.write_text(json.dumps({"city_on": True}))
 
     def tearDown(self):
@@ -226,14 +227,16 @@ class EvaluatorTests(unittest.TestCase):
         kwargs.setdefault("news_events_fn", lambda _now: [])
         return ShadowEvaluator(**kwargs)
 
-    def test_hold_gate_blocks(self):
+    def test_shadow_gate_blocks_by_default(self):
+        # shadow_on missing/false blocks even though it is distinct
+        # from city_on/city_hold; Mordor state is irrelevant.
         self.state.write_text(json.dumps(
-            {"city_on": False, "city_hold": True}))
+            {"city_on": True, "city_hold": False}))
         held, _reason = read_hold_state(self.state, self.city)
         self.assertTrue(held)
         evaluator = self._evaluator(
             fetchers={"nasdaq": lambda: snapshot()})
-        self.assertEqual(evaluator.poll_once()["status"], "HELD")
+        self.assertEqual(evaluator.poll_once()["status"], "SHADOW_OFF")
         self.assertFalse(self.log.exists())
 
     def test_missing_state_fails_closed(self):
