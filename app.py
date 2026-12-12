@@ -763,9 +763,27 @@ def render_nasdaq(cfg):
                 ]
                 figure = build_trade_chart(
                     candles, demo_stats.get("recent_trades") or [],
-                    "NASDAQ TOWER · US100", levels=levels)
+                    "NASDAQ TOWER · US100", levels=levels,
+                    uirevision=f"trade-chart-{chart_tf}")
                 if figure is not None:
-                    st.plotly_chart(figure, use_container_width=True)
+                    # TradingView-style control (Andy, 12 Dec 2026):
+                    # scroll wheel / trackpad over the chart zooms
+                    # around the cursor, drag pans (dragmode="pan"
+                    # in the figure layout), double-click resets.
+                    # Streamlit defaults scrollZoom off, so it must
+                    # be turned on explicitly here.
+                    st.plotly_chart(
+                        figure, use_container_width=True,
+                        config={
+                            "scrollZoom": True,
+                            "doubleClick": "reset",
+                            "displaylogo": False,
+                            "modeBarButtonsToRemove": [
+                                "lasso2d", "select2d"],
+                        })
+                    st.caption(
+                        "Scroll to zoom · drag to pan · "
+                        "double-click to reset")
                 else:
                     st.caption("Chart unavailable right now.")
             except Exception:
