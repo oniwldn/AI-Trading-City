@@ -33,6 +33,12 @@ from backtest.replay import TowerData, metrics, simulate, trading_days
 START = date(2025, 12, 15)
 DEV_END = date(2026, 8, 14)
 DEV_WEEKS = len(list(trading_days(START, DEV_END))) / 5.0
+# Untouched test window.  Only reachable via the explicit
+# --run-test-window-f3 flag in main(); Andy picked F3 on
+# 12 Dec 2026 for a single run here.  Do not tune on it.
+TEST_START = date(2026, 8, 17)
+TEST_END = date(2026, 12, 11)
+TEST_WEEKS = len(list(trading_days(TEST_START, TEST_END))) / 5.0
 
 # Single-gate relaxations vs the approved baseline.  Each is a
 # definition a trader could plausibly mean, not micro-tuning.
@@ -186,7 +192,7 @@ def run_one(spec):
     tower = TowerData(spec["cache_dir"], spec["tower"])
     config = replace(DEFAULT_BLEND_CONFIG, **spec["overrides"])
     result = simulate(
-        tower, "blend", "realistic", START, DEV_END,
+        tower, "blend", "realistic", spec["start"], spec["end"],
         config=config, news_events=high_impact_usd_events(),
     )
     trades = result["trades"]
@@ -204,14 +210,14 @@ def run_one(spec):
         "description": spec["description"],
         "overrides": spec["overrides"],
         "tower": spec["tower"],
-        "metrics": metrics(trades, DEV_WEEKS),
+        "metrics": metrics(trades, spec["weeks"]),
         "stats": result["stats"],
         "funnel_invalid": dict(funnel.most_common()),
         "trades": serialised,
     }
 
 
-def combine(runs):
+def combine(runs, weeks=DEV_WEEKS):
     """Combined metrics per variant (trades/week is per tower)."""
     out = {}
     variants = sorted({r["variant"] for r in runs})
@@ -227,7 +233,7 @@ def combine(runs):
                     )
                 trades.append(row)
         # weeks*2 so trades_per_week reads per tower.
-        out[variant] = metrics(trades, DEV_WEEKS * 2)
+        out[variant] = metrics(trades, weeks * 2)
     return out
 
 
@@ -243,9 +249,22 @@ def main():
     parser.add_argument("--workers", type=int, default=4)
     parser.add_argument("--only", default=None,
                         help="comma-separated variant names to include")
+    parser.add_argument(
+        "--run-test-window-f3", action="store_true",
+        help="EXPLICIT opt-in: run ONLY f3_c6_fvg_tol once on the "
+             "untouched test window (17 Aug - 11 Dec 2026). "
+             "Requires --group combos --only f3_c6_fvg_tol.")
     args = parser.parse_args()
 
     variants = SINGLES if args.group == "single" else COMBOS
+    if args.run_test_window_f3:
+        if args.group != "combos" or args.only != "f3_c6_fvg_tol":
+            raise SystemExit(
+                "test-window mode runs f3_c6_fvg_tol only: pass "
+                "--group combos --only f3_c6_fvg_tol")
+        start, end, weeks = TEST_START, TEST_END, TEST_WEEKS
+    else:
+        start, end, weeks = START, DEV_END, DEV_WEEKS
     if args.only:
         wanted = {p.strip() for p in args.only.split(",")}
         variants = {k: v for k, v in variants.items() if k in wanted}
@@ -258,21 +277,23 @@ def main():
             "overrides": overrides,
             "tower": tower,
             "cache_dir": args.cache_dir,
+            "start": start, "end": end, "weeks": weeks,
         }
         for name, (description, overrides) in variants.items()
         for tower in ("nasdaq", "gold")
     ]
-    print(f"dev window {START}..{DEV_END} ({DEV_WEEKS:.1f} weeks); "
+    print(f"{'TEST' if args.run_test_window_f3 else 'dev'} window "
+          f"{start}..{end} ({weeks:.1f} weeks); "
           f"running {len(specs)} simulations...", flush=True)
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         runs = list(pool.map(run_one, specs))
-    combined = combine(runs)
+    combined = combine(runs, weeks)
     payload = {
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "group": args.group,
-        "window": {"start": START.isoformat(), "dev_end": DEV_END.isoformat(),
-                   "weeks_dev": DEV_WEEKS},
-        "test_window_touched": False,
+        "window": {"start": start.isoformat(), "end": end.isoformat(),
+                   "weeks": weeks},
+        "test_window_touched": bool(args.run_test_window_f3),
         "variants": {k: {"description": v[0], "overrides": v[1]}
                      for k, v in variants.items()},
         "runs": runs,
