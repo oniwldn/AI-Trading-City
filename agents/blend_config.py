@@ -37,6 +37,15 @@ class BlendConfig:
     trigger_valid_minutes: int = 30
     no_chase_r: float = 0.25
 
+    # Measured relaxations (design section 6, in order).  All off
+    # by default: the live/default strategy is unchanged.  Phase 3
+    # backtests switch them on one at a time on the dev window.
+    allow_5m_fvg: bool = False
+    sweep_optional_at_magnet: bool = False
+    # Judgement-call sensitivity: sweep-close candle may itself be
+    # the displacement candle.
+    displacement_same_candle: bool = False
+
     # Stop / target / risk.
     min_r: float = 1.5
     stop_buffer_atr_15m: float = 0.10

@@ -100,6 +100,11 @@ def parse_candle_time(value):
 def candle_start(candle):
     if not isinstance(candle, dict):
         return None
+    # Backtest cache candles carry the parsed start; live feed
+    # candles never do, so live behaviour is unchanged.
+    parsed = parse_candle_time(candle.get("_start_dt"))
+    if parsed is not None:
+        return parsed
     for key in ("raw_timestamp", "utc_time", "time", "server_time", "brisbane_time"):
         parsed = parse_candle_time(candle.get(key))
         if parsed is not None:

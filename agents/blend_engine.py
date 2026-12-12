@@ -375,9 +375,12 @@ def _sequence_candidate(
     # A 15M close through the origin far edge before displacement
     # means the level failed.
     disp_map = _displacement_indices(candles_15m, direction, config)
-    displacement_index = None
+    displacement_index = sweep.get("displacement_index")
     deadline = close_index + config.sweep_to_displacement_bars
-    for index in range(close_index + 1, min(deadline, len(candles_15m) - 1) + 1):
+    search_from = close_index if config.displacement_same_candle else close_index + 1
+    for index in range(search_from, min(deadline, len(candles_15m) - 1) + 1):
+        if displacement_index is not None:
+            break
         candle = candles_15m[index]
         if direction == "LONG" and candle["close"] < origin["lower"]:
             result.update(state="INVALID", invalid_reason="15M close through origin magnet — level failed")
@@ -420,6 +423,37 @@ def _sequence_candidate(
             continue
         fvg = {**item, "index": formation_index, "midpoint": (item["lower_bound"] + item["upper_bound"]) / 2.0}
         break
+    if fvg is None and config.allow_5m_fvg:
+        # Relaxation 1 (design section 6): a 5M FVG left by the
+        # displacement leg counts.  Same absolute minimum size;
+        # formation must fall inside the displacement candle
+        # through the next two 15M candles.  Retracement is then
+        # scanned on 15M closes from the candle after displacement.
+        leg_start = candles_15m[displacement_index].get("_start")
+        leg_end_index = min(displacement_index + 2, len(candles_15m) - 1)
+        leg_end = candles_15m[leg_end_index].get("_close_time")
+        for item in detect_fvgs(candles_5m):
+            if item.get("type") != wanted_fvg:
+                continue
+            formation = candles_5m[item["candle"] - 1]
+            formed_at = formation.get("_close_time")
+            if formed_at is None or leg_start is None or leg_end is None:
+                continue
+            if not (leg_start < formed_at <= leg_end):
+                continue
+            if item.get("size", 0) < config.fvg_min_atr_15m * atr_15m:
+                continue
+            if direction == "LONG" and item["lower_bound"] < origin["lower"]:
+                continue
+            if direction == "SHORT" and item["upper_bound"] > origin["upper"]:
+                continue
+            fvg = {
+                **item,
+                "index": displacement_index,
+                "timeframe": "5M",
+                "midpoint": (item["lower_bound"] + item["upper_bound"]) / 2.0,
+            }
+            break
     if fvg is None:
         if len(candles_15m) - 1 >= displacement_index + 2:
             result.update(state="INVALID", invalid_reason="Displacement left no qualifying 15M FVG")
@@ -715,6 +749,37 @@ def evaluate_blend(snapshot, context=None, config=DEFAULT_BLEND_CONFIG):
         )
 
     sweeps = _find_sweeps(candles_15m, direction, origin, atr_15m, config, day_start)
+    if config.sweep_optional_at_magnet:
+        # Relaxation 2 (design section 6): a displacement candle
+        # that starts inside the origin magnet and closes beyond
+        # its near edge starts the sequence without a sweep.  The
+        # candle's own extreme anchors the stop.
+        disp_map = _displacement_indices(candles_15m, direction, config)
+        for index, candle in enumerate(candles_15m):
+            if index not in disp_map:
+                continue
+            if candle.get("_start") is None or candle["_start"].astimezone(BRISBANE) < day_start:
+                continue
+            if not (origin["lower"] <= candle["open"] <= origin["upper"]):
+                continue
+            if direction == "LONG" and candle["close"] < origin["upper"]:
+                continue
+            if direction == "SHORT" and candle["close"] > origin["lower"]:
+                continue
+            sweeps.append(
+                {
+                    "index": index,
+                    "close_index": index,
+                    "displacement_index": index,
+                    "extreme": candle["low"] if direction == "LONG" else candle["high"],
+                    "time": candle["_start"].isoformat(),
+                    "close_time": candle["_close_time"].isoformat()
+                    if candle.get("_close_time")
+                    else None,
+                    "no_sweep": True,
+                }
+            )
+        sweeps.sort(key=lambda item: item["index"])
     if not sweeps:
         if distance_to_origin > config.arm_distance_atr_1h * atr_1h:
             return finish(
