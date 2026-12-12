@@ -54,7 +54,9 @@ from dataclasses import dataclass, asdict
 from statistics import mean
 from typing import Any, Dict, List, Optional, Tuple
 
-from data.mt5_market_data import get_market_snapshot
+# The MT5 snapshot import is lazy (inside analyze_market / __main__):
+# the combined OANDA app and the blend magnet map import this module
+# for its clustering helpers and must not drag the MT5 feed in.
 
 
 # ============================================================================
@@ -2033,6 +2035,8 @@ def analyze_market(
 
     if snapshot is None:
 
+        from data.mt5_market_data import get_market_snapshot
+
         snapshot = get_market_snapshot()
 
     return build_historical_map(
@@ -2160,6 +2164,8 @@ def print_historical_map(
 # ============================================================================
 
 if __name__ == "__main__":
+
+    from data.mt5_market_data import get_market_snapshot
 
     snapshot = get_market_snapshot()
 

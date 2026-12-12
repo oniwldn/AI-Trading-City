@@ -105,8 +105,8 @@ GRANULARITIES = {
     "4H": ("H4", 300),
     "1H": ("H1", 500),
     "M30": ("M30", 200),
-    "M15": ("M15", 200),
-    "5M": ("M5", 100),
+    "M15": ("M15", 300),
+    "5M": ("M5", 200),
 }
 
 # Snapshot cache: 60 seconds. The dashboard re-runs on every
