@@ -181,15 +181,17 @@ class ShadowEvaluator:
         self.backoff_seconds = 0
 
     def _news_events(self, now):
+        """(events, source, stale) — provenance logged with H8."""
         if self.news_events_fn is not None:
-            return self.news_events_fn(now)
+            return self.news_events_fn(now), "injected", False
         try:
             from execution.news_calendar import get_high_impact_events
 
             result = get_high_impact_events(REPO_ROOT, now=now)
-            return result.get("events") or []
+            return (result.get("events") or [],
+                    result.get("source"), result.get("stale"))
         except Exception:
-            return []
+            return [], "unavailable", True
 
     def poll_once(self):
         """One poll cycle.  Returns a status dict; never raises."""
@@ -201,7 +203,7 @@ class ShadowEvaluator:
             return {"status": "OUT_OF_SESSION", "signals": 0}
 
         fetchers = self.fetchers or _default_fetchers()
-        news_events = self._news_events(now)
+        news_events, news_source, news_stale = self._news_events(now)
         signals_logged = 0
         outcomes_logged = 0
         audit_logged = 0
@@ -235,6 +237,8 @@ class ShadowEvaluator:
                 context = {
                     "now": now,
                     "news_events": news_events,
+                    "news_source": news_source,
+                    "news_stale": news_stale,
                     "shadow_rows": rows,
                     "guards": guards_for_variant(rows, variant, now),
                 }

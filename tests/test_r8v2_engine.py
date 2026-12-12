@@ -180,7 +180,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now},
             config=VARIANTS["V2.1-A"])["trade_plan"]
         metrics = plan["factor_metrics"]
-        self.assertEqual(metrics["schema_version"], 1)
+        self.assertEqual(metrics["schema_version"], 2)
         trigger = metrics["displacement"]["trigger"]
         self.assertAlmostEqual(trigger["body_ratio"], 40 / 48)
         self.assertGreater(trigger["expansion_multiple"], 1.5)
@@ -318,7 +318,7 @@ class JournalManagementTests(unittest.TestCase):
                 {**plan, "tower": "nasdaq"}, log, now=now)
             self.assertTrue(created)
             self.assertEqual(
-                record["factor_metrics"]["schema_version"], 1)
+                record["factor_metrics"]["schema_version"], 2)
             shadow_journal.log_outcome({
                 "signal_id": record["signal_id"],
                 "variant": "V2.1-A", "tower": "nasdaq",

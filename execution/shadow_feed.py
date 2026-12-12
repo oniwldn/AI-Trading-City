@@ -41,10 +41,10 @@ def _helper_path():
     return os.path.expanduser(os.environ.get("OANDA_HELPER", DEFAULT_HELPER))
 
 
-def _fetch_candles(granularity, count):
+def _fetch_candles(granularity, count, instrument="NAS100_USD"):
     cmd = [
         sys.executable, _helper_path(), "candles",
-        "--instrument", "NAS100_USD",
+        "--instrument", instrument,
         "--granularity", granularity,
         "--price", "BA",
         "--count", str(count),
@@ -99,6 +99,20 @@ def get_nasdaq_snapshot():
         "1H": candles["1H"], "M15": candles["M15"],
         "15M": candles["M15"], "5M": candles["5M"],
     }
+    # H13 ES concordance context (logging only): SPX500 5M via the
+    # same helper.  Failure never blocks the Nasdaq shadow — the
+    # engine logs es_concordance.available=false with the error.
+    try:
+        rows = _fetch_candles("M5", 400, instrument="SPX500_USD")
+        parsed = [normalise_candle(row) for row in rows]
+        parsed.sort(key=lambda c: c["raw_timestamp"])
+        snapshot["spx500_5m"] = parsed
+        snapshot["spx500_source"] = "OANDA SPX500_USD practice (helper)"
+        snapshot["spx500_error"] = None
+    except Exception as exc:
+        snapshot["spx500_5m"] = []
+        snapshot["spx500_source"] = None
+        snapshot["spx500_error"] = str(exc)[:200]
     _CACHE["snapshot"] = snapshot
     _CACHE["fetched_at"] = now
     return snapshot

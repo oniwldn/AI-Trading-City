@@ -354,6 +354,13 @@ def _factor_buckets(signal):
     sweep = metrics.get("sweep") or {}
     timing = metrics.get("session_timing") or {}
     zone = metrics.get("zone") or {}
+    # H8-H13 research factors (12 Dec amendment, schema v2).
+    cost = metrics.get("cost_news") or {}
+    range_budget = metrics.get("range_budget") or {}
+    overnight = metrics.get("overnight_inventory") or {}
+    trend_regime = metrics.get("daily_trend_regime") or {}
+    volatility = metrics.get("volatility_regime") or {}
+    es = metrics.get("es_concordance") or {}
 
     def ranged(value, edges):
         if value is None:
@@ -399,6 +406,53 @@ def _factor_buckets(signal):
             zone.get("sweep_depth_into_zone_fraction"),
             [(0.5, "<=0.5"), (1.0, "0.5-1.0"),
              (float("inf"), ">1.0")]),
+        # H8 cost/session/news.
+        "spread_stop_ratio": ranged(
+            cost.get("spread_stop_ratio"),
+            [(0.05, "<=0.05"), (0.10, "0.05-0.10"),
+             (float("inf"), ">0.10")]),
+        "cost_pass": (
+            None if cost.get("cost_pass") is None else
+            "PASS" if cost.get("cost_pass") else "FAIL"),
+        "news_proximity": (
+            None if cost.get("minutes_to_nearest_high_impact_usd")
+            is None else
+            "<=60m" if abs(cost["minutes_to_nearest_high_impact_usd"])
+            <= 60 else ">60m"),
+        # H9 range budget.
+        "target_distance_adr20": ranged(
+            range_budget.get("target_distance_adr20"),
+            [(0.4, "<=0.4"), (0.6, "0.4-0.6"),
+             (float("inf"), ">0.6")]),
+        "travelled_adr20": ranged(
+            range_budget.get("travelled_adr20"),
+            [(0.5, "<=0.5"), (0.8, "0.5-0.8"),
+             (float("inf"), ">0.8")]),
+        "range_budget_pass": (
+            None if range_budget.get("range_budget_pass") is None else
+            "PASS" if range_budget.get("range_budget_pass") else "FAIL"),
+        # H10 overnight inventory.
+        "overnight_return_adr20_signed": ranged(
+            overnight.get("overnight_return_adr20_signed"),
+            [(-0.25, "<=-0.25"), (0.25, "-0.25-0.25"),
+             (float("inf"), ">0.25")]),
+        "prior_close_location": ranged(
+            overnight.get("prior_close_location"),
+            [(0.33, "<=0.33"), (0.67, "0.33-0.67"),
+             (float("inf"), ">0.67")]),
+        "prior_day_type": overnight.get("day_type"),
+        # H11 daily trend regime.
+        "daily_trend_regime": (
+            None if trend_regime.get("regime_agree") is None else
+            "AGREE" if trend_regime.get("regime_agree") else "AGAINST"),
+        # H12 volatility tercile.
+        "volatility_tercile": volatility.get("tercile"),
+        # H13 ES concordance.
+        "es_concordance": es.get("concordance"),
+        "es_sweep_reclaim": (
+            None if es.get("sweep_reclaim_within_30m") is None else
+            "RECLAIM" if es.get("sweep_reclaim_within_30m")
+            else "NO_RECLAIM"),
     }
 
 

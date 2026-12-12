@@ -137,6 +137,7 @@ class _Engine:
         self._disp_flags = self._displacement_flags()
         self._fvgs_1h = self._precompute_fvgs_1h()
         self._prior_daily_cache = None
+        self._research_context_cache = {}
         self._asia_prefix = None
         self._volume_profile_cache = None
         self._volume_profile_computed = False
@@ -393,7 +394,7 @@ class _Engine:
     # -- shared helpers ----------------------------------------------
 
     def _audit(self, reason, sign, origin=None, sweep=None, detail=None,
-               planned_rr=None):
+               planned_rr=None, entry=None, stop=None, target=None):
         event = {
             "variant": self.config.variant,
             "direction": "LONG" if sign > 0 else "SHORT",
@@ -404,6 +405,13 @@ class _Engine:
             "trigger_time": self.trigger["_close_time"].isoformat(),
             "planned_rr": planned_rr,
             "detail": detail,
+            # H8-H13 research context on near-misses too (logging
+            # only; entry defaults to trigger close, ratios that
+            # need a plan stay None when no plan exists).
+            "research_factors": self._research_factors(
+                sign,
+                entry if entry is not None else self.trigger["close"],
+                stop, target),
         }
         key = (reason, event["direction"], event["origin_label"],
                round(event["origin_price"] or 0, 2), event["sweep_time"])
@@ -784,6 +792,344 @@ class _Engine:
             "touches_sweep_to_trigger": between,
         }
 
+    # -- H8-H13 research factors (logging only; never gates) --------
+    # Pre-registered 12 Dec 2026 amendment to factor-hypotheses.md,
+    # from research_notes/nasdaq-intraday-edge-factors-20261212-0442.
+    # Measurement only: nothing here may change signal generation.
+
+    def _daily_stats(self):
+        prior = self._prior_daily() if self.session_day else []
+        ranges = [c["high"] - c["low"] for c in prior]
+        adr20 = (sum(ranges[-20:]) / len(ranges[-20:])
+                 if ranges else None)
+        closes = [c["close"] for c in prior]
+        ma50 = (sum(closes[-50:]) / 50.0 if len(closes) >= 50 else None)
+        atr_daily = calculate_atr(prior[-15:]) or None
+        # Volatility tercile: latest 5-day mean range (prior days
+        # only) vs distribution of rolling 5-day means over the
+        # trailing 250 distribution points actually available.
+        vol = {"tercile": None, "percentile": None,
+               "five_day_mean_range": None,
+               "distribution_points": 0,
+               "daily_lookback_days": len(prior)}
+        if len(ranges) >= 10:
+            rolling = [
+                sum(ranges[i - 4:i + 1]) / 5.0
+                for i in range(4, len(ranges))
+            ]
+            current = rolling[-1]
+            distribution = rolling[-251:-1][-250:]
+            vol["five_day_mean_range"] = current
+            vol["distribution_points"] = len(distribution)
+            if len(distribution) >= 30:
+                below = sum(1 for v in distribution if v <= current)
+                pct = below / len(distribution)
+                vol["percentile"] = pct
+                vol["tercile"] = (
+                    "LOW" if pct <= 1 / 3 else
+                    "MID" if pct <= 2 / 3 else "HIGH")
+        return {
+            "prior": prior, "ranges": ranges, "adr20": adr20,
+            "adr20_days": min(20, len(ranges)), "ma50": ma50,
+            "ma50_days": min(50, len(closes)),
+            "atr_daily": atr_daily, "volatility": vol,
+        }
+
+    def _es_context(self, sign):
+        rows = self.snapshot.get("spx500_5m") or []
+        closed = self._closed(rows, "5M") if rows else []
+        # Only candles closed by the NQ trigger close count, so the
+        # concordance read never uses ES information from the future
+        # relative to the signal (the +/-30min sweep window is
+        # therefore -30..0min in practice at signal time).
+        trigger_close = self.trigger["_close_time"]
+        closed = [c for c in closed
+                  if c.get("_close_time") is not None
+                  and c["_close_time"] <= trigger_close]
+        out = {
+            "available": bool(closed),
+            "source": self.snapshot.get("spx500_source"),
+            "error": self.snapshot.get("spx500_error"),
+            "session_return_points": None,
+            "session_agree": None,
+            "one_hour_return_points": None,
+            "one_hour_agree": None,
+            "sweep_reclaim_within_30m": None,
+            "sweep_reclaim_time": None,
+            "concordance": None,
+        }
+        if not closed or self.session_day is None:
+            return out
+        asia_open = datetime.combine(
+            self.session_day, dtime(9, 0), tzinfo=BRISBANE)
+        session = [c for c in closed if c["_start"] >= asia_open]
+        last = closed[-1]
+        if session:
+            session_return = last["close"] - session[0]["open"]
+            out["session_return_points"] = session_return
+            out["session_agree"] = sign * session_return > 0
+        if len(closed) > 12:
+            hour_return = last["close"] - closed[-13]["close"]
+            out["one_hour_return_points"] = hour_return
+            out["one_hour_agree"] = sign * hour_return > 0
+        # Sweep/reclaim: within 30min before the trigger close, ES
+        # wicks beyond its session extreme established before that
+        # candle (>=6 session candles) and closes back inside.
+        reclaim = False
+        reclaim_time = None
+        for i, candle in enumerate(session):
+            if candle["_close_time"] < trigger_close - timedelta(minutes=30):
+                continue
+            prior_session = session[:i]
+            if len(prior_session) < 6:
+                continue
+            if sign > 0:
+                extreme = min(c["low"] for c in prior_session)
+                hit = candle["low"] < extreme < candle["close"]
+            else:
+                extreme = max(c["high"] for c in prior_session)
+                hit = candle["high"] > extreme > candle["close"]
+            if hit:
+                reclaim = True
+                reclaim_time = candle["_close_time"].isoformat()
+        out["sweep_reclaim_within_30m"] = reclaim
+        out["sweep_reclaim_time"] = reclaim_time
+        agrees = [out["session_agree"], out["one_hour_agree"]]
+        if reclaim or all(a is True for a in agrees):
+            out["concordance"] = "CONCORDANT"
+        elif all(a is False for a in agrees):
+            out["concordance"] = "DISCORDANT"
+        elif any(a is not None for a in agrees):
+            out["concordance"] = "MIXED"
+        return out
+
+    def _research_context(self, sign):
+        if sign in self._research_context_cache:
+            return self._research_context_cache[sign]
+        stats = self._daily_stats()
+        prior = stats["prior"]
+        adr20 = stats["adr20"]
+        trigger_close_time = self.trigger["_close_time"]
+
+        # H8 cost/news base.
+        trigger_spread = None
+        if self.trigger.get("ask_close") is not None and \
+                self.trigger.get("bid_close") is not None:
+            trigger_spread = (self.trigger["ask_close"]
+                              - self.trigger["bid_close"])
+        current = self.snapshot.get("current_price")
+        current_spread = (_f(current.get("spread"))
+                          if isinstance(current, dict) else None)
+        spread = trigger_spread if trigger_spread and trigger_spread > 0 \
+            else current_spread
+        nearest = None
+        for event in self.context.get("news_events") or []:
+            if not isinstance(event, dict):
+                continue
+            if str(event.get("impact") or "High") != "High":
+                continue
+            if str(event.get("country") or "USD") != "USD":
+                continue
+            when = parse_candle_time(
+                event.get("when_utc") or event.get("when_brisbane"))
+            if when is None:
+                continue
+            minutes = (when - trigger_close_time).total_seconds() / 60.0
+            if nearest is None or abs(minutes) < abs(nearest[0]):
+                nearest = (minutes, event.get("title"), when)
+        local = self.trigger_local
+        if dtime(9, 0) <= local.time() < dtime(18, 0):
+            phase = "ASIA"
+        elif local.time() >= dtime(18, 0) or local.time() < dtime(0, 30):
+            phase = "LONDON"
+        else:
+            phase = "OTHER"
+
+        # H9 range base (session day from Asia open to trigger).
+        asia_high = self._window_extreme(
+            self.session_day, dtime(9, 0), dtime(18, 0), -1,
+            before=self.trigger["_start"])
+        asia_low = self._window_extreme(
+            self.session_day, dtime(9, 0), dtime(18, 0), 1,
+            before=self.trigger["_start"])
+        asia_range = (asia_high - asia_low
+                      if asia_high is not None and asia_low is not None
+                      else None)
+        travelled = None
+        if asia_range is not None:
+            # Include the trigger candle itself in travelled range.
+            travelled = max(asia_high, self.trigger["high"]) - \
+                min(asia_low, self.trigger["low"])
+
+        # H10 overnight inventory.
+        overnight = {
+            "prior_close": None, "prior_high": None, "prior_low": None,
+            "prior_close_location": None, "day_type": None,
+            "prior_equilibrium": None, "asia_open_gap_points": None,
+        }
+        if prior:
+            last_day = prior[-1]
+            day_range = last_day["high"] - last_day["low"]
+            overnight.update({
+                "prior_close": last_day["close"],
+                "prior_high": last_day["high"],
+                "prior_low": last_day["low"],
+                "prior_close_location": (
+                    (last_day["close"] - last_day["low"]) / day_range
+                    if day_range else None),
+                "prior_equilibrium": (
+                    last_day["high"] + last_day["low"]) / 2.0,
+            })
+            if len(prior) >= 2:
+                prev = prior[-2]
+                if last_day["high"] <= prev["high"] and \
+                        last_day["low"] >= prev["low"]:
+                    overnight["day_type"] = "INSIDE"
+                elif last_day["high"] >= prev["high"] and \
+                        last_day["low"] <= prev["low"]:
+                    overnight["day_type"] = "OUTSIDE"
+                else:
+                    overnight["day_type"] = "OVERLAP"
+            asia_open = datetime.combine(
+                self.session_day, dtime(9, 0), tzinfo=BRISBANE)
+            first_asia = next(
+                (c for c in self.c5
+                 if c.get("_start") is not None
+                 and c["_start"] >= asia_open), None)
+            if first_asia is not None:
+                overnight["asia_open_gap_points"] = (
+                    first_asia["open"] - last_day["close"])
+
+        context = {
+            "stats": stats, "adr20": adr20, "phase": phase,
+            "spread_points": spread,
+            "spread_trigger_candle_points": trigger_spread,
+            "spread_current_points": current_spread,
+            "nearest_news": nearest,
+            "asia_range_points": asia_range,
+            "travelled_points": travelled,
+            "overnight": overnight,
+            "es": self._es_context(sign),
+        }
+        self._research_context_cache[sign] = context
+        return context
+
+    def _research_factors(self, sign, entry, stop, target):
+        """H8-H13 groups.  entry/stop/target may be None on
+        near-miss audit events; plan-dependent ratios stay None."""
+        ctx = self._research_context(sign)
+        stats = ctx["stats"]
+        adr20 = ctx["adr20"]
+        width = abs(entry - stop) if entry is not None and stop is not None \
+            else None
+        target_distance = (abs(target - entry)
+                           if entry is not None and target is not None
+                           else None)
+        spread = ctx["spread_points"]
+        spread_ratio = (spread / width
+                        if spread is not None and width else None)
+        nearest = ctx["nearest_news"]
+        minutes_to_news = nearest[0] if nearest else None
+        # Research pass: spread/stop <=0.10 and no high-impact
+        # release in [-15,+30]min around entry, i.e. release time
+        # minus entry time outside [-30,+15] minutes.
+        news_clear = (minutes_to_news is None
+                      or not (-30.0 <= minutes_to_news <= 15.0))
+        cost_pass = None
+        if spread_ratio is not None:
+            cost_pass = bool(spread_ratio <= 0.10 and news_clear)
+        travelled_ratio = (ctx["travelled_points"] / adr20
+                           if ctx["travelled_points"] is not None
+                           and adr20 else None)
+        target_ratio = (target_distance / adr20
+                        if target_distance is not None and adr20 else None)
+        range_pass = None
+        if target_ratio is not None and travelled_ratio is not None:
+            range_pass = bool(target_ratio <= 0.60
+                              and travelled_ratio <= 0.80)
+        overnight = dict(ctx["overnight"])
+        if entry is not None and overnight["prior_close"] is not None:
+            overnight_return = entry - overnight["prior_close"]
+            overnight["overnight_return_points"] = overnight_return
+            overnight["overnight_return_adr20"] = (
+                overnight_return / adr20 if adr20 else None)
+            overnight["overnight_return_adr20_signed"] = (
+                sign * overnight_return / adr20 if adr20 else None)
+            overnight["entry_vs_prior_equilibrium_points"] = (
+                entry - overnight["prior_equilibrium"])
+            overnight["entry_vs_prior_equilibrium_signed"] = (
+                sign * (entry - overnight["prior_equilibrium"]))
+        ma50 = stats["ma50"]
+        trend = {
+            "ma50_daily": ma50,
+            "ma50_days": stats["ma50_days"],
+            "atr_daily_points": stats["atr_daily"],
+            "entry_vs_ma50_points": (
+                entry - ma50 if entry is not None and ma50 is not None
+                else None),
+            "entry_vs_ma50_atr": (
+                (entry - ma50) / stats["atr_daily"]
+                if entry is not None and ma50 is not None
+                and stats["atr_daily"] else None),
+            "regime_agree": (
+                sign * (entry - ma50) > 0
+                if entry is not None and ma50 is not None else None),
+        }
+        return {
+            "cost_news": {
+                "spread_points": spread,
+                "spread_trigger_candle_points":
+                    ctx["spread_trigger_candle_points"],
+                "spread_current_points": ctx["spread_current_points"],
+                "spread_source": (
+                    "trigger_candle_bid_ask"
+                    if ctx["spread_trigger_candle_points"]
+                    else "current_price" if spread is not None else None),
+                "spread_stop_ratio": spread_ratio,
+                "stop_width_points": width,
+                "stop_atr1h_ratio": (
+                    width / self.atr1h if width and self.atr1h else None),
+                "minutes_to_nearest_high_impact_usd": minutes_to_news,
+                "nearest_news_title": nearest[1] if nearest else None,
+                "nearest_news_time_utc": (
+                    nearest[2].isoformat() if nearest else None),
+                "news_calendar_source": self.context.get("news_source"),
+                "news_calendar_stale": self.context.get("news_stale"),
+                "news_events_known": len(
+                    self.context.get("news_events") or []),
+                "news_clear_research_window": news_clear,
+                "cost_pass": cost_pass,
+                "session_phase": ctx["phase"],
+            },
+            "range_budget": {
+                "adr20_points": adr20,
+                "adr20_days": stats["adr20_days"],
+                "target_distance_points": target_distance,
+                "target_distance_adr20": target_ratio,
+                "asia_range_points": ctx["asia_range_points"],
+                "asia_range_adr20": (
+                    ctx["asia_range_points"] / adr20
+                    if ctx["asia_range_points"] is not None and adr20
+                    else None),
+                "travelled_points": ctx["travelled_points"],
+                "travelled_adr20": travelled_ratio,
+                "remaining_adr20_points": (
+                    adr20 - ctx["travelled_points"]
+                    if adr20 and ctx["travelled_points"] is not None
+                    else None),
+                "target_vs_remaining_adr": (
+                    target_distance / (adr20 - ctx["travelled_points"])
+                    if target_distance is not None and adr20
+                    and ctx["travelled_points"] is not None
+                    and adr20 > ctx["travelled_points"] else None),
+                "range_budget_pass": range_pass,
+            },
+            "overnight_inventory": overnight,
+            "daily_trend_regime": trend,
+            "volatility_regime": stats["volatility"],
+            "es_concordance": ctx["es"],
+        }
+
     def _factor_metrics(self, sign, origin, zone, sweep_extreme,
                         sequence, entry, stop, target, width, labels):
         sweep_index = sequence["sweep_index"]
@@ -854,9 +1200,13 @@ class _Engine:
         asia_low = self._window_extreme(
             self.session_day, dtime(9, 0), dtime(18, 0), 1,
             before=self.trigger["_start"])
+        research = self._research_factors(sign, entry, stop, target)
         return {
-            "schema_version": 1,
+            # v2 (12 Dec amendment): H8-H13 research groups added;
+            # every v1 field unchanged.
+            "schema_version": 2,
             "labels": list(labels),
+            **research,
             "displacement": {
                 "confirmation": self._displacement_candle_metrics(
                     confirmation_index, sign),
@@ -1031,27 +1381,32 @@ class _Engine:
         planned_rr = abs(target - entry) / width if width else None
         gate = self._session_gate(sign, origin, sweep)
         if gate:
-            self._audit(gate, sign, origin, sweep, planned_rr=planned_rr)
+            self._audit(gate, sign, origin, sweep, planned_rr=planned_rr,
+                        entry=entry, stop=stop, target=target)
             return None
         news = self._news_paused()
         if news:
             self._audit("NEWS_SITOUT", sign, origin, sweep, detail=news,
-                        planned_rr=planned_rr)
+                        planned_rr=planned_rr, entry=entry, stop=stop,
+                        target=target)
             return None
         age = (self.now - self.trigger["_close_time"]).total_seconds() / 60.0
         if age > self.config.trigger_fresh_minutes:
             self._audit("STALE_TRIGGER", sign, origin, sweep,
-                        planned_rr=planned_rr)
+                        planned_rr=planned_rr, entry=entry, stop=stop,
+                        target=target)
             return None
         current = self.current_ask if sign > 0 else self.current_bid
         if current is not None and width and \
                 sign * (current - entry) > self.config.no_chase_r * width:
             self._audit("NO_CHASE", sign, origin, sweep,
-                        planned_rr=planned_rr)
+                        planned_rr=planned_rr, entry=entry, stop=stop,
+                        target=target)
             return None
         block = self._guard_block(sign, origin)
         if block:
-            self._audit(block, sign, origin, sweep, planned_rr=planned_rr)
+            self._audit(block, sign, origin, sweep, planned_rr=planned_rr,
+                        entry=entry, stop=stop, target=target)
             return None
         labels = self._labels(sign, origin, zone, sequence["sweep_index"],
                               cluster_labels, sweep_extreme)
