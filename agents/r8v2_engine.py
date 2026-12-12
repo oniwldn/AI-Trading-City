@@ -93,6 +93,16 @@ def _ema(values, period):
     return ema
 
 
+def _ema_series(values, period):
+    if not values:
+        return []
+    k = 2.0 / (period + 1)
+    out = [values[0]]
+    for value in values[1:]:
+        out.append(value * k + out[-1] * (1 - k))
+    return out
+
+
 class _Engine:
     def __init__(self, snapshot, context, config):
         self.snapshot = snapshot if isinstance(snapshot, dict) else {}
@@ -128,6 +138,8 @@ class _Engine:
         self._fvgs_1h = self._precompute_fvgs_1h()
         self._prior_daily_cache = None
         self._asia_prefix = None
+        self._volume_profile_cache = None
+        self._volume_profile_computed = False
         # Session day: London after midnight belongs to the prior
         # Asia session day.
         if self.trigger is not None and self.trigger.get("_start") is not None:
@@ -315,6 +327,7 @@ class _Engine:
                     <= fvg["upper"] + tolerance):
                 continue
             best = {
+                "timeframe": "1H",
                 "lower": fvg["lower"], "upper": fvg["upper"],
                 "midpoint": (fvg["lower"] + fvg["upper"]) / 2.0,
                 "size": fvg["size"],
@@ -442,21 +455,513 @@ class _Engine:
                 return "NO_FLIP"
         return None
 
+    # -- factor logging (measurement only; never gates) ---------------
+
+    def _displacement_candle_metrics(self, index, sign):
+        if index is None or not (0 <= index < len(self.c5)):
+            return None
+        candle = self.c5[index]
+        body = sign * (candle["close"] - candle["open"])
+        candle_range = candle["high"] - candle["low"]
+        prior = self.c5[max(0, index - self.config.displacement_lookback):index]
+        avg_body = (
+            sum(abs(c["close"] - c["open"]) for c in prior) / len(prior)
+            if prior else None)
+        if sign > 0:
+            close_location = (
+                (candle["close"] - candle["low"]) / candle_range
+                if candle_range else None)
+            favourable_wick = candle["high"] - candle["close"]
+            adverse_wick = candle["open"] - candle["low"]
+        else:
+            close_location = (
+                (candle["high"] - candle["close"]) / candle_range
+                if candle_range else None)
+            favourable_wick = candle["close"] - candle["low"]
+            adverse_wick = candle["high"] - candle["open"]
+        return {
+            "time": candle["_start"].isoformat(),
+            "close_time": candle["_close_time"].isoformat(),
+            "body_points": body,
+            "range_points": candle_range,
+            "body_ratio": body / candle_range if candle_range else None,
+            "prior_avg_body_points": avg_body,
+            "expansion_multiple": (
+                body / avg_body if avg_body else None),
+            "close_location_fraction": close_location,
+            "favourable_wick_points": favourable_wick,
+            "adverse_wick_points": adverse_wick,
+            "is_displacement": self._disp_at(index, sign),
+        }
+
+    def _trend_context(self, candles, sign, entry, sweep_extreme):
+        closes = [c["close"] for c in candles[-160:]]
+        if len(closes) < 3:
+            return {
+                "trend": "UNKNOWN", "agreement": "NEUTRAL",
+                "candles_used": len(closes),
+            }
+        ema20_series = _ema_series(closes, 20)
+        ema50_series = _ema_series(closes, 50)
+        ema20, ema50 = ema20_series[-1], ema50_series[-1]
+        cloud_top, cloud_bottom = max(ema20, ema50), min(ema20, ema50)
+        last_close = closes[-1]
+        tolerance = 0.05  # points; avoids float-noise trend flips
+        if ema20 >= ema50 - tolerance and last_close >= ema50 - tolerance \
+                and (ema20 > ema50 + tolerance
+                     or last_close > ema50 + tolerance):
+            trend = "BULLISH"
+        elif ema20 <= ema50 + tolerance \
+                and last_close <= ema50 + tolerance \
+                and (ema20 < ema50 - tolerance
+                     or last_close < ema50 - tolerance):
+            trend = "BEARISH"
+        else:
+            trend = "MIXED"
+        wanted = "BULLISH" if sign > 0 else "BEARISH"
+        opposite = "BEARISH" if sign > 0 else "BULLISH"
+        agreement = (
+            "AGREE" if trend == wanted else
+            "AGAINST" if trend == opposite else "NEUTRAL")
+        if entry > cloud_top:
+            position = "ABOVE_CLOUD"
+        elif entry < cloud_bottom:
+            position = "BELOW_CLOUD"
+        else:
+            position = "INSIDE_CLOUD"
+        atr = calculate_atr(candles)
+        return {
+            "trend": trend,
+            "agreement": agreement,
+            "candles_used": len(closes),
+            "last_close": last_close,
+            "ema20": ema20,
+            "ema50": ema50,
+            "ema_spread_points": ema20 - ema50,
+            "ema_spread_slope_points": (
+                (ema20_series[-1] - ema50_series[-1])
+                - (ema20_series[-2] - ema50_series[-2])),
+            "ema20_slope_points": ema20_series[-1] - ema20_series[-2],
+            "ema50_slope_points": ema50_series[-1] - ema50_series[-2],
+            "cloud_top": cloud_top,
+            "cloud_bottom": cloud_bottom,
+            "entry_cloud_position": position,
+            "entry_minus_ema20_points": entry - ema20,
+            "entry_minus_ema50_points": entry - ema50,
+            "entry_minus_ema50_atr": (
+                (entry - ema50) / atr if atr else None),
+            "trigger_close_minus_ema20_points": (
+                self.trigger["close"] - ema20),
+            "sweep_extreme_minus_ema20_points": sweep_extreme - ema20,
+            "ema20_reclaim": bool(
+                sign * (self.trigger["close"] - ema20) > 0
+                and sign * (sweep_extreme - ema20) < 0),
+            "atr_points": atr,
+        }
+
+    def _sweep_history(self, sign, origin_price, sweep_index):
+        """Completed prior sweeps of this origin in the session day.
+
+        A prior sweep event starts on a wick through the origin and
+        completes when a candle closes back beyond it.  This is the
+        logging definition behind SECOND_SWEEP: first sweep, price
+        retraces away, then the origin is swept again (Andy's
+        annotated first-retrace / second-sweep pattern).
+        """
+        origin_o = sign * origin_price
+        day_start = datetime.combine(
+            self.session_day, dtime(9, 0), tzinfo=BRISBANE)
+        events = []
+        in_event = False
+        event_start = None
+        event_extreme = None
+        for i in range(max(0, sweep_index)):
+            candle = self.c5[i]
+            if candle["_start"].astimezone(BRISBANE) < day_start:
+                continue
+            extreme = candle["low"] if sign > 0 else candle["high"]
+            wick_through = sign * extreme < origin_o
+            close_back = sign * candle["close"] > origin_o
+            if wick_through and not in_event:
+                in_event = True
+                event_start = i
+                event_extreme = extreme
+            elif in_event:
+                event_extreme = (
+                    min(event_extreme, extreme) if sign > 0
+                    else max(event_extreme, extreme))
+            if in_event and close_back:
+                events.append({
+                    "start_index": event_start,
+                    "end_index": i,
+                    "start_time": self.c5[event_start]["_start"].isoformat(),
+                    "end_time": candle["_close_time"].isoformat(),
+                    "extreme": event_extreme,
+                    "depth_points": sign * (origin_price - event_extreme),
+                })
+                in_event = False
+                event_start = None
+                event_extreme = None
+        retrace_points = None
+        retrace_close_points = None
+        minutes_since_prior = None
+        if events:
+            last = events[-1]
+            between = self.c5[last["end_index"] + 1:sweep_index]
+            if between:
+                retrace_points = max(
+                    sign * ((c["high"] if sign > 0 else c["low"])
+                            - origin_price)
+                    for c in between)
+                retrace_close_points = max(
+                    sign * (c["close"] - origin_price) for c in between)
+            minutes_since_prior = (
+                self.c5[sweep_index]["_start"]
+                - self.c5[last["end_index"]]["_close_time"]
+            ).total_seconds() / 60.0
+        return {
+            "prior_sweep_event_count": len(events),
+            "sweep_count_including_current": len(events) + 1,
+            "is_second_or_later_sweep": bool(events),
+            "prior_sweep_events": events,
+            "retrace_between_sweeps_points": retrace_points,
+            "retrace_close_between_sweeps_points": retrace_close_points,
+            "minutes_since_prior_sweep_close": minutes_since_prior,
+        }
+
+    def _volume_profile_context(self, sign, entry):
+        if self._volume_profile_computed:
+            profile = self._volume_profile_cache
+        else:
+            self._volume_profile_computed = True
+            profile = None
+            start = datetime.combine(
+                self.session_day, dtime(9, 0), tzinfo=BRISBANE)
+            rows = [
+                c for c in self.c5
+                if start <= c["_start"].astimezone(BRISBANE)
+                and c["_start"] < self.trigger["_start"]
+            ]
+            if len(rows) >= 4:
+                day_low = min(c["low"] for c in rows)
+                day_high = max(c["high"] for c in rows)
+                if day_high > day_low:
+                    bins = 24
+                    width = (day_high - day_low) / bins
+                    weights = [0.0] * bins
+
+                    def bin_index(price):
+                        return max(0, min(
+                            bins - 1, int((price - day_low) / width)))
+
+                    total_volume = sum(
+                        _f(c.get("tick_volume"), 0) or 0 for c in rows)
+                    for candle in rows:
+                        volume = _f(candle.get("tick_volume"), 0) or 0
+                        if total_volume > 0:
+                            weights[bin_index(candle["close"])] += volume
+                        else:
+                            for idx in range(bin_index(candle["low"]),
+                                             bin_index(candle["high"]) + 1):
+                                weights[idx] += 1.0
+                    total_weight = sum(weights)
+                    if total_weight > 0:
+                        poc_idx = max(range(bins), key=lambda i: weights[i])
+                        chosen = set()
+                        held = 0.0
+                        for idx in sorted(
+                                range(bins),
+                                key=lambda i: weights[i], reverse=True):
+                            chosen.add(idx)
+                            held += weights[idx]
+                            if held >= 0.70 * total_weight:
+                                break
+                        profile = {
+                            "poc": day_low + (poc_idx + 0.5) * width,
+                            "vah": day_low + (max(chosen) + 1) * width,
+                            "val": day_low + min(chosen) * width,
+                            "method": (
+                                "TICK_VOLUME" if total_volume > 0
+                                else "RANGE_BASED"),
+                            "bars": len(rows),
+                            "session_low": day_low,
+                            "session_high": day_high,
+                        }
+            self._volume_profile_cache = profile
+        if not profile:
+            return None
+        if entry < profile["val"]:
+            position = "BELOW_VALUE"
+        elif entry > profile["vah"]:
+            position = "ABOVE_VALUE"
+        else:
+            position = "INSIDE_VALUE"
+        return {
+            **profile,
+            "entry_position": position,
+            "entry_minus_poc_points": entry - profile["poc"],
+            "entry_minus_val_points": entry - profile["val"],
+            "entry_minus_vah_points": entry - profile["vah"],
+            "favourable_value_position": bool(
+                (sign > 0 and position == "BELOW_VALUE")
+                or (sign < 0 and position == "ABOVE_VALUE")),
+        }
+
+    def _zone_metrics(self, sign, origin, zone, sweep_index,
+                      sweep_extreme):
+        if not zone:
+            return None
+        lower, upper = zone["lower"], zone["upper"]
+        size = zone.get("size") or (upper - lower)
+        midpoint = zone.get("midpoint") or (lower + upper) / 2.0
+        formed_at = parse_candle_time(zone.get("formed_at"))
+        sweep_start = self.c5[sweep_index]["_start"]
+
+        def touch_stats(rows):
+            excursions = 0
+            in_touch = False
+            max_penetration = 0.0
+            last_touch = None
+            for candle in rows:
+                touched = candle["low"] <= upper and candle["high"] >= lower
+                if touched:
+                    if not in_touch:
+                        excursions += 1
+                    penetration = (
+                        (upper - candle["low"]) / size if sign > 0
+                        else (candle["high"] - lower) / size) if size else 0
+                    max_penetration = max(max_penetration, penetration)
+                    last_touch = candle["_start"].isoformat()
+                in_touch = touched
+            return {
+                "touch_excursions": excursions,
+                "max_penetration_fraction": max_penetration,
+                "last_touch_time": last_touch,
+            }
+
+        before_rows = [
+            c for c in self.c5
+            if formed_at is not None
+            and formed_at <= c["_start"] < sweep_start
+        ]
+        between_rows = self.c5[sweep_index:self.t]
+        before = touch_stats(before_rows)
+        between = touch_stats(between_rows)
+        if sign > 0:
+            origin_position = (
+                (origin["price"] - lower) / size if size else None)
+            overlap_depth = origin["price"] - lower
+            sweep_depth = upper - sweep_extreme
+        else:
+            origin_position = (
+                (upper - origin["price"]) / size if size else None)
+            overlap_depth = upper - origin["price"]
+            sweep_depth = sweep_extreme - lower
+        return {
+            "timeframe": zone.get("timeframe"),
+            "lower": lower,
+            "upper": upper,
+            "midpoint": midpoint,
+            "size_points": size,
+            "size_atr15": size / self.atr15 if self.atr15 else None,
+            "size_atr1h": size / self.atr1h if self.atr1h else None,
+            "formed_at": zone.get("formed_at"),
+            "age_hours_at_sweep": (
+                (sweep_start - formed_at).total_seconds() / 3600.0
+                if formed_at is not None else None),
+            "age_hours_at_trigger": (
+                (self.trigger["_close_time"] - formed_at).total_seconds()
+                / 3600.0 if formed_at is not None else None),
+            "origin_position_fraction": origin_position,
+            "origin_offset_from_midpoint_points": (
+                sign * (origin["price"] - midpoint)),
+            "overlap_depth_points": overlap_depth,
+            "sweep_depth_into_zone_points": sweep_depth,
+            "sweep_depth_into_zone_fraction": (
+                sweep_depth / size if size else None),
+            "fresh_before_sweep": before["touch_excursions"] == 0,
+            "touches_before_sweep": before,
+            "touches_sweep_to_trigger": between,
+        }
+
+    def _factor_metrics(self, sign, origin, zone, sweep_extreme,
+                        sequence, entry, stop, target, width, labels):
+        sweep_index = sequence["sweep_index"]
+        confirmation_index = sequence.get("confirmation_index", self.t)
+        sweep_candle = self.c5[sweep_index]
+        sweep_history = self._sweep_history(
+            sign, origin["price"], sweep_index)
+        displacement_indices = [
+            i for i in range(sweep_index, self.t + 1)
+            if self._disp_at(i, sign)
+        ]
+        displacement_metrics = [
+            self._displacement_candle_metrics(i, sign)
+            for i in displacement_indices
+        ]
+        leg_minutes = (
+            self.trigger["_close_time"] - sweep_candle["_start"]
+        ).total_seconds() / 60.0
+        leg_points = sign * (self.trigger["close"] - sweep_extreme)
+        context_4h = self._trend_context(
+            self.c4h, sign, entry, sweep_extreme)
+        context_1h = self._trend_context(
+            self.c1h, sign, entry, sweep_extreme)
+        trends = [context_4h.get("trend"), context_1h.get("trend")]
+        if trends[0] == trends[1] and trends[0] in ("BULLISH", "BEARISH"):
+            combined_trend = trends[0]
+            combined_strength = "BOTH_AGREE"
+        elif "BULLISH" in trends and "BEARISH" in trends:
+            combined_trend = "CONFLICT"
+            combined_strength = "CONFLICT"
+        elif "BULLISH" in trends or "BEARISH" in trends:
+            combined_trend = (
+                "BULLISH" if "BULLISH" in trends else "BEARISH")
+            combined_strength = "ONE_TIMEFRAME"
+        else:
+            combined_trend = "NEUTRAL"
+            combined_strength = "NONE"
+        wanted = "BULLISH" if sign > 0 else "BEARISH"
+        opposite = "BEARISH" if sign > 0 else "BULLISH"
+        combined_agreement = (
+            "AGREE" if combined_trend == wanted else
+            "AGAINST" if combined_trend == opposite else "NEUTRAL")
+        local = self.trigger_local
+        asia_open = datetime.combine(
+            self.session_day, dtime(9, 0), tzinfo=BRISBANE)
+        if dtime(9, 0) <= local.time() < dtime(18, 0):
+            phase = "ASIA"
+        elif local.time() >= dtime(18, 0) or local.time() < dtime(0, 30):
+            phase = "LONDON"
+        else:
+            phase = "OTHER"
+        entry_distance = sign * (entry - origin["price"])
+        if width <= 40:
+            stop_bucket = "<=40"
+        elif width <= 60:
+            stop_bucket = "40-60"
+        elif width <= 80:
+            stop_bucket = "60-80"
+        else:
+            stop_bucket = ">80"
+        or_high = self._window_extreme(
+            self.session_day, dtime(9, 0), dtime(9, 30), -1)
+        or_low = self._window_extreme(
+            self.session_day, dtime(9, 0), dtime(9, 30), 1)
+        asia_high = self._window_extreme(
+            self.session_day, dtime(9, 0), dtime(18, 0), -1,
+            before=self.trigger["_start"])
+        asia_low = self._window_extreme(
+            self.session_day, dtime(9, 0), dtime(18, 0), 1,
+            before=self.trigger["_start"])
+        return {
+            "schema_version": 1,
+            "labels": list(labels),
+            "displacement": {
+                "confirmation": self._displacement_candle_metrics(
+                    confirmation_index, sign),
+                "trigger": self._displacement_candle_metrics(self.t, sign),
+                "sweep_to_confirmation_candles": (
+                    confirmation_index - sweep_index),
+                "sweep_to_confirmation_minutes": (
+                    self.c5[confirmation_index]["_start"]
+                    - sweep_candle["_start"]).total_seconds() / 60.0,
+                "sweep_to_trigger_candles": self.t - sweep_index,
+                "sweep_to_trigger_minutes": leg_minutes,
+                "displacement_candle_count": len(displacement_indices),
+                "max_body_ratio": max(
+                    (m["body_ratio"] for m in displacement_metrics
+                     if m and m["body_ratio"] is not None), default=None),
+                "max_expansion_multiple": max(
+                    (m["expansion_multiple"] for m in displacement_metrics
+                     if m and m["expansion_multiple"] is not None),
+                    default=None),
+                "leg_points": leg_points,
+                "leg_stop_widths": leg_points / width if width else None,
+                "leg_points_per_minute": (
+                    leg_points / leg_minutes if leg_minutes else None),
+            },
+            "direction_context": {
+                "direction": "LONG" if sign > 0 else "SHORT",
+                "combined_trend": combined_trend,
+                "combined_strength": combined_strength,
+                "combined_agreement": combined_agreement,
+                "trend_4h": context_4h,
+                "trend_1h": context_1h,
+                "ema_reclaim_1h": context_1h.get("ema20_reclaim"),
+                "volume_profile": self._volume_profile_context(sign, entry),
+            },
+            "entry_precision": {
+                "origin_price": origin["price"],
+                "entry_distance_points": entry_distance,
+                "entry_distance_stop_widths": (
+                    entry_distance / width if width else None),
+                "entry_distance_atr15": (
+                    entry_distance / self.atr15 if self.atr15 else None),
+                "trigger_close_distance_points": sign * (
+                    self.trigger["close"] - origin["price"]),
+            },
+            "stop": {
+                "width_points": width,
+                "width_bucket": stop_bucket,
+                "sweep_extreme": sweep_extreme,
+                "sweep_depth_beyond_origin_points": sign * (
+                    origin["price"] - sweep_extreme),
+                "stop_beyond_sweep_extreme_points": sign * (
+                    sweep_extreme - stop),
+            },
+            "sweep": sweep_history,
+            "session_timing": {
+                "trigger_time_brisbane": local.isoformat(),
+                "entry_hour_brisbane": local.hour,
+                "entry_minute_brisbane": local.minute,
+                "hour_bucket": f"{local.hour:02d}:00",
+                "phase": phase,
+                "minutes_since_asia_open": (
+                    local - asia_open).total_seconds() / 60.0,
+            },
+            "zone": self._zone_metrics(
+                sign, origin, zone or sequence.get("zone"),
+                sweep_index, sweep_extreme),
+            "range_context": {
+                "opening_range_low": or_low,
+                "opening_range_high": or_high,
+                "opening_range_width_points": (
+                    or_high - or_low
+                    if or_low is not None and or_high is not None else None),
+                "origin_in_opening_range": bool(
+                    or_low is not None and or_high is not None
+                    and or_low <= origin["price"] <= or_high),
+                "asia_low_before_trigger": asia_low,
+                "asia_high_before_trigger": asia_high,
+                "asia_range_width_points": (
+                    asia_high - asia_low
+                    if asia_low is not None and asia_high is not None
+                    else None),
+                "entry_position_in_asia_range_fraction": (
+                    (entry - asia_low) / (asia_high - asia_low)
+                    if asia_low is not None and asia_high is not None
+                    and asia_high > asia_low else None),
+            },
+            "planned": {
+                "planned_rr": (
+                    abs(target - entry) / width if width else None),
+                "target_distance_points": abs(target - entry),
+                "atr15_points": self.atr15,
+                "atr1h_points": self.atr1h,
+            },
+        }
+
     def _labels(self, sign, origin, zone, sweep_index, cluster_labels,
                 sweep_extreme):
         labels = []
-        origin_o = sign * origin["price"]
-        # Second sweep: origin swept earlier, retraced, swept again.
-        day_start = datetime.combine(
-            self.session_day, dtime(9, 0), tzinfo=BRISBANE)
-        prior_sweeps = [
-            i for i in range(max(0, sweep_index - 72), sweep_index - 1)
-            if self.c5[i]["_start"].astimezone(BRISBANE) >= day_start
-            and sign * (self.c5[i]["low"] if sign > 0
-                        else self.c5[i]["high"]) < origin_o
-            and sign * self.c5[i]["close"] > origin_o
-        ]
-        if prior_sweeps:
+        # Second sweep: a completed prior sweep event at this origin
+        # in the session day, then price retraced away before the
+        # current sweep (Andy's first-retrace / second-sweep chart).
+        sweep_history = self._sweep_history(
+            sign, origin["price"], sweep_index)
+        if sweep_history["is_second_or_later_sweep"] and (
+                sweep_history["retrace_between_sweeps_points"] or 0) > 0:
             labels.append("SECOND_SWEEP")
         if origin["label"].startswith("ASIA") and any(
                 label.startswith("ASIA") for label in cluster_labels):
@@ -489,6 +994,10 @@ class _Engine:
         if ema20 is not None and sign * (self.trigger["close"] - ema20) > 0 \
                 and sign * (sweep_extreme - ema20) < 0:
             labels.append("EMA_RECLAIM")
+        profile = self._volume_profile_context(
+            sign, self.trigger["close"])
+        if profile and profile.get("favourable_value_position"):
+            labels.append("BELOW_VALUE")
         quality = {"SECOND_SWEEP", "HTF_FVG_DEPTH", "ASIA_RANGE"}
         if len(quality & set(labels)) >= 2:
             labels.append("V2_A_PLUS")
@@ -567,6 +1076,9 @@ class _Engine:
             "be_after_r": self.config.be_after_r
             if self.config.partial_fraction else None,
             "sequence_audit": sequence,
+            "factor_metrics": self._factor_metrics(
+                sign, origin, zone, sweep_extreme, sequence,
+                entry, stop, target, width, labels),
         }
         return plan
 
@@ -599,12 +1111,13 @@ class _Engine:
                 # Displacement confirmation within 12 candles, and the
                 # trigger is the first displacement beyond the zone
                 # midpoint (checked once the zone is known).
-                confirmed = any(
-                    self._disp_at(d, sign)
-                    and sign * self.c5[d]["close"] > origin_o
-                    for d in range(i, min(i + cfg.displacement_window_candles,
-                                          t) + 1))
-                if not confirmed:
+                confirmation_index = next(
+                    (d for d in range(
+                        i, min(i + cfg.displacement_window_candles, t) + 1)
+                     if self._disp_at(d, sign)
+                     and sign * self.c5[d]["close"] > origin_o),
+                    None)
+                if confirmation_index is None:
                     continue
                 zone = self.zone_1h(sign, origin["price"], sweep["_start"])
                 if zone is None:
@@ -660,6 +1173,9 @@ class _Engine:
                     "sweep_index": i,
                     "sweep_time": sweep["_start"].isoformat(),
                     "sweep_extreme": extreme,
+                    "confirmation_index": confirmation_index,
+                    "confirmation_time": self.c5[confirmation_index][
+                        "_start"].isoformat(),
                     "origin_label": origin["label"],
                     "origin_price": origin["price"],
                     "zone": zone,
@@ -795,10 +1311,17 @@ class _Engine:
                     "sweep_index": i,
                     "sweep_time": sweep["_start"].isoformat(),
                     "sweep_extreme": extreme,
+                    "confirmation_index": disp,
+                    "confirmation_time": self.c5[disp]["_start"].isoformat(),
                     "origin_label": origin["label"],
                     "origin_price": origin["price"],
-                    "zone": {"lower": lower, "upper": upper,
-                             "midpoint": midpoint, "timeframe": "5M"},
+                    "zone": {
+                        "lower": lower, "upper": upper,
+                        "midpoint": midpoint, "timeframe": "5M",
+                        "size": size,
+                        "formed_at": self.c5[fvg_index][
+                            "_close_time"].isoformat(),
+                    },
                     "dol_label": dol[0],
                     "dol_cluster": cluster,
                     "trigger_time": self.trigger["_close_time"].isoformat(),

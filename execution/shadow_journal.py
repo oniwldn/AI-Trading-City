@@ -43,6 +43,7 @@ KNOWN_LABELS = (
     "ASIA_RANGE",
     "OPENING_RANGE_RETEST",
     "EMA_RECLAIM",
+    "BELOW_VALUE",
     "SHORT_MIRROR",
     "BIAS_AGREE",
     "BIAS_AGAINST",
@@ -338,6 +339,69 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
     }
 
 
+def _factor_buckets(signal):
+    """Pre-registered factor buckets (factor-hypotheses.md, 12 Dec).
+
+    Reporting only.  Bucket edges are frozen with the hypotheses;
+    changing them after seeing shadow outcomes would be p-hacking.
+    """
+    metrics = signal.get("factor_metrics") or {}
+    displacement = metrics.get("displacement") or {}
+    trigger = displacement.get("trigger") or {}
+    context = metrics.get("direction_context") or {}
+    entry = metrics.get("entry_precision") or {}
+    stop = metrics.get("stop") or {}
+    sweep = metrics.get("sweep") or {}
+    timing = metrics.get("session_timing") or {}
+    zone = metrics.get("zone") or {}
+
+    def ranged(value, edges):
+        if value is None:
+            return None
+        for limit, label in edges:
+            if value <= limit:
+                return label
+        return edges[-1][1]
+
+    return {
+        "displacement_expansion": ranged(
+            trigger.get("expansion_multiple"),
+            [(1.75, "<=1.75x"), (2.25, "1.75-2.25x"),
+             (float("inf"), ">2.25x")]),
+        "displacement_body_ratio": ranged(
+            trigger.get("body_ratio"),
+            [(0.70, "<=0.70"), (0.85, "0.70-0.85"),
+             (float("inf"), ">0.85")]),
+        "sweep_to_trigger_candles": ranged(
+            displacement.get("sweep_to_trigger_candles"),
+            [(1, "<=1"), (3, "2-3"), (float("inf"), ">3")]),
+        "direction_context": context.get("combined_agreement"),
+        "ema_reclaim_1h": (
+            "RECLAIM" if context.get("ema_reclaim_1h") else "NO_RECLAIM"),
+        "entry_distance_stop_widths": ranged(
+            entry.get("entry_distance_stop_widths"),
+            [(0.5, "<=0.5"), (1.0, "0.5-1.0"),
+             (float("inf"), ">1.0")]),
+        "stop_width": stop.get("width_bucket"),
+        "second_sweep": (
+            "SECOND_OR_LATER" if sweep.get("is_second_or_later_sweep")
+            else "FIRST"),
+        "session_hour": timing.get("hour_bucket"),
+        "session_phase": timing.get("phase"),
+        "zone_freshness": (
+            None if zone.get("fresh_before_sweep") is None else
+            "FRESH" if zone.get("fresh_before_sweep") else "TESTED"),
+        "zone_size_atr15": ranged(
+            zone.get("size_atr15"),
+            [(0.5, "<=0.5"), (1.0, "0.5-1.0"),
+             (float("inf"), ">1.0")]),
+        "zone_sweep_depth_fraction": ranged(
+            zone.get("sweep_depth_into_zone_fraction"),
+            [(0.5, "<=0.5"), (1.0, "0.5-1.0"),
+             (float("inf"), ">1.0")]),
+    }
+
+
 def summarise(path=DEFAULT_SHADOW_LOG):
     """Per-variant measurement summary for Saturday reviews.
 
@@ -361,6 +425,7 @@ def summarise(path=DEFAULT_SHADOW_LOG):
         bucket = summary.setdefault(variant, {
             "closed": 0, "wins": 0, "total_r": 0.0,
             "reached_dol": 0, "directions": {}, "labels": {},
+            "factors": {},
         })
         bucket["closed"] += 1
         bucket["total_r"] += outcome.get("outcome_r") or 0.0
@@ -374,8 +439,17 @@ def summarise(path=DEFAULT_SHADOW_LOG):
         signal = signals.get(outcome.get("signal_id")) or {}
         for label in signal.get("labels") or []:
             split = bucket["labels"].setdefault(
-                label, {"closed": 0, "total_r": 0.0})
+                label, {"closed": 0, "wins": 0, "total_r": 0.0})
             split["closed"] += 1
+            split["wins"] += int((outcome.get("outcome_r") or 0) > 0)
+            split["total_r"] += outcome.get("outcome_r") or 0.0
+        for factor, factor_bucket in _factor_buckets(signal).items():
+            if factor_bucket is None:
+                continue
+            split = bucket["factors"].setdefault(factor, {}).setdefault(
+                factor_bucket, {"closed": 0, "wins": 0, "total_r": 0.0})
+            split["closed"] += 1
+            split["wins"] += int((outcome.get("outcome_r") or 0) > 0)
             split["total_r"] += outcome.get("outcome_r") or 0.0
     for bucket in summary.values():
         closed = bucket["closed"]
@@ -383,6 +457,14 @@ def summarise(path=DEFAULT_SHADOW_LOG):
         bucket["win_rate"] = bucket["wins"] / closed if closed else None
         bucket["reached_dol_rate"] = (
             bucket["reached_dol"] / closed if closed else None)
+        for group in (bucket["labels"], *bucket["factors"].values()):
+            for split in group.values():
+                split["expectancy_r"] = (
+                    split["total_r"] / split["closed"]
+                    if split["closed"] else None)
+                split["win_rate"] = (
+                    split["wins"] / split["closed"]
+                    if split["closed"] else None)
     return {
         "variants": summary,
         "signals": len(signals),

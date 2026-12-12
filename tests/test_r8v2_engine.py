@@ -174,6 +174,49 @@ class AndyVariantTests(unittest.TestCase):
         self.assertEqual(b["partial_r"], 2.0)
         self.assertEqual(b["be_after_r"], 2.0)
 
+    def test_factor_metrics_logged_for_hypotheses(self):
+        snap, now = scenario()
+        plan = evaluate_r8v2(
+            snap, context={"now": now},
+            config=VARIANTS["V2.1-A"])["trade_plan"]
+        metrics = plan["factor_metrics"]
+        self.assertEqual(metrics["schema_version"], 1)
+        trigger = metrics["displacement"]["trigger"]
+        self.assertAlmostEqual(trigger["body_ratio"], 40 / 48)
+        self.assertGreater(trigger["expansion_multiple"], 1.5)
+        self.assertEqual(
+            metrics["displacement"]["sweep_to_trigger_candles"], 1)
+        context = metrics["direction_context"]
+        self.assertIn(context["combined_agreement"],
+                      ("AGREE", "AGAINST", "NEUTRAL"))
+        self.assertIn("ema20", context["trend_1h"])
+        self.assertIn("ema50", context["trend_4h"])
+        self.assertAlmostEqual(
+            metrics["entry_precision"]["entry_distance_points"], 25.1)
+        self.assertEqual(metrics["stop"]["width_bucket"], "60-80")
+        self.assertFalse(metrics["sweep"]["is_second_or_later_sweep"])
+        self.assertEqual(
+            metrics["session_timing"]["hour_bucket"], "10:00")
+        self.assertEqual(metrics["zone"]["timeframe"], "1H")
+        self.assertAlmostEqual(metrics["zone"]["size_points"], 30.0)
+        self.assertIn("fresh_before_sweep", metrics["zone"])
+        # Logging only: the frozen plan itself is unchanged.
+        self.assertAlmostEqual(plan["entry"], 26955.1)
+        self.assertAlmostEqual(plan["stop"], 26890.0)
+        self.assertAlmostEqual(plan["target"], 27120.0)
+
+    def test_comparator_factor_metrics_logged(self):
+        snap, now = scenario(comparator=True)
+        plan = evaluate_r8v2(
+            snap, context={"now": now},
+            config=VARIANTS["V2.1-C"])["trade_plan"]
+        metrics = plan["factor_metrics"]
+        self.assertEqual(metrics["zone"]["timeframe"], "5M")
+        self.assertIsNotNone(
+            metrics["displacement"]["confirmation"]["expansion_multiple"])
+        self.assertEqual(
+            metrics["session_timing"]["phase"], "ASIA")
+
     def test_no_1h_fvg_zone_is_audit_only(self):
         snap, now = scenario(with_zone=False)
         result = evaluate_r8v2(
@@ -263,6 +306,34 @@ class JournalManagementTests(unittest.TestCase):
         self.assertEqual(outcome["close_reason"], "BE_STOP_HIT")
         # 0.5 x +2R partial + 0.5 x 0R runner - 0.05 slippage.
         self.assertAlmostEqual(outcome["outcome_r"], 0.95)
+
+    def test_factor_metrics_survive_journal_and_summary(self):
+        snap, now = scenario()
+        plan = evaluate_r8v2(
+            snap, context={"now": now},
+            config=VARIANTS["V2.1-A"])["trade_plan"]
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "shadow.jsonl"
+            record, created = shadow_journal.log_signal(
+                {**plan, "tower": "nasdaq"}, log, now=now)
+            self.assertTrue(created)
+            self.assertEqual(
+                record["factor_metrics"]["schema_version"], 1)
+            shadow_journal.log_outcome({
+                "signal_id": record["signal_id"],
+                "variant": "V2.1-A", "tower": "nasdaq",
+                "direction": "LONG", "outcome_r": 2.5,
+                "would_have_reached_dol": True,
+            }, log, now=now)
+            summary = shadow_journal.summarise(log)
+            factors = summary["variants"]["V2.1-A"]["factors"]
+            self.assertEqual(
+                factors["stop_width"]["60-80"]["closed"], 1)
+            self.assertEqual(
+                factors["session_hour"]["10:00"]["wins"], 1)
+            self.assertIn("displacement_expansion", factors)
+            self.assertIn("direction_context", factors)
+            self.assertIn("zone_freshness", factors)
 
     def test_invalidation_dedupe(self):
         with tempfile.TemporaryDirectory() as tmp:
