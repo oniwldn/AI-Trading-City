@@ -31,7 +31,7 @@ REPO_SLUG = "oniwldn/AI-Trading-City"
 REMOTE_PATH = "data/shadow_summary.json"
 DEFAULT_HELPER = "~/workspace/custom-connectors/custom.github/bin/github.py"
 PUBLISH_INTERVAL_SECONDS = 900
-VARIANT_ORDER = ("V2.1-A", "V2.1-B", "V2.1-C")
+VARIANT_ORDER = ("V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-C")
 
 
 def _round(value, digits=3):
@@ -59,6 +59,16 @@ def _signal_row(signal, outcome=None):
             (signal.get("factor_metrics") or {}).get(
                 "pd_eq") or {}).get("bias"),
         "pd_eq_aligned": signal.get("pd_eq_aligned"),
+        # H16-H18 tags (13 Dec video blend; display only).
+        "stacked_dol_count": (
+            (signal.get("factor_metrics") or {}).get(
+                "stacked_dol") or {}).get("stacked_count"),
+        "macro_window": (
+            (signal.get("factor_metrics") or {}).get(
+                "macro_window") or {}).get("window"),
+        "premium_discount": (
+            (signal.get("factor_metrics") or {}).get(
+                "premium_discount") or {}).get("location"),
     }
     if outcome is not None:
         row["outcome_r"] = _round(outcome.get("outcome_r"), 3)

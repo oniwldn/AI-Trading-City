@@ -417,6 +417,8 @@ class _Engine:
             "pd_eq": self._pd_eq_context(
                 sign,
                 entry if entry is not None else self.trigger["close"]),
+            # H17 macro timing on near-misses too (13 Dec blend).
+            "macro_window": self._macro_context(),
         }
         key = (reason, event["direction"], event["origin_label"],
                round(event["origin_price"] or 0, 2), event["sweep_time"])
@@ -1254,6 +1256,179 @@ class _Engine:
             "retest_candles": len(retest),
         }
 
+
+    # -- 13 Dec video blend (James 51-min strategy video) --------
+    # H16 stacked-DOL, H17 macro-window, H18 premium/discount.
+    # Logging only; warnings abstain, never gates.  James targets
+    # HTF FVGs -- NOT adopted (Andy's FVG-resistance-only rule);
+    # HTF-gap stacking is confluence context only.
+
+    def _macro_context(self):
+        """H17: session/macro timing at trigger (Brisbane)."""
+        local = self.trigger_local
+        if local is None or self.session_day is None:
+            return {"available": False}
+        t = local.time()
+        asia_open = datetime.combine(
+            self.session_day, dtime(9, 0), tzinfo=BRISBANE)
+        london_open = datetime.combine(
+            self.session_day, dtime(18, 0), tzinfo=BRISBANE)
+        killzone = datetime.combine(
+            self.session_day, dtime(17, 0), tzinfo=BRISBANE)
+        if dtime(17, 0) <= t < dtime(18, 0):
+            window = "LONDON_KILLZONE"   # 2am EST killzone open
+        elif dtime(18, 0) <= t < dtime(18, 30):
+            window = "LONDON_MACRO"      # 3am EST macro
+        elif dtime(9, 15) <= t < dtime(11, 0):
+            window = "ASIA_EARLY"
+        elif dtime(11, 0) <= t < dtime(14, 0):
+            window = "ASIA_MID"
+        elif dtime(14, 0) <= t < dtime(17, 0):
+            window = "ASIA_LATE"
+        elif t >= dtime(18, 30) or t < dtime(0, 30):
+            window = "LONDON_OTHER"
+        else:
+            window = "OTHER"
+        phase = ("ASIA" if dtime(9, 0) <= t < dtime(18, 0) else
+                 "LONDON" if t >= dtime(18, 0) or t < dtime(0, 30)
+                 else "OTHER")
+        session_open = asia_open if phase == "ASIA" else london_open
+        return {
+            "available": True,
+            "window": window,
+            "phase": phase,
+            "in_macro_window": window in (
+                "LONDON_KILLZONE", "LONDON_MACRO"),
+            "minutes_since_asia_open": (
+                local - asia_open).total_seconds() / 60.0,
+            "minutes_since_session_open": (
+                local - session_open).total_seconds() / 60.0,
+            "minutes_from_london_killzone": (
+                local - killzone).total_seconds() / 60.0,
+            "minutes_from_london_macro": (
+                local - london_open).total_seconds() / 60.0,
+            "trigger_time_brisbane": local.isoformat(),
+        }
+
+    def _premium_context(self, sign, entry, sweep_extreme, sweep_index):
+        """H18: entry location in the dealing range (EQ fraction).
+
+        Dealing range = Asia range before the trigger (James: EQ
+        of the range; premium entry = skip, here a label only).
+        Fraction is direction-mirrored: >0.62 premium (chasing
+        toward the draw), <0.38 discount, else equilibrium.
+        Falls back to the sweep->trigger leg if no Asia range yet.
+        """
+        asia_high = self._window_extreme(
+            self.session_day, dtime(9, 0), dtime(18, 0), -1,
+            before=self.trigger["_start"])
+        asia_low = self._window_extreme(
+            self.session_day, dtime(9, 0), dtime(18, 0), 1,
+            before=self.trigger["_start"])
+        if asia_high is not None and asia_low is not None \
+                and asia_high > asia_low:
+            range_low, range_high = asia_low, asia_high
+            basis = "ASIA_RANGE"
+        else:
+            rows = self.c5[sweep_index:self.t]
+            leg_extreme = (max(c["high"] for c in rows) if sign > 0
+                           else min(c["low"] for c in rows)) \
+                if rows else sweep_extreme
+            range_low = min(sweep_extreme, leg_extreme)
+            range_high = max(sweep_extreme, leg_extreme)
+            basis = "LEG"
+        range_points = range_high - range_low
+        fraction = None
+        if range_points > 0:
+            fraction = ((entry - range_low) / range_points if sign > 0
+                        else (range_high - entry) / range_points)
+        location = (None if fraction is None else
+                    "PREMIUM" if fraction > 0.62 else
+                    "DISCOUNT" if fraction < 0.38 else "EQUILIBRIUM")
+        return {
+            "basis": basis,
+            "range_low": range_low, "range_high": range_high,
+            "range_points": range_points,
+            "entry_fraction_of_range": fraction,
+            "location": location,
+            "premium_entry": location == "PREMIUM",
+        }
+
+    def _stacked_dol_context(self, sign, entry, target, sequence,
+                             sweep_extreme, sweep_index):
+        """H16: stacked confluence at target + retrace-vs-draw."""
+        cluster = list((sequence or {}).get("dol_cluster") or [])
+        tolerance = self.config.cluster_tolerance_atr_1h * self.atr1h
+        if self._dol_map is None:
+            self._dol_map = build_dol_map(
+                self.snapshot, now=self.now, config=self.config)
+        levels = (self._dol_map or {}).get("levels") or []
+        near = [lv for lv in levels
+                if target is not None
+                and abs(lv["price"] - target) <= tolerance]
+        htf_gap_stacked = any(
+            lv.get("kind") == "HTF_FVG" for lv in near)
+        opening_gap_stacked = any(
+            lv.get("kind") == "OPENING_GAP" for lv in near)
+        stacked_labels = sorted({lv["label"] for lv in near}
+                                | set(cluster))
+        # Retracement depth vs remaining draw (James: depth scales
+        # with draw distance).  Depth = leg extreme -> entry.
+        rows = self.c5[sweep_index:self.t]
+        leg_extreme = (max(c["high"] for c in rows) if sign > 0
+                       else min(c["low"] for c in rows)) if rows else None
+        retrace_points = (sign * (leg_extreme - entry)
+                          if leg_extreme is not None else None)
+        draw_points = (sign * (target - entry)
+                       if target is not None else None)
+        return {
+            "cluster_labels": cluster,
+            # Distinct prices stacked (ASIA HIGH vs SO FAR at one
+            # price is one level, not two).
+            "stacked_count": max(
+                len({round(lv["price"], 2) for lv in near}),
+                len(cluster)),
+            "stacked_labels": stacked_labels,
+            "htf_gap_stacked": htf_gap_stacked,
+            "opening_gap_stacked": opening_gap_stacked,
+            "nwog_ndog_near_target": opening_gap_stacked,
+            "target_price": target,
+            "cluster_tolerance_points": tolerance,
+            "retracement_depth_points": retrace_points,
+            "distance_to_draw_points": draw_points,
+            "retracement_to_draw_ratio": (
+                retrace_points / draw_points
+                if retrace_points is not None and draw_points
+                and draw_points > 0 else None),
+        }
+
+    def _be_external_level(self, sign, entry, target):
+        """First external level strictly between entry and target.
+
+        James video step 5: breakeven at a possible reversal /
+        external level, not a fixed R.  Any marked level kind
+        (swing/EQ/HTF FVG edge/session/opening gap) counts as a
+        level in the path; the target itself never does.  None
+        when the path is clean (B2 then behaves as A, logged).
+        """
+        if target is None:
+            return None
+        if self._dol_map is None:
+            self._dol_map = build_dol_map(
+                self.snapshot, now=self.now, config=self.config)
+        in_path = []
+        for lv in (self._dol_map or {}).get("levels") or []:
+            price = lv["price"]
+            if sign * (price - entry) > 0 and \
+                    sign * (target - price) > 0:
+                in_path.append((sign * (price - entry), lv))
+        if not in_path:
+            return None
+        in_path.sort(key=lambda item: item[0])
+        level = in_path[0][1]
+        return {"label": level["label"], "kind": level.get("kind"),
+                "price": level["price"]}
+
     def _factor_metrics(self, sign, origin, zone, sweep_extreme,
                         sequence, entry, stop, target, width, labels):
         sweep_index = sequence["sweep_index"]
@@ -1326,10 +1501,11 @@ class _Engine:
             before=self.trigger["_start"])
         research = self._research_factors(sign, entry, stop, target)
         return {
-            # v2 (12 Dec): H8-H13.  v3 (13 Dec, pre-first-session):
-            # H14 pd_eq + H15 entry_model added; prior fields
-            # unchanged, signal generation unchanged.
-            "schema_version": 3,
+            # v2 (12 Dec): H8-H13.  v3 (13 Dec): H14/H15.
+            # v4 (13 Dec video blend, pre-first-session):
+            # H16 stacked_dol + H17 macro_window + H18 premium.
+            # A/B signal generation unchanged.
+            "schema_version": 4,
             "labels": list(labels),
             **research,
             "displacement": {
@@ -1421,6 +1597,12 @@ class _Engine:
             "pd_eq": self._pd_eq_context(sign, entry),
             "entry_model": self._entry_model(
                 sign, origin, sequence, sweep_history),
+            "stacked_dol": self._stacked_dol_context(
+                sign, entry, target, sequence, sweep_extreme,
+                sweep_index),
+            "macro_window": self._macro_context(),
+            "premium_discount": self._premium_context(
+                sign, entry, sweep_extreme, sweep_index),
             "planned": {
                 "planned_rr": (
                     abs(target - entry) / width if width else None),
@@ -1490,6 +1672,19 @@ class _Engine:
                 labels.append("FAILURE_SWING")
             elif model["model"] == "re_sweep":
                 labels.append("RE_SWEEP")
+        # H16-H18 labels (logging only, 13 Dec video blend).
+        macro = self._macro_context()
+        if macro.get("in_macro_window"):
+            labels.append("MACRO_WINDOW")
+        if entry is not None:
+            premium = self._premium_context(
+                sign, entry, sweep_extreme, sweep_index)
+            if premium.get("premium_entry"):
+                labels.append("PREMIUM_ENTRY")
+            elif premium.get("location") == "DISCOUNT":
+                labels.append("DISCOUNT_ENTRY")
+        if len(cluster_labels) >= 3:
+            labels.append("STACKED_DOL")
         quality = {"SECOND_SWEEP", "HTF_FVG_DEPTH", "ASIA_RANGE"}
         if len(quality & set(labels)) >= 2:
             labels.append("V2_A_PLUS")
@@ -1576,6 +1771,9 @@ class _Engine:
             "trigger_time": self.trigger["_close_time"].isoformat(),
             "opened_at": self.trigger["_close_time"].isoformat(),
             "labels": labels,
+            "be_mode": self.config.be_mode,
+            "be_external_level": self._be_external_level(
+                sign, entry, target),
             "partial_fraction": self.config.partial_fraction,
             "partial_r": self.config.partial_r
             if self.config.partial_fraction else None,
@@ -1837,6 +2035,120 @@ class _Engine:
                     dol[1], cluster, None, extreme, sequence)
                 if plan:
                     return plan
+        return self._comparator_continuation(sign, entry)
+
+    def _comparator_continuation(self, sign, entry):
+        """Taught-R8 continuation path (13 Dec video blend, C only).
+
+        Sweep NOT required: displacement toward the DOL, retrace
+        into the displacement leg's 5M FVG (>=25%), trigger
+        displacement beyond the FVG midpoint.  Same stop-width and
+        DOL-room rules and fixed 1:1 target as comparator C.
+        Tried only after the original sweep-origin path, so C
+        signals change only where C previously had none.
+        """
+        cfg = self.config
+        t = self.t
+        earliest = max(1, t - cfg.trigger_window_candles
+                       - cfg.displacement_window_candles)
+        for d in range(earliest, t):
+            if not self._disp_at(d, sign):
+                continue
+            window = self.c5[max(0, d - 2):t]
+            wanted = "BULLISH_FVG" if sign > 0 else "BEARISH_FVG"
+            fvg = None
+            for candidate in detect_fvgs(window):
+                if candidate["type"] != wanted:
+                    continue
+                index = max(0, d - 2) + candidate["candle"] - 1
+                if index <= d or index >= t:
+                    continue
+                lower, upper = candidate["lower_bound"], \
+                    candidate["upper_bound"]
+                filled = any(
+                    (self.c5[j]["close"] < lower if sign > 0
+                     else self.c5[j]["close"] > upper)
+                    for j in range(index + 1, t))
+                if not filled:
+                    fvg = (index, lower, upper)
+            if fvg is None:
+                continue
+            fvg_index, lower, upper = fvg
+            size = upper - lower
+            midpoint = (lower + upper) / 2.0
+            if sign * self.trigger["close"] <= sign * midpoint:
+                continue
+            retraced = failed = False
+            for j in range(fvg_index + 1, t):
+                if j - d > cfg.retrace_window_candles:
+                    break
+                candle = self.c5[j]
+                if sign > 0:
+                    if candle["close"] < lower:
+                        failed = True
+                        break
+                    if candle["low"] <= upper - \
+                            cfg.retrace_min_fraction * size:
+                        retraced = True
+                else:
+                    if candle["close"] > upper:
+                        failed = True
+                        break
+                    if candle["high"] >= lower + \
+                            cfg.retrace_min_fraction * size:
+                        retraced = True
+            if failed or not retraced:
+                continue
+            if any(self._disp_at(x, sign)
+                   and sign * self.c5[x]["close"] > sign * midpoint
+                   for x in range(fvg_index + 1, t)):
+                continue  # already triggered earlier
+            extreme = (min(self.c5[j]["low"] for j in range(d, t + 1))
+                       if sign > 0 else
+                       max(self.c5[j]["high"] for j in range(d, t + 1)))
+            buffer = max(cfg.stop_buffer_min_points,
+                         cfg.stop_buffer_spread_multiple * self.spread)
+            stop = extreme - sign * buffer
+            width = abs(entry - stop)
+            min_width = cfg.comparator_min_stop_atr_15m * self.atr15
+            if width < min_width:
+                stop = entry - sign * min_width
+                width = min_width
+            if width > cfg.comparator_max_stop_atr_1h * self.atr1h:
+                continue
+            target = entry + sign * cfg.target_r * width
+            dol, cluster = self.dol_cluster_target(sign, entry)
+            if dol is None or abs(dol[1] - entry) \
+                    < cfg.dol_min_room_r * width:
+                continue
+            origin = {"label": "DISPLACEMENT_LEG", "price": extreme}
+            sequence = {
+                "sweep_index": d,
+                "sweep_time": self.c5[d]["_start"].isoformat(),
+                "sweep_extreme": extreme,
+                "confirmation_index": d,
+                "confirmation_time": self.c5[d]["_start"].isoformat(),
+                "origin_label": origin["label"],
+                "origin_price": extreme,
+                "continuation": True,
+                "sweep_required": False,
+                "zone": {
+                    "lower": lower, "upper": upper,
+                    "midpoint": midpoint, "timeframe": "5M",
+                    "size": size,
+                    "formed_at": self.c5[fvg_index][
+                        "_close_time"].isoformat(),
+                },
+                "dol_label": dol[0],
+                "dol_cluster": cluster,
+                "trigger_time": self.trigger["_close_time"].isoformat(),
+            }
+            plan = self._finish_plan(
+                sign, origin, self.c5[d], entry, stop, target,
+                dol[0], dol[1], cluster, None, extreme, sequence)
+            if plan:
+                plan["labels"] = list(plan["labels"]) + ["CONTINUATION"]
+                return plan
         return None
 
 

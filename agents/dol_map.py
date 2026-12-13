@@ -12,6 +12,8 @@ Levels marked, with priority (lower = stronger DOL candidate):
   2  Untapped 4H/1H swing highs/lows, equal highs/lows (EQH/EQL),
      PWH/PWL.
   3  Unfilled 4H/1H FVG edges.
+  NWOG/NDOG opening-gap edges (13 Dec video blend) are marked as
+  context/confluence only — never DOL targets unless Andy approves.
 
 As-of / no-lookahead: only candles closed by ``now`` are read
 (agents.magnets.closed_candles), a swing is only marked once its
@@ -293,6 +295,46 @@ def _htf_fvg_levels(timeframe, candles, config):
     return [lv for lv in levels if lv]
 
 
+def _opening_gap_levels(daily, now):
+    """NWOG/NDOG edges from daily opens/closes (context only).
+
+    NDOG: prior daily close -> latest daily open.  NWOG: last
+    daily close before this week's Monday -> Monday open.  Edges
+    marked HIGH/LOW so stacked-confluence counting can see them;
+    kind OPENING_GAP keeps them out of target selection.
+    """
+    today = now.astimezone(BRISBANE).date()
+    dated = sorted(
+        ((row["_start"].astimezone(BRISBANE).date(), row)
+         for row in daily if row.get("_start") is not None),
+        key=lambda item: item[0])
+    levels = []
+
+    def add(label, prior_close, open_price, source):
+        if prior_close is None or open_price is None:
+            return
+        if abs(open_price - prior_close) < 1.0:
+            return
+        high, low = max(prior_close, open_price), min(prior_close, open_price)
+        levels.append(_level(f"{label} HIGH", "OPENING_GAP", "HIGH",
+                             high, 2, source, lower=low, upper=high,
+                             extra={"gap_points": high - low}))
+        levels.append(_level(f"{label} LOW", "OPENING_GAP", "LOW",
+                             low, 2, source, lower=low, upper=high,
+                             extra={"gap_points": high - low}))
+
+    if len(dated) >= 2:
+        add("NDOG", dated[-2][1]["close"], dated[-1][1]["open"],
+            "New day opening gap (prior close -> latest daily open; context only)")
+    monday = today - timedelta(days=today.weekday())
+    this_week = [row for day, row in dated if day >= monday]
+    prior_week = [row for day, row in dated if day < monday]
+    if this_week and prior_week:
+        add("NWOG", prior_week[-1]["close"], this_week[0]["open"],
+            "New week opening gap (prior week close -> Monday open; context only)")
+    return [lv for lv in levels if lv]
+
+
 def build_dol_map(snapshot, now=None, config=DEFAULT_R8V2_CONFIG):
     """Build the DOL map for one tower snapshot as of ``now``.
 
@@ -327,6 +369,7 @@ def build_dol_map(snapshot, now=None, config=DEFAULT_R8V2_CONFIG):
     levels.extend(_swing_levels("1H", one_hour, config))
     levels.extend(_htf_fvg_levels("4H", four_hour, config))
     levels.extend(_htf_fvg_levels("1H", one_hour, config))
+    levels.extend(_opening_gap_levels(daily, evaluated_at))
 
     # De-duplicate identical label+price (e.g. Asia High == PDH is
     # kept as two labels at one price only if labels differ).
@@ -406,8 +449,10 @@ def build_dol_map(snapshot, now=None, config=DEFAULT_R8V2_CONFIG):
             "bias": ("LONG" if price < pd_eq["pd_eq"] else
                      "SHORT" if price > pd_eq["pd_eq"] else "NEUTRAL"),
         })
+    opening_gaps = [lv for lv in levels if lv["kind"] == "OPENING_GAP"]
     return {
         "pd_eq": pd_eq,
+        "opening_gaps": opening_gaps,
         "levels": levels,
         "above": above[: config.display_per_side],
         "below": below[: config.display_per_side],

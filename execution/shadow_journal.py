@@ -13,8 +13,10 @@ fixed target, so target style can be judged on forward data without
 contaminating the shadow variants.
 
 H14 PD-EQ bias + H15 entry model added 13 Dec 2026 before the
-first in-session poll (logging only, schema v3; Saturday reviews
-report H1-H15).
+first in-session poll (logging only, schema v3).  13 Dec video
+blend adds H16 stacked-DOL / H17 macro-window / H18 premium
+(schema v4), variant B2 BE-at-external-level and comparator-C
+sweep-optional continuation; Saturday reviews report H1-H18.
 
 Default log path is data/shadow_r8v2.jsonl in the repo (gitignored
 runtime state); the evaluator accepts an explicit path so the log
@@ -56,6 +58,12 @@ KNOWN_LABELS = (
     "PD_EQ_AGAINST",
     "FAILURE_SWING",
     "RE_SWEEP",
+    # H16-H18 + C continuation (13 Dec video blend; logging only).
+    "STACKED_DOL",
+    "MACRO_WINDOW",
+    "PREMIUM_ENTRY",
+    "DISCOUNT_ENTRY",
+    "CONTINUATION",
 )
 
 
@@ -220,6 +228,14 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
         except ValueError:
             opened_dt = None
 
+    # B2 (13 Dec video blend): breakeven at first external level
+    # in path, no partial.  be_external_level may be dict or price.
+    be_external = signal.get("be_external_level")
+    be_external_price = (
+        be_external.get("price") if isinstance(be_external, dict)
+        else be_external)
+    if signal.get("be_mode") != "EXTERNAL_LEVEL":
+        be_external_price = None
     partial_fraction = signal.get("partial_fraction") or 0.0
     partial_r = signal.get("partial_r")
     be_after_r = signal.get("be_after_r")
@@ -236,6 +252,7 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
     dol_reached_at = None
     measurement_done = dol_price is None
     partial_taken = False
+    be_external_taken = False
     partial_exit_price = None
     active_stop = stop
 
@@ -256,6 +273,9 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                 open_ >= partial_price or high >= partial_price)
             be_hit = be_price is not None and (
                 open_ >= be_price or high >= be_price)
+            be_external_hit = be_external_price is not None and (
+                open_ >= be_external_price
+                or high >= be_external_price)
         else:
             open_ = candle.get("ask_open", candle["open"])
             high = candle.get("ask_high", candle["high"])
@@ -269,6 +289,9 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                 open_ <= partial_price or low <= partial_price)
             be_hit = be_price is not None and (
                 open_ <= be_price or low <= be_price)
+            be_external_hit = be_external_price is not None and (
+                open_ <= be_external_price
+                or low <= be_external_price)
 
         if not measurement_done or exit_price is None:
             mfe_r = max(mfe_r, fav)
@@ -279,7 +302,8 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                 gap = (direction == "LONG" and open_ <= active_stop) or \
                     (direction == "SHORT" and open_ >= active_stop)
                 exit_price = open_ if gap else active_stop
-                close_reason = "BE_STOP_HIT" if partial_taken else "STOP_HIT"
+                close_reason = ("BE_STOP_HIT" if partial_taken
+                                or be_external_taken else "STOP_HIT")
                 closed_at = start
             else:
                 if not partial_taken and partial_hit:
@@ -290,6 +314,9 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                     partial_taken = True
                 if partial_taken and be_hit:
                     active_stop = entry  # breakeven for the runner
+                if be_external_hit and not be_external_taken:
+                    be_external_taken = True
+                    active_stop = entry  # B2: BE at external level
                 if target_hit:
                     gap = (direction == "LONG" and open_ >= target) or \
                         (direction == "SHORT" and open_ <= target)
@@ -336,6 +363,8 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
         "gross_r": gross_r,
         "outcome_r": gross_r - slippage_r,
         "partial_taken": partial_taken,
+        "be_external_taken": be_external_taken,
+        "be_external_price": be_external_price,
         "partial_r_realised": partial_gross_r,
         "mfe_r": mfe_r,
         "mae_r": mae_r,
@@ -373,6 +402,10 @@ def _factor_buckets(signal):
     # H14/H15 (13 Dec amendment, schema v3).
     pd_eq = metrics.get("pd_eq") or {}
     entry_model = metrics.get("entry_model") or {}
+    # H16-H18 (13 Dec video blend, schema v4).
+    stacked = metrics.get("stacked_dol") or {}
+    macro = metrics.get("macro_window") or {}
+    premium = metrics.get("premium_discount") or {}
 
     def ranged(value, edges):
         if value is None:
@@ -479,6 +512,25 @@ def _factor_buckets(signal):
         # H15 entry model (re_sweep == SECOND_SWEEP definition).
         "entry_model": entry_model.get("model") or signal.get(
             "entry_model"),
+        # H16 stacked-DOL confluence + retrace-vs-draw.
+        "stacked_dol_count": ranged(
+            stacked.get("stacked_count"),
+            [(1, "1"), (2, "2"), (float("inf"), "3+")]),
+        "htf_gap_stacked": (
+            None if stacked.get("htf_gap_stacked") is None else
+            "STACKED" if stacked.get("htf_gap_stacked")
+            else "NOT_STACKED"),
+        "retracement_to_draw_ratio": ranged(
+            stacked.get("retracement_to_draw_ratio"),
+            [(0.5, "<=0.5"), (1.0, "0.5-1.0"),
+             (float("inf"), ">1.0")]),
+        # H17 macro-window timing.
+        "macro_window": macro.get("window"),
+        "in_macro_window": (
+            None if macro.get("in_macro_window") is None else
+            "MACRO" if macro.get("in_macro_window") else "NON_MACRO"),
+        # H18 premium/discount location.
+        "premium_discount": premium.get("location"),
     }
 
 

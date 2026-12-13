@@ -15,7 +15,12 @@ Pre-registered shadow variants (never pooled):
   V2.1-A  Andy structure, full position to DOL, no management.
   V2.1-B  Same entries, 50% partial at +2R, BE after +2R, runner.
   V2.1-C  Pure-R8 comparator: 5M FVG retracement, fixed 1:1,
-          Asia+London, direction-agnostic.
+          Asia+London, direction-agnostic.  13 Dec video blend:
+          sweep-optional continuation path added (labelled phase
+          change, C only; A/B unchanged).
+  V2.1-B2 Andy entries (same as A/B), no partial, breakeven at
+          first external level in path (James video step 5;
+          added 13 Dec pre-first-session, B itself unmutated).
 
 Shadow logging only.  Nothing here trades, records a demo trade, or
 starts the shadow (separate ``shadow_on`` gate, default off).
@@ -68,6 +73,7 @@ class R8V2Config:
     partial_fraction: float = 0.0
     partial_r: float = 2.0
     be_after_r: float = 2.0
+    be_mode: str = "PARTIAL_R"  # PARTIAL_R (B) or EXTERNAL_LEVEL (B2)
 
     # --- Comparator entry zone (C) [R][J-U3 placeholder] ---
     retrace_min_fraction: float = 0.25
@@ -104,6 +110,9 @@ VARIANTS = {
     "V2.1-A": DEFAULT_R8V2_CONFIG,
     "V2.1-B": replace(
         DEFAULT_R8V2_CONFIG, variant="V2.1-B", partial_fraction=0.5),
+    "V2.1-B2": replace(
+        DEFAULT_R8V2_CONFIG, variant="V2.1-B2",
+        be_mode="EXTERNAL_LEVEL"),
     "V2.1-C": replace(
         DEFAULT_R8V2_CONFIG, variant="V2.1-C", kind="COMPARATOR",
         target_mode="FIXED_R", min_planned_rr=0.0),

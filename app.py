@@ -91,9 +91,10 @@ SHADOW_SUMMARY_URL = (
 VARIANT_LABELS = {
     "V2.1-A": "A · ANDY FULL-TO-DOL",
     "V2.1-B": "B · ANDY + PARTIAL/BE @ +2R",
+    "V2.1-B2": "B2 · ANDY + BE @ EXTERNAL LEVEL",
     "V2.1-C": "C · PURE-R8 1:1 COMPARATOR",
 }
-VARIANT_KEYS = ("V2.1-A", "V2.1-B", "V2.1-C")
+VARIANT_KEYS = ("V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-C")
 FACTOR_NAMES = {
     "H1": "H1 displacement quality", "H2": "H2 direction context",
     "H3": "H3 entry precision", "H4": "H4 stop width",
@@ -103,6 +104,8 @@ FACTOR_NAMES = {
     "H11": "H11 daily trend regime", "H12": "H12 volatility tercile",
     "H13": "H13 ES concordance",
     "H14": "H14 PD-EQ bias", "H15": "H15 entry model",
+    "H16": "H16 stacked DOL", "H17": "H17 macro window",
+    "H18": "H18 premium/discount",
 }
 # Journal bucket key -> hypothesis (factor splits display).
 FACTOR_BUCKET_HYPOTHESIS = {
@@ -122,6 +125,10 @@ FACTOR_BUCKET_HYPOTHESIS = {
     "es_concordance": "H13", "es_sweep_reclaim": "H13",
     "pd_eq_alignment": "H14", "pd_eq_distance_fraction": "H14",
     "entry_model": "H15",
+    "stacked_dol_count": "H16", "htf_gap_stacked": "H16",
+    "retracement_to_draw_ratio": "H16",
+    "macro_window": "H17", "in_macro_window": "H17",
+    "premium_discount": "H18",
 }
 
 
@@ -639,7 +646,7 @@ def render_nasdaq(cfg):
         "assessment": (dol_map or {}).get("summary") or "No live map.",
         "argument": (dol_map or {}).get("summary") or "No live map.",
         "objection": "Levels are context; sequence confirms.",
-        "watching": "Asia High/Low · PDH/PD-EQ/PDL · swings · 1H FVG zones",
+        "watching": "Asia High/Low · PDH/PD-EQ/PDL · NWOG/NDOG · swings · HTF FVG context",
         "details": [
             f"{lv.get('label')}: {_fmt(lv.get('price'), 2)} "
             f"({lv.get('relation') or ''})"
@@ -647,11 +654,11 @@ def render_nasdaq(cfg):
         ] or ["No levels in hand."],
     }
     agents["risk"] = {
-        "name": "FACTOR WATCH H1–H15",
+        "name": "FACTOR WATCH H1–H18",
         "role": "Pre-registered factor hypotheses, logging only",
         "status": "LOGGING", "signal": "NEUTRAL", "confidence_score": 0,
         "assessment": "Factors judge on forward shadow splits.",
-        "argument": "Fifteen hypotheses frozen before shadow data (H14/H15 added 13 Dec, pre-first-session).",
+        "argument": "Eighteen hypotheses frozen before shadow data (H14-H18 added 13 Dec, pre-first-session).",
         "objection": "No factor gates until evidence earns it.",
         "watching": "Displacement · PD-EQ bias · failure swing · cost",
         "details": list(FACTOR_NAMES.values()),
@@ -756,7 +763,7 @@ def render_nasdaq(cfg):
 
     # Variant cards.
     st.markdown("### 👁️ SHADOW VARIANTS · PRE-REGISTERED, NEVER POOLED")
-    cols = st.columns(3)
+    cols = st.columns(4)
     for col, variant in zip(cols, VARIANT_KEYS):
         bucket = ((summary or {}).get("variants") or {}).get(variant) or {}
         state = (variant_states.get(variant) or {}).get("state") or "—"
@@ -788,7 +795,8 @@ def render_nasdaq(cfg):
                 all_levels = (dol_map or {}).get("levels") or []
                 pd_levels = [lv for lv in all_levels
                              if lv.get("label") in
-                             ("PDH", "PD-EQ", "PDL")]
+                             ("PDH", "PD-EQ", "PDL")
+                             or lv.get("kind") == "OPENING_GAP"]
                 other_levels = [lv for lv in all_levels
                                 if lv not in pd_levels][:9]
                 levels = [
@@ -868,6 +876,13 @@ def render_nasdaq(cfg):
                     f"PD-EQ {_fmt(_pd.get('pd_eq'), 2)} · bias "
                     f"{_pd.get('bias')} (below EQ = LONG bias, above "
                     f"= SHORT; H14 logging only, never a target/gate)")
+            _gaps = dol_map.get("opening_gaps") or []
+            if _gaps:
+                st.caption(
+                    "NWOG/NDOG opening gaps (context/confluence "
+                    "only, never targets): " + " · ".join(
+                        f"{g.get('label')} {_fmt(g.get('price'), 2)}"
+                        for g in _gaps))
             st.dataframe(
                 [{"Level": lv.get("label"),
                   "Price": lv.get("price"),
@@ -881,10 +896,10 @@ def render_nasdaq(cfg):
         else:
             st.caption("DOL map unavailable — market closed or no feed.")
 
-    with st.expander("OPEN FACTOR SPLITS · H1–H15", expanded=False):
+    with st.expander("OPEN FACTOR SPLITS · H1–H18", expanded=False):
         st.caption(
-            "Pre-registered 12 Dec 2026 (H14 PD-EQ + H15 entry "
-            "model added 13 Dec, pre-first-session). Counts only "
+            "Pre-registered 12 Dec 2026 (H14-H18 added 13 Dec, "
+            "pre-first-session; video blend). Counts only "
             "below minimum "
             "sample (variant ≥30 closed, buckets ≥15); no factor "
             "gates until forward evidence earns it.")
