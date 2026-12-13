@@ -427,6 +427,49 @@ def _scene_html(cfg, city_data):
     html = html.replace("__TOWER_LIVE_LABEL__",
                         f"{cfg['live_label']} · LIVE PRICE")
     html = html.replace("__TOWER_SPIRE__", cfg["tower_spire"])
+    # HUD labels: Nasdaq keeps the shadow-watch wording; the gold
+    # tower (strategy deferred) gets honest gold wording in the
+    # same scene (Andy, 13 Dec 2026 — gold tab looked empty).
+    if cfg.get("key") == "gold":
+        labels = {
+            "__HUD_TITLE__": "GOLD TOWER — STRATEGY DEFERRED",
+            "__HUD_PNL_LABEL__": "DEMO · TOTAL R (FRESH START)",
+            "__HUD_PNL_SUB__": "NOTHING RECORDS WHILE DEFERRED",
+            "__HUD_CELL1_LABEL__": "STRATEGY",
+            "__HUD_CELL2_LABEL__": "SHADOW WATCH",
+            "__HUD_CELL3_LABEL__": "DEMO RECORD",
+            "__HUD_CELL_SUB__": "GOLD TOWER",
+            "__HUD_ALIGN_LABEL__": "V2.1 FOCUS",
+            "__HUD_ALIGN_SUB__": "NASDAQ SHADOW FIRST",
+            "__HUD_SEQ_LABEL__": "KEY LEVELS",
+            "__HUD_SCEN_LABEL__": "LEVEL MAP · CONTEXT ONLY",
+            "__HUD_FINAL_LABEL__": "GOLD TOWER · STATE",
+            "__HUD_BRAND_SUB__": "MORDOR · GOLD TOWER DEFERRED",
+            "__HUD_COUNCIL_TITLE__": "THE GOLD TOWER",
+            "__HUD_GATE_TITLE__": "STRATEGY GATE · DEFERRED — NO GOLD TRADES",
+        }
+    else:
+        labels = {
+            "__HUD_TITLE__": "R8 V2.1 — SHADOW WATCH COMMAND DECK",
+            "__HUD_PNL_LABEL__":
+                "SHADOW · TOTAL R (ALL VARIANTS LOGGED SEPARATELY)",
+            "__HUD_PNL_SUB__": "PER-VARIANT IN PANELS BELOW",
+            "__HUD_CELL1_LABEL__": "VARIANT A · ANDY",
+            "__HUD_CELL2_LABEL__": "VARIANT B · ANDY+PARTIAL",
+            "__HUD_CELL3_LABEL__": "VARIANT C · R8 1:1",
+            "__HUD_CELL_SUB__": "SHADOW VARIANT",
+            "__HUD_ALIGN_LABEL__": "WIN RATE vs 35% TARGET",
+            "__HUD_ALIGN_SUB__": "VARIANT A · FORWARD SHADOW",
+            "__HUD_SEQ_LABEL__": "M30 / M15 SEQUENCE",
+            "__HUD_SCEN_LABEL__": "NEAR-MISS AUDIT · FUTURE SCENARIO",
+            "__HUD_FINAL_LABEL__": "WAR COUNCIL · SHADOW STATE",
+            "__HUD_BRAND_SUB__": "MORDOR · R8 V2.1 SHADOW WATCH",
+            "__HUD_COUNCIL_TITLE__": "THE SHADOW WATCH",
+            "__HUD_GATE_TITLE__":
+                "VARIANT GATE · SHADOW ONLY — NO DEMO RECORDING",
+        }
+    for placeholder, label in labels.items():
+        html = html.replace(placeholder, label)
     return html
 
 
@@ -943,16 +986,44 @@ def render_nasdaq(cfg):
 
 
 def render_gold(cfg):
+    """Gold Tower: full visual presence, strategy deferred.
+
+    Andy, 13 Dec 2026: the tab existed but looked empty — it was
+    only a banner, one line and a collapsed demo panel, with no
+    scene, chart or glance.  Gold now renders like a tower (scene
+    with gold accent, AT A GLANCE, chart first dropdown, level
+    map, fresh demo record) while staying honest: v2.1 is
+    Nasdaq-only, no gold signals, nothing trades or records.
+    """
     _ensure_persistent_demo_logs()
     _prune_legacy_demo_rows()
     try:
         snapshot = cfg["get_market_snapshot"]()
     except Exception:
         snapshot = None
-    price_data = (snapshot or {}).get("current_price") or {}
+    market_closed = not isinstance(snapshot, dict)
+    if market_closed:
+        snapshot = {"market": cfg["market"], "symbol": cfg["symbol"],
+                    "source": "MARKET CLOSED", "current_price": {},
+                    "Daily": [], "4H": [], "1H": [], "M15": [],
+                    "5M": []}
+    price_data = snapshot.get("current_price") or {}
     current_bid = price_data.get("bid") if isinstance(price_data, dict) \
         else None
+    current_ask = price_data.get("ask") if isinstance(price_data, dict) \
+        else None
+    spread = price_data.get("spread") if isinstance(price_data, dict) \
+        else None
     demo_closed, demo_stats = _demo_closeout(cfg, current_bid)
+
+    # Display-only level map from the same DOL machinery (context
+    # only — gold has no strategy, signals or targets in v2.1).
+    dol_map = None
+    if not market_closed and build_dol_map is not None:
+        try:
+            dol_map = build_dol_map(snapshot)
+        except Exception:
+            dol_map = None
 
     st.markdown(CSS, unsafe_allow_html=True)
     st.markdown(
@@ -967,16 +1038,291 @@ def render_gold(cfg):
         "<div class='city-state-banner city-state-shadow'>"
         "👁️ SHADOW WATCH RUNS ON THE NASDAQ TOWER</div>",
         unsafe_allow_html=True)
+    st.markdown('<div class="city-title">THE VAULT</div>',
+                unsafe_allow_html=True)
     st.markdown(
-        f"**XAU/USD {_fmt(current_bid, 2)}** · gold is deferred in "
-        "v2.1 (direct Andy-vs-James arbitration on Nasdaq first). "
-        "No live gold panels, no fake state — this tab is the honest "
-        "deferred state plus the fresh demo record.")
+        '<div class="city-subtitle">AI TRADING CITY · MORDOR · '
+        'GOLD TOWER · STRATEGY DEFERRED</div>',
+        unsafe_allow_html=True)
+
+    # AT A GLANCE — phone first, consistent with the Nasdaq tab.
+    pd_eq = (dol_map or {}).get("pd_eq") or {}
+    glance = [
+        f"**XAU/USD {_fmt(current_bid, 2)}** · {_session_label()} · "
+        f"Brisbane {_brisbane_now().strftime('%H:%M')} · "
+        f"feed: {snapshot.get('source', '—')}",
+        "Strategy: **DEFERRED** · v2.1 shadow proves itself on "
+        "Nasdaq first · no gold signals, nothing trades",
+    ]
+    if pd_eq.get("available"):
+        glance.append(
+            f"PD-EQ context: **{pd_eq.get('bias')}** "
+            f"(EQ {_fmt(pd_eq.get('pd_eq'), 2)} · PDH "
+            f"{_fmt(pd_eq.get('pdh'), 2)} / PDL "
+            f"{_fmt(pd_eq.get('pdl'), 2)}) · display only")
+    else:
+        glance.append("PD-EQ context: **—** (no prior-day levels yet)")
+    glance.append(
+        f"Demo record: **{demo_stats.get('total', 0)} trades · "
+        f"{demo_stats.get('total_r', 0)}R** · fresh start 12 Dec "
+        "2026, legacy gold history archived")
+    st.markdown("  \n".join(glance))
+    if st.button("↻ Refresh", key="refresh_gold"):
+        st.rerun()
+
+    # 3D Mordor scene, gold accent, honest deferred state.
+    levels = (dol_map or {}).get("levels") or []
+    agents = {
+        "market": {
+            "name": "STRATEGY · DEFERRED",
+            "role": "Gold strategy deferred while v2.1 Nasdaq "
+                    "shadow proves itself",
+            "status": "DEFERRED", "signal": "NEUTRAL",
+            "confidence": "DEFERRED", "confidence_score": 0,
+            "assessment": "No gold signals in v2.1.",
+            "argument": "Andy-vs-James arbitration runs on Nasdaq "
+                        "first; gold follows only on evidence.",
+            "objection": "Deferred is not abandoned — the tower "
+                         "watches price and levels.",
+            "watching": "Nasdaq shadow verdict",
+            "details": ["State: DEFERRED",
+                        "Signals: none — display only"],
+        },
+        "structure": {
+            "name": "LEVEL MAP",
+            "role": "Draw-on-liquidity levels, context only",
+            "status": "MARKED" if dol_map else "OFFLINE",
+            "signal": "NEUTRAL", "confidence_score": 0,
+            "assessment": (dol_map or {}).get("summary")
+                          or "No live map.",
+            "argument": (dol_map or {}).get("summary")
+                        or "No live map.",
+            "objection": "Levels are context, never gold targets "
+                         "while deferred.",
+            "watching": "Asia High/Low · PDH/PD-EQ/PDL · swings",
+            "details": [
+                f"{lv.get('label')}: {_fmt(lv.get('price'), 2)} "
+                f"({lv.get('relation') or ''})"
+                for lv in levels[:10]
+            ] or ["No levels in hand."],
+        },
+        "liquidity": {
+            "name": "DEMO RECORD",
+            "role": "Fresh-start gold demo book",
+            "status": "FRESH", "signal": "NEUTRAL",
+            "confidence_score": 0,
+            "assessment": f"{demo_stats.get('total', 0)} trades · "
+                          f"{demo_stats.get('total_r', 0)}R since "
+                          "12 Dec 2026.",
+            "argument": "Legacy gold history archived, counts "
+                        "nowhere.",
+            "objection": "Nothing records while deferred.",
+            "watching": "Clean slate",
+            "details": [f"Open: {demo_stats.get('open', 0)}",
+                        f"Wins/losses: {demo_stats.get('wins', 0)}/"
+                        f"{demo_stats.get('losses', 0)}"],
+        },
+        "fvg": {
+            "name": "PD-EQ CONTEXT",
+            "role": "Previous-day equilibrium, display only",
+            "status": "MARKED" if pd_eq.get("available")
+                      else "OFFLINE",
+            "signal": "NEUTRAL", "confidence_score": 0,
+            "assessment": f"Bias context: {pd_eq.get('bias') or '—'}",
+            "argument": "Below EQ long context, above EQ short "
+                        "context — logging language only.",
+            "objection": "Context never gates or targets.",
+            "watching": "PDH · PD-EQ · PDL",
+            "details": [f"PDH {_fmt(pd_eq.get('pdh'), 2)}",
+                        f"PD-EQ {_fmt(pd_eq.get('pd_eq'), 2)}",
+                        f"PDL {_fmt(pd_eq.get('pdl'), 2)}"],
+        },
+        "risk": {
+            "name": "RISK · DORMANT",
+            "role": "No gold risk while deferred",
+            "status": "DORMANT", "signal": "NEUTRAL",
+            "confidence_score": 0,
+            "assessment": "City off/on hold; gold deferred.",
+            "argument": "1% risk rules apply when a tower trades; "
+                        "gold does not.",
+            "objection": "No exceptions while deferred.",
+            "watching": "Mordor hold",
+            "details": ["City: OFF / ON HOLD", "Gold: DEFERRED"],
+        },
+        "journal": {
+            "name": "LEGACY CHAPTER",
+            "role": "Archived gold demo history",
+            "status": "ARCHIVED", "signal": "NEUTRAL",
+            "confidence_score": 0,
+            "assessment": "Legacy gold logs archived 12 Dec 2026.",
+            "argument": "Closed chapter; living record is the "
+                        "Nasdaq shadow journal.",
+            "objection": "Archived numbers prove nothing forward.",
+            "watching": "Saturday review",
+            "details": ["Archive: data/archive/"
+                        "legacy-demo-2026-12-12/"],
+        },
+    }
+    city_data = {
+        "market": cfg["market"], "price": current_bid,
+        "bias": _session_label(), "direction": "DEFERRED",
+        "setup_type": "GOLD DEFERRED", "action": "OBSERVE",
+        "four_hour_bias": "DEFERRED",
+        "one_hour_bias": "NASDAQ SHADOW",
+        "fifteen_minute_bias": f"{demo_stats.get('total', 0)} DEMO",
+        "frontend_trade_state": "GOLD DEFERRED — NOTHING TRADES",
+        "live_market": {
+            "connected": not market_closed,
+            "market_closed": market_closed,
+            "bid": current_bid, "ask": current_ask,
+            "spread": spread,
+            "timestamp_utc": snapshot.get("timestamp_utc"),
+            "brisbane_time": _brisbane_now().strftime("%H:%M"),
+            "account_pnl": round(
+                float(demo_stats.get("total_r") or 0), 2),
+            "account_equity": None, "account_currency": "R",
+        },
+        "trend_gate": {
+            "aligned": False, "direction": None,
+            "trend_4h": "DEFERRED", "trend_1h": "NASDAQ SHADOW",
+            "trend_15m": "DISPLAY ONLY",
+            "reason": "Gold strategy deferred in v2.1.",
+        },
+        "reaction_structure": {
+            "M30": {"bias": "LEVELS"},
+            "M15": {"bias": "CONTEXT"},
+        },
+        "look_ahead": {
+            "scenario_count": len(levels),
+            "top_scenario": (
+                {"direction": levels[0].get("label"),
+                 "timeframe": "context"} if levels else {}),
+        },
+        "final_decision": {
+            "decision": "DEFERRED",
+            "reason": "Nasdaq shadow first."},
+        "war_council": {
+            "state": "DEFERRED",
+            "decision": "GOLD DEFERRED",
+            "summary": "The Gold Tower watches price and levels. "
+                       "Nothing trades.",
+            "long_votes": 0, "short_votes": 0,
+            "votes": {k: (v.get("signal") or "NEUTRAL")
+                      for k, v in agents.items()},
+            "confidence": 0,
+            "debate": "Strategy deferred while v2.1 Nasdaq shadow "
+                      "proves itself.",
+            "deliberation": "Gold returns only on forward evidence "
+                            "and Andy's word.",
+            "weighted_long_pct": 0,
+            "weighted_short_pct": 0,
+            "verdict": "OBSERVE",
+            "verdict_state": _session_label(),
+            "verdict_reason": "Gold deferred; Mordor dormant/hold.",
+        },
+        "historical_pattern": {
+            "status": "ARCHIVED",
+            "current_development": "Legacy gold demo history "
+                                   "archived 12 Dec 2026.",
+            "checkpoint": "Fresh start",
+            "continuations": [
+                {"stage": "Gold deferred", "examples": 0,
+                 "relevance": 0,
+                 "pathways": ["judged after Nasdaq shadow"]}
+            ],
+            "observation": "Deferred is not abandoned.",
+        },
+        "trade_study": {"records": 0},
+        "agents": agents,
+    }
+    scene = _scene_html(cfg, city_data)
+    if scene:
+        components.html(scene, height=780, scrolling=False)
+    else:
+        st.caption("3D Mordor scene unavailable — panels below "
+                   "are live.")
+
+    # Trade chart first among the dropdowns, same control as
+    # Nasdaq (scroll zoom / drag pan / double-click reset).
+    with st.expander("OPEN TRADE CHART · XAU/USD CANDLES",
+                     expanded=False):
+        chart_tf = st.selectbox(
+            "Chart timeframe", ["5M", "M15", "1H", "4H"], index=0,
+            key="trade_chart_tf_gold")
+        candles = snapshot.get(chart_tf) or snapshot.get("5M") or []
+        if build_trade_chart is not None and candles:
+            try:
+                pd_levels = [lv for lv in levels
+                             if lv.get("label") in
+                             ("PDH", "PD-EQ", "PDL")
+                             or lv.get("kind") == "OPENING_GAP"]
+                other_levels = [lv for lv in levels
+                                if lv not in pd_levels][:9]
+                chart_levels = [
+                    {"price": lv.get("price"),
+                     "label": lv.get("label"),
+                     "color": ("#e8c15a"
+                               if lv.get("label") == "PD-EQ"
+                               else "#c98a4b"),
+                     "dash": "dash" if lv.get("label") == "PD-EQ"
+                     else "dot"}
+                    for lv in pd_levels + other_levels
+                    if isinstance(lv.get("price"), (int, float))
+                ]
+                figure = build_trade_chart(
+                    candles, demo_stats.get("recent_trades") or [],
+                    "GOLD TOWER · XAU/USD", levels=chart_levels,
+                    uirevision=f"gold-trade-chart-{chart_tf}")
+                if figure is not None:
+                    st.plotly_chart(
+                        figure, use_container_width=True,
+                        config={
+                            "scrollZoom": True,
+                            "doubleClick": "reset",
+                            "displaylogo": False,
+                            "modeBarButtonsToRemove": [
+                                "lasso2d", "select2d"],
+                        })
+                    st.caption(
+                        "Scroll to zoom · drag to pan · "
+                        "double-click to reset · levels are "
+                        "context only while gold is deferred")
+                else:
+                    st.caption("Chart unavailable right now.")
+            except Exception:
+                st.caption("Chart unavailable right now.")
+        else:
+            st.caption("Chart unavailable — market closed or no "
+                       "candles.")
+
+    with st.expander("OPEN LEVEL MAP · KEY LEVELS (CONTEXT ONLY)",
+                     expanded=False):
+        if dol_map and levels:
+            st.caption(dol_map.get("summary") or "")
+            if pd_eq.get("available"):
+                st.caption(
+                    f"PD-EQ {_fmt(pd_eq.get('pd_eq'), 2)} · bias "
+                    f"context {pd_eq.get('bias')} (display only, "
+                    "never a gold target/gate while deferred)")
+            st.dataframe(
+                [{"Level": lv.get("label"),
+                  "Price": lv.get("price"),
+                  "Side": lv.get("side"),
+                  "Relation": lv.get("relation"),
+                  "Distance": _fmt(lv.get("distance"), 2),
+                  "Priority": lv.get("priority"),
+                  "Untapped": lv.get("untapped")}
+                 for lv in levels],
+                use_container_width=True, hide_index=True)
+        else:
+            st.caption("Level map unavailable — market closed or "
+                       "no feed.")
+
+    _render_news()
     _render_demo_fresh(cfg, demo_closed, demo_stats)
     st.caption(
         "Legacy gold demo history is archived under "
         "data/archive/legacy-demo-2026-12-12/ (closed chapter).")
-
 
 def render_journal():
     st.markdown("### 📖 JOURNAL · LEGACY CHAPTER + LIVING SHADOW RECORD")
