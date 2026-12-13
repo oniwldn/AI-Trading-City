@@ -102,6 +102,26 @@ FACTOR_NAMES = {
     "H9": "H9 range budget", "H10": "H10 overnight inventory",
     "H11": "H11 daily trend regime", "H12": "H12 volatility tercile",
     "H13": "H13 ES concordance",
+    "H14": "H14 PD-EQ bias", "H15": "H15 entry model",
+}
+# Journal bucket key -> hypothesis (factor splits display).
+FACTOR_BUCKET_HYPOTHESIS = {
+    "displacement_expansion": "H1", "displacement_body_ratio": "H1",
+    "sweep_to_trigger_candles": "H1", "direction_context": "H2",
+    "ema_reclaim_1h": "H2", "entry_distance_stop_widths": "H3",
+    "stop_width": "H4", "second_sweep": "H5",
+    "session_hour": "H6", "session_phase": "H6",
+    "zone_freshness": "H7", "zone_size_atr15": "H7",
+    "zone_sweep_depth_fraction": "H7", "spread_stop_ratio": "H8",
+    "cost_pass": "H8", "news_proximity": "H8",
+    "target_distance_adr20": "H9", "travelled_adr20": "H9",
+    "range_budget_pass": "H9",
+    "overnight_return_adr20_signed": "H10",
+    "prior_close_location": "H10", "prior_day_type": "H10",
+    "daily_trend_regime": "H11", "volatility_tercile": "H12",
+    "es_concordance": "H13", "es_sweep_reclaim": "H13",
+    "pd_eq_alignment": "H14", "pd_eq_distance_fraction": "H14",
+    "entry_model": "H15",
 }
 
 
@@ -554,6 +574,16 @@ def render_nasdaq(cfg):
         f"Shadow: **ON** · last poll {last_poll} · "
         f"status {(summary or {}).get('poll_status') or '—'}",
     ]
+    pd_eq = (dol_map or {}).get("pd_eq") or {}
+    if pd_eq.get("available"):
+        glance.append(
+            f"PD-EQ bias: **{pd_eq.get('bias')}** "
+            f"(price {'below' if (pd_eq.get('price_minus_pd_eq_points') or 0) < 0 else 'above'} "
+            f"EQ {_fmt(pd_eq.get('pd_eq'), 1)} · PDH "
+            f"{_fmt(pd_eq.get('pdh'), 1)} / PDL "
+            f"{_fmt(pd_eq.get('pdl'), 1)}) · logging only, never gates")
+    else:
+        glance.append("PD-EQ bias: **—** (no prior-day levels yet)")
     for variant in VARIANT_KEYS:
         state = (variant_states.get(variant) or {}).get("state") or "—"
         glance.append(
@@ -609,7 +639,7 @@ def render_nasdaq(cfg):
         "assessment": (dol_map or {}).get("summary") or "No live map.",
         "argument": (dol_map or {}).get("summary") or "No live map.",
         "objection": "Levels are context; sequence confirms.",
-        "watching": "Asia High/Low · PDH/PDL · swings · 1H FVG zones",
+        "watching": "Asia High/Low · PDH/PD-EQ/PDL · swings · 1H FVG zones",
         "details": [
             f"{lv.get('label')}: {_fmt(lv.get('price'), 2)} "
             f"({lv.get('relation') or ''})"
@@ -617,13 +647,13 @@ def render_nasdaq(cfg):
         ] or ["No levels in hand."],
     }
     agents["risk"] = {
-        "name": "FACTOR WATCH H1–H13",
+        "name": "FACTOR WATCH H1–H15",
         "role": "Pre-registered factor hypotheses, logging only",
         "status": "LOGGING", "signal": "NEUTRAL", "confidence_score": 0,
         "assessment": "Factors judge on forward shadow splits.",
-        "argument": "Thirteen hypotheses frozen before shadow data.",
+        "argument": "Fifteen hypotheses frozen before shadow data (H14/H15 added 13 Dec, pre-first-session).",
         "objection": "No factor gates until evidence earns it.",
-        "watching": "Displacement · context · cost · range budget",
+        "watching": "Displacement · PD-EQ bias · failure swing · cost",
         "details": list(FACTOR_NAMES.values()),
     }
     agents["journal"] = {
@@ -704,8 +734,8 @@ def render_nasdaq(cfg):
         },
         "historical_pattern": {
             "status": "PRE-REGISTERED",
-            "current_development": "H1–H13 factor hypotheses frozen "
-                                   "12 Dec 2026, before shadow data.",
+            "current_development": "H1–H15 factor hypotheses frozen "
+                                   "12-13 Dec 2026, before shadow data.",
             "checkpoint": f"Last poll {last_poll}",
             "continuations": [
                 {"stage": name, "examples": 0, "relevance": 0,
@@ -755,10 +785,19 @@ def render_nasdaq(cfg):
         candles = snapshot.get(chart_tf) or snapshot.get("5M") or []
         if build_trade_chart is not None and candles:
             try:
+                all_levels = (dol_map or {}).get("levels") or []
+                pd_levels = [lv for lv in all_levels
+                             if lv.get("label") in
+                             ("PDH", "PD-EQ", "PDL")]
+                other_levels = [lv for lv in all_levels
+                                if lv not in pd_levels][:9]
                 levels = [
                     {"price": lv.get("price"), "label": lv.get("label"),
-                     "color": "#c98a4b", "dash": "dot"}
-                    for lv in ((dol_map or {}).get("levels") or [])[:12]
+                     "color": ("#e8c15a" if lv.get("label") == "PD-EQ"
+                               else "#c98a4b"),
+                     "dash": "dash" if lv.get("label") == "PD-EQ"
+                     else "dot"}
+                    for lv in pd_levels + other_levels
                     if isinstance(lv.get("price"), (int, float))
                 ]
                 figure = build_trade_chart(
@@ -823,6 +862,12 @@ def render_nasdaq(cfg):
     with st.expander("OPEN DOL MAP · DRAW ON LIQUIDITY", expanded=False):
         if dol_map and dol_map.get("levels"):
             st.caption(dol_map.get("summary") or "")
+            _pd = dol_map.get("pd_eq") or {}
+            if _pd.get("available"):
+                st.caption(
+                    f"PD-EQ {_fmt(_pd.get('pd_eq'), 2)} · bias "
+                    f"{_pd.get('bias')} (below EQ = LONG bias, above "
+                    f"= SHORT; H14 logging only, never a target/gate)")
             st.dataframe(
                 [{"Level": lv.get("label"),
                   "Price": lv.get("price"),
@@ -836,9 +881,11 @@ def render_nasdaq(cfg):
         else:
             st.caption("DOL map unavailable — market closed or no feed.")
 
-    with st.expander("OPEN FACTOR SPLITS · H1–H13", expanded=False):
+    with st.expander("OPEN FACTOR SPLITS · H1–H15", expanded=False):
         st.caption(
-            "Pre-registered 12 Dec 2026. Counts only below minimum "
+            "Pre-registered 12 Dec 2026 (H14 PD-EQ + H15 entry "
+            "model added 13 Dec, pre-first-session). Counts only "
+            "below minimum "
             "sample (variant ≥30 closed, buckets ≥15); no factor "
             "gates until forward evidence earns it.")
         shown = False
@@ -854,7 +901,9 @@ def render_nasdaq(cfg):
                 for bucket_name, split in sorted(buckets.items()):
                     closed = split.get("closed") or 0
                     rows.append({
-                        "Factor": FACTOR_NAMES.get(factor, factor),
+                        "Factor": FACTOR_NAMES.get(
+                            FACTOR_BUCKET_HYPOTHESIS.get(factor, factor),
+                            factor) + f" ({factor})",
                         "Bucket": bucket_name,
                         "Closed": closed,
                         "Wins": split.get("wins") or 0,

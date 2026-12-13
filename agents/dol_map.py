@@ -160,8 +160,8 @@ def _previous_day_levels(daily, now):
     levels.append(_level("PDL", "PREV_DAY", "LOW", last_row["low"], 1,
                          source, formed_at=last_row.get("_start")))
     equilibrium = (last_row["high"] + last_row["low"]) / 2.0
-    levels.append(_level("PD EQ", "PREV_DAY", "EQ", equilibrium, 1,
-                         source + " equilibrium (context)",
+    levels.append(_level("PD-EQ", "PREV_DAY", "EQ", equilibrium, 1,
+                         source + " equilibrium PD-EQ bias context (below=LONG bias, above=SHORT; logging only)",
                          formed_at=last_row.get("_start")))
     monday = today - timedelta(days=today.weekday())
     prior_week = [row for day, row in prior
@@ -379,7 +379,35 @@ def build_dol_map(snapshot, now=None, config=DEFAULT_R8V2_CONFIG):
     origins_above.sort(key=lambda lv: (lv["priority"], lv["distance"] or 0))
 
     levels.sort(key=lambda lv: lv["price"])
+    # H14 PD-EQ indicator (13 Dec 2026, logging/display only):
+    # below PD-EQ bias LONG, above bias SHORT.  Never a gate/target.
+    pd_eq = {"available": False, "pdh": None, "pdl": None,
+             "pd_eq": None, "pd_range_points": None,
+             "current_price": price,
+             "price_minus_pd_eq_points": None,
+             "price_minus_pd_eq_fraction_of_pd_range": None,
+             "bias": None}
+    for lv in levels:
+        if lv["label"] == "PDH":
+            pd_eq["pdh"] = lv["price"]
+        elif lv["label"] == "PDL":
+            pd_eq["pdl"] = lv["price"]
+        elif lv["label"] == "PD-EQ":
+            pd_eq["pd_eq"] = lv["price"]
+    if pd_eq["pd_eq"] is not None and price is not None:
+        pd_range = (pd_eq["pdh"] - pd_eq["pdl"]
+                    if pd_eq["pdh"] is not None
+                    and pd_eq["pdl"] is not None else None)
+        pd_eq.update({
+            "available": True, "pd_range_points": pd_range,
+            "price_minus_pd_eq_points": price - pd_eq["pd_eq"],
+            "price_minus_pd_eq_fraction_of_pd_range": (
+                (price - pd_eq["pd_eq"]) / pd_range if pd_range else None),
+            "bias": ("LONG" if price < pd_eq["pd_eq"] else
+                     "SHORT" if price > pd_eq["pd_eq"] else "NEUTRAL"),
+        })
     return {
+        "pd_eq": pd_eq,
         "levels": levels,
         "above": above[: config.display_per_side],
         "below": below[: config.display_per_side],

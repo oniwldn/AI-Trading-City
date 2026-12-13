@@ -52,6 +52,13 @@ def _signal_row(signal, outcome=None):
         "dol_label": signal.get("dol_label"),
         "dol_price": _round(signal.get("dol_price"), 2),
         "labels": list(signal.get("labels") or []),
+        "entry_model": signal.get("entry_model") or (
+            (signal.get("factor_metrics") or {}).get(
+                "entry_model") or {}).get("model"),
+        "pd_eq_bias": signal.get("pd_eq_bias") or (
+            (signal.get("factor_metrics") or {}).get(
+                "pd_eq") or {}).get("bias"),
+        "pd_eq_aligned": signal.get("pd_eq_aligned"),
     }
     if outcome is not None:
         row["outcome_r"] = _round(outcome.get("outcome_r"), 3)

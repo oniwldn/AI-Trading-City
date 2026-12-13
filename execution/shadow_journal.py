@@ -12,6 +12,10 @@ whether price reached the DOL before the stop, tracked past the
 fixed target, so target style can be judged on forward data without
 contaminating the shadow variants.
 
+H14 PD-EQ bias + H15 entry model added 13 Dec 2026 before the
+first in-session poll (logging only, schema v3; Saturday reviews
+report H1-H15).
+
 Default log path is data/shadow_r8v2.jsonl in the repo (gitignored
 runtime state); the evaluator accepts an explicit path so the log
 can live in the goal's hidden_files instead.
@@ -47,6 +51,11 @@ KNOWN_LABELS = (
     "SHORT_MIRROR",
     "BIAS_AGREE",
     "BIAS_AGAINST",
+    # H14/H15 (13 Dec 2026, pre-first-session; logging only).
+    "PD_EQ_ALIGNED",
+    "PD_EQ_AGAINST",
+    "FAILURE_SWING",
+    "RE_SWEEP",
 )
 
 
@@ -361,6 +370,9 @@ def _factor_buckets(signal):
     trend_regime = metrics.get("daily_trend_regime") or {}
     volatility = metrics.get("volatility_regime") or {}
     es = metrics.get("es_concordance") or {}
+    # H14/H15 (13 Dec amendment, schema v3).
+    pd_eq = metrics.get("pd_eq") or {}
+    entry_model = metrics.get("entry_model") or {}
 
     def ranged(value, edges):
         if value is None:
@@ -453,6 +465,20 @@ def _factor_buckets(signal):
             None if es.get("sweep_reclaim_within_30m") is None else
             "RECLAIM" if es.get("sweep_reclaim_within_30m")
             else "NO_RECLAIM"),
+        # H14 PD-EQ bias alignment + distance (frozen 13 Dec).
+        "pd_eq_alignment": (
+            None if pd_eq.get("aligned") is None else
+            "ALIGNED" if pd_eq.get("aligned") else "AGAINST"),
+        "pd_eq_distance_fraction": ranged(
+            (abs(pd_eq["price_minus_pd_eq_fraction_of_pd_range"])
+             if pd_eq.get(
+                 "price_minus_pd_eq_fraction_of_pd_range") is not None
+             else None),
+            [(0.10, "<=0.10"), (0.25, "0.10-0.25"),
+             (float("inf"), ">0.25")]),
+        # H15 entry model (re_sweep == SECOND_SWEEP definition).
+        "entry_model": entry_model.get("model") or signal.get(
+            "entry_model"),
     }
 
 

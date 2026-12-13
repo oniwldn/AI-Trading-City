@@ -412,6 +412,11 @@ class _Engine:
                 sign,
                 entry if entry is not None else self.trigger["close"],
                 stop, target),
+            # H14 PD-EQ bias context on near-misses too (logging
+            # only; added 13 Dec 2026 pre-first-session).
+            "pd_eq": self._pd_eq_context(
+                sign,
+                entry if entry is not None else self.trigger["close"]),
         }
         key = (reason, event["direction"], event["origin_label"],
                round(event["origin_price"] or 0, 2), event["sweep_time"])
@@ -1130,6 +1135,125 @@ class _Engine:
             "es_concordance": ctx["es"],
         }
 
+
+    # -- H14/H15 (13 Dec 2026 amendment, pre-first-session) -------
+    # James Smeaton Asia/London reel (12 Dec): PD-EQ mean-reversion
+    # bias + failure-swing entry model.  Logging only; never gates,
+    # never changes targets (Andy's FVG-resistance-only rule stands;
+    # James targeting the HTF FVG is NOT adopted).
+
+    def _pd_eq_context(self, sign, price):
+        """H14: previous-day equilibrium bias at ``price``.
+
+        PD-EQ = midpoint of PDH/PDL (prior daily candle, Brisbane
+        session day).  Below PD-EQ bias LONG, above bias SHORT.
+        """
+        prior = self._prior_daily() if self.session_day else []
+        out = {
+            "available": bool(prior) and price is not None,
+            "pdh": None, "pdl": None, "pd_eq": None,
+            "pd_range_points": None, "price": price,
+            "price_minus_pd_eq_points": None,
+            "price_minus_pd_eq_fraction_of_pd_range": None,
+            "price_position_in_pd_range_fraction": None,
+            "bias": None, "direction": "LONG" if sign > 0 else "SHORT",
+            "aligned": None,
+        }
+        if not prior or price is None:
+            return out
+        last = prior[-1]
+        pdh, pdl = last["high"], last["low"]
+        pd_eq = (pdh + pdl) / 2.0
+        pd_range = pdh - pdl
+        bias = ("LONG" if price < pd_eq else
+                "SHORT" if price > pd_eq else "NEUTRAL")
+        out.update({
+            "pdh": pdh, "pdl": pdl, "pd_eq": pd_eq,
+            "pd_range_points": pd_range,
+            "price_minus_pd_eq_points": price - pd_eq,
+            "price_minus_pd_eq_fraction_of_pd_range": (
+                (price - pd_eq) / pd_range if pd_range else None),
+            "price_position_in_pd_range_fraction": (
+                (price - pdl) / pd_range if pd_range else None),
+            "bias": bias,
+            "aligned": (bias == out["direction"]
+                        if bias != "NEUTRAL" else None),
+        })
+        return out
+
+    def _entry_model(self, sign, origin, sequence, sweep_history):
+        """H15: classify entry sequence (James's three models).
+
+        re_sweep == existing SECOND_SWEEP definition (completed
+        prior sweep of this origin this session day + retrace away
+        + current sweep); label mapping is one-to-one, SECOND_SWEEP
+        unchanged.  failure_swing: after the sweep candle's adverse
+        extreme and a reclaim close back beyond the origin, price
+        retests >=25% of the reclaim leg back toward that extreme,
+        fails to make a new extreme beyond it, then the trigger
+        displaces again (James: displaced, failed to make a new
+        low/high, displaced again).  Otherwise plain displacement.
+        Priority re_sweep > failure_swing > displacement;
+        co-occurrence is logged.
+        """
+        sweep_index = sequence["sweep_index"]
+        confirmation_index = sequence.get("confirmation_index", self.t)
+        sweep_candle = self.c5[sweep_index]
+        initial_extreme = (sweep_candle["low"] if sign > 0
+                           else sweep_candle["high"])
+        # Reclaim: first close back beyond origin, sweep..trigger-1.
+        reclaim_index = next(
+            (j for j in range(sweep_index, self.t)
+             if sign * self.c5[j]["close"] > sign * origin["price"]),
+            None)
+        reclaim_close = (self.c5[reclaim_index]["close"]
+                         if reclaim_index is not None else None)
+        leg_points = (sign * (reclaim_close - initial_extreme)
+                      if reclaim_close is not None else None)
+        retest = (self.c5[reclaim_index + 1:self.t]
+                  if reclaim_index is not None else [])
+        retest_extreme = None
+        retest_depth = None
+        failed_new_extreme = None
+        if retest:
+            retest_extreme = (
+                min(c["low"] for c in retest) if sign > 0
+                else max(c["high"] for c in retest))
+            retest_depth = sign * (reclaim_close - retest_extreme)
+            failed_new_extreme = sign * (
+                retest_extreme - initial_extreme) >= 0
+        failure_swing = bool(
+            retest and failed_new_extreme and leg_points
+            and leg_points > 0 and retest_depth is not None
+            and retest_depth >= 0.25 * leg_points)
+        re_sweep = bool(
+            sweep_history.get("is_second_or_later_sweep")
+            and (sweep_history.get("retrace_between_sweeps_points")
+                 or 0) > 0)
+        model = ("re_sweep" if re_sweep else
+                 "failure_swing" if failure_swing else "displacement")
+        return {
+            "model": model,
+            "is_failure_swing": failure_swing,
+            "is_re_sweep": re_sweep,
+            "second_sweep_label": re_sweep,
+            "sweep_count_including_current": sweep_history.get(
+                "sweep_count_including_current"),
+            "prior_sweep_event_count": sweep_history.get(
+                "prior_sweep_event_count"),
+            "initial_sweep_extreme": initial_extreme,
+            "confirmation_index": confirmation_index,
+            "reclaim_close": reclaim_close,
+            "reclaim_leg_points": leg_points,
+            "retest_extreme": retest_extreme,
+            "retest_depth_points": retest_depth,
+            "retest_depth_fraction_of_leg": (
+                retest_depth / leg_points
+                if retest_depth is not None and leg_points else None),
+            "failed_new_extreme": failed_new_extreme,
+            "retest_candles": len(retest),
+        }
+
     def _factor_metrics(self, sign, origin, zone, sweep_extreme,
                         sequence, entry, stop, target, width, labels):
         sweep_index = sequence["sweep_index"]
@@ -1202,9 +1326,10 @@ class _Engine:
             before=self.trigger["_start"])
         research = self._research_factors(sign, entry, stop, target)
         return {
-            # v2 (12 Dec amendment): H8-H13 research groups added;
-            # every v1 field unchanged.
-            "schema_version": 2,
+            # v2 (12 Dec): H8-H13.  v3 (13 Dec, pre-first-session):
+            # H14 pd_eq + H15 entry_model added; prior fields
+            # unchanged, signal generation unchanged.
+            "schema_version": 3,
             "labels": list(labels),
             **research,
             "displacement": {
@@ -1293,6 +1418,9 @@ class _Engine:
                     if asia_low is not None and asia_high is not None
                     and asia_high > asia_low else None),
             },
+            "pd_eq": self._pd_eq_context(sign, entry),
+            "entry_model": self._entry_model(
+                sign, origin, sequence, sweep_history),
             "planned": {
                 "planned_rr": (
                     abs(target - entry) / width if width else None),
@@ -1303,7 +1431,7 @@ class _Engine:
         }
 
     def _labels(self, sign, origin, zone, sweep_index, cluster_labels,
-                sweep_extreme):
+                sweep_extreme, sequence=None, entry=None):
         labels = []
         # Second sweep: a completed prior sweep event at this origin
         # in the session day, then price retraced away before the
@@ -1348,6 +1476,20 @@ class _Engine:
             sign, self.trigger["close"])
         if profile and profile.get("favourable_value_position"):
             labels.append("BELOW_VALUE")
+        # H14/H15 labels (logging only, 13 Dec amendment).
+        pd_eq = self._pd_eq_context(
+            sign, entry if entry is not None else self.trigger["close"])
+        if pd_eq.get("aligned") is True:
+            labels.append("PD_EQ_ALIGNED")
+        elif pd_eq.get("aligned") is False:
+            labels.append("PD_EQ_AGAINST")
+        if sequence is not None:
+            model = self._entry_model(
+                sign, origin, sequence, sweep_history)
+            if model["model"] == "failure_swing":
+                labels.append("FAILURE_SWING")
+            elif model["model"] == "re_sweep":
+                labels.append("RE_SWEEP")
         quality = {"SECOND_SWEEP", "HTF_FVG_DEPTH", "ASIA_RANGE"}
         if len(quality & set(labels)) >= 2:
             labels.append("V2_A_PLUS")
@@ -1409,9 +1551,18 @@ class _Engine:
                         entry=entry, stop=stop, target=target)
             return None
         labels = self._labels(sign, origin, zone, sequence["sweep_index"],
-                              cluster_labels, sweep_extreme)
+                              cluster_labels, sweep_extreme,
+                              sequence=sequence, entry=entry)
+        entry_model = self._entry_model(
+            sign, origin, sequence,
+            self._sweep_history(sign, origin["price"],
+                                sequence["sweep_index"]))
+        pd_eq = self._pd_eq_context(sign, entry)
         plan = {
             "variant": self.config.variant,
+            "entry_model": entry_model["model"],
+            "pd_eq_bias": pd_eq.get("bias"),
+            "pd_eq_aligned": pd_eq.get("aligned"),
             "direction": "LONG" if sign > 0 else "SHORT",
             "entry": entry,
             "stop": stop,
@@ -1703,6 +1854,11 @@ def evaluate_r8v2(snapshot, context=None, config=DEFAULT_R8V2_CONFIG):
         "variant": config.variant,
         "dol_map": engine._dol_map,
         "evaluated_at": engine.now.isoformat(),
+        # H14 indicator for dashboard display (logging only).
+        "pd_eq": engine._pd_eq_context(
+            1, engine.current_bid if engine.current_bid is not None
+            else (engine.trigger["close"] if engine.trigger else None)),
+        "entry_model": None,
     }
     if engine.trigger is None or engine.trigger.get("_start") is None \
             or len(engine.c5) < 15:
@@ -1729,6 +1885,7 @@ def evaluate_r8v2(snapshot, context=None, config=DEFAULT_R8V2_CONFIG):
             "origin": {"label": plan["origin_label"],
                        "price": plan["origin_price"]},
             "labels": plan["labels"],
+            "entry_model": plan.get("entry_model"),
             "trade_plan": plan,
             "audit_events": engine.audit,
             "invalid_reason": None,

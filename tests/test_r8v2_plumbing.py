@@ -104,7 +104,7 @@ class DolMapTests(unittest.TestCase):
         self.assertIn("ASIA LOW (SO FAR)", self.labels)
         self.assertIn("PDH", self.labels)
         self.assertIn("PDL", self.labels)
-        self.assertIn("PD EQ", self.labels)
+        self.assertIn("PD-EQ", self.labels)
         asia_high = next(lv for lv in self.dol["levels"]
                          if lv["label"] == "ASIA HIGH (SO FAR)")
         self.assertEqual(asia_high["price"], 110)
