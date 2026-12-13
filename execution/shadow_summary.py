@@ -69,6 +69,16 @@ def _signal_row(signal, outcome=None):
         "premium_discount": (
             (signal.get("factor_metrics") or {}).get(
                 "premium_discount") or {}).get("location"),
+        # Brad sub-fields (13 Dec; display only).
+        "bos_confirmed": (
+            (signal.get("factor_metrics") or {}).get(
+                "bos_confirmation") or {}).get("bos_confirmed"),
+        "zone_fresh": (
+            (signal.get("factor_metrics") or {}).get(
+                "zone") or {}).get("fresh"),
+        "target_classification": (
+            (signal.get("factor_metrics") or {}).get(
+                "stacked_dol") or {}).get("target_classification"),
     }
     if outcome is not None:
         row["outcome_r"] = _round(outcome.get("outcome_r"), 3)

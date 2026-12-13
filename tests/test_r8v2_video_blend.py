@@ -32,7 +32,7 @@ class FactorBlendTests(unittest.TestCase):
         self.assertAlmostEqual(plan["stop"], 26890.0)
         self.assertAlmostEqual(plan["target"], 27120.0)
         metrics = plan["factor_metrics"]
-        self.assertEqual(metrics["schema_version"], 4)
+        self.assertEqual(metrics["schema_version"], 5)
         stacked = metrics["stacked_dol"]
         self.assertGreaterEqual(stacked["stacked_count"], 1)
         self.assertIn("ASIA HIGH", stacked["stacked_labels"])

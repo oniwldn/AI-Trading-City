@@ -772,10 +772,41 @@ class _Engine:
                 (upper - origin["price"]) / size if size else None)
             overlap_depth = upper - origin["price"]
             sweep_depth = sweep_extreme - lower
+        # H7 Brad sub-fields (13 Dec, logging only): fresh vs
+        # mitigated, institutional (zone swept liquidity),
+        # structural backing (zone created BOS), liquidity in
+        # front (resting level beyond far edge within 1x size).
+        fresh = before["touch_excursions"] == 0
+        swept_liquidity = sign * (origin["price"] - sweep_extreme) > 0
+        created_bos = None
+        if formed_at is not None:
+            after = [c for c in self.c5
+                     if c["_start"] >= formed_at
+                     and c["_start"] < sweep_start][:12]
+            far_edge = upper if sign > 0 else lower
+            created_bos = any(
+                sign * (c["close"] - far_edge) > size for c in after)
+        if self._dol_map is None:
+            self._dol_map = build_dol_map(
+                self.snapshot, now=self.now, config=self.config)
+        far_edge = lower if sign > 0 else upper
+        in_front = [
+            lv for lv in (self._dol_map or {}).get("levels") or []
+            if lv.get("kind") in ("SWING", "EQ")
+            and 0 < sign * (far_edge - lv["price"]) <= size]
         return {
             "timeframe": zone.get("timeframe"),
             "lower": lower,
             "upper": upper,
+            "fresh": fresh,
+            "mitigated": not fresh,
+            "prior_touches": before["touch_excursions"],
+            "zone_swept_liquidity": swept_liquidity,
+            "institutional": bool(swept_liquidity),
+            "zone_created_bos": created_bos,
+            "liquidity_in_front": bool(in_front),
+            "liquidity_in_front_labels": sorted(
+                {lv["label"] for lv in in_front}),
             "midpoint": midpoint,
             "size_points": size,
             "size_atr15": size / self.atr15 if self.atr15 else None,
@@ -1257,6 +1288,78 @@ class _Engine:
         }
 
 
+    def _bos_context(self, sign, origin, sequence, sweep_extreme):
+        """H1/H15 Brad sub-field: BOS-confirmed trigger.
+
+        Brad Goh confirmation is structure-based: sweep must
+        produce a V-shaped reaction and a break of structure
+        through the last opposing swing (market shift).  Frozen
+        definitions (13 Dec, logging only, never gates):
+        - v_reaction: reclaim close back beyond origin within
+          3 5M candles after the sweep candle, with no close
+          beyond the sweep extreme in between (no drift).
+        - bos: a close from sweep..trigger beyond the last
+          opposing 5M fractal swing (2-left/2-right) formed
+          before the sweep; fallback = extreme of the 12 5M
+          candles before the sweep.
+        - bos_confirmed = v_reaction AND bos.
+        """
+        sweep_index = sequence["sweep_index"]
+        # Last opposing fractal swing before the sweep.
+        bos_level = None
+        bos_index = None
+        for i in range(sweep_index - 3, 1, -1):
+            window = self.c5[i - 2:i + 3]
+            extreme = (max(c["high"] for c in window) if sign > 0
+                       else min(c["low"] for c in window))
+            price = self.c5[i]["high"] if sign > 0 else self.c5[i]["low"]
+            if price == extreme:
+                bos_level, bos_index = price, i
+                break
+        if bos_level is None and sweep_index > 0:
+            prior = self.c5[max(0, sweep_index - 12):sweep_index]
+            if prior:
+                bos_level = (max(c["high"] for c in prior) if sign > 0
+                             else min(c["low"] for c in prior))
+        reclaim_index = next(
+            (j for j in range(sweep_index, self.t + 1)
+             if sign * self.c5[j]["close"] > sign * origin["price"]),
+            None)
+        drift = any(
+            sign * (self.c5[j]["close"] - sweep_extreme) < 0
+            for j in range(sweep_index + 1, self.t + 1))
+        reclaim_candles = (reclaim_index - sweep_index
+                           if reclaim_index is not None else None)
+        v_reaction = bool(
+            reclaim_candles is not None and reclaim_candles <= 3
+            and not drift)
+        bos_candle = next(
+            (j for j in range(sweep_index, self.t + 1)
+             if bos_level is not None
+             and sign * (self.c5[j]["close"] - bos_level) > 0), None)
+        bos = bos_candle is not None
+        leg_points = sign * (self.trigger["close"] - sweep_extreme)
+        leg_minutes = (
+            self.trigger["_close_time"]
+            - self.c5[sweep_index]["_start"]).total_seconds() / 60.0
+        return {
+            "bos_confirmed": bool(v_reaction and bos),
+            "v_reaction": v_reaction,
+            "bos": bos,
+            "bos_level": bos_level,
+            "bos_timeframe": "5M",
+            "bos_swing_index": bos_index,
+            "bos_candle_index": bos_candle,
+            "bos_close_beyond_points": (
+                sign * (self.c5[bos_candle]["close"] - bos_level)
+                if bos else None),
+            "reclaim_candles_after_sweep": reclaim_candles,
+            "drift_close_beyond_extreme": drift,
+            "reaction_leg_points": leg_points,
+            "reaction_points_per_minute": (
+                leg_points / leg_minutes if leg_minutes else None),
+        }
+
     # -- 13 Dec video blend (James 51-min strategy video) --------
     # H16 stacked-DOL, H17 macro-window, H18 premium/discount.
     # Logging only; warnings abstain, never gates.  James targets
@@ -1381,7 +1484,24 @@ class _Engine:
                           if leg_extreme is not None else None)
         draw_points = (sign * (target - entry)
                        if target is not None else None)
+        # H16 Brad sub-field: external vs internal target.
+        # External = session/prev-day extreme or 1H/4H swing at
+        # the draw; internal = only EQ/HTF-gap/opening-gap/15M
+        # swing (liquidity swept on the way, Brad's warning).
+        external = [lv for lv in near
+                    if lv.get("kind") in ("SESSION", "PREV_DAY")
+                    or (lv.get("kind") == "SWING"
+                        and lv.get("timeframe") in ("1H", "4H"))]
+        external_labels = sorted(
+            {lv["label"] for lv in external}
+            | {label for label in cluster
+               if label.startswith(("ASIA", "LONDON", "NY", "PD",
+                                    "PW", "RTH"))})
         return {
+            "target_classification": (
+                "EXTERNAL" if external_labels else "INTERNAL"),
+            "external_target": bool(external_labels),
+            "external_labels": external_labels,
             "cluster_labels": cluster,
             # Distinct prices stacked (ASIA HIGH vs SO FAR at one
             # price is one level, not two).
@@ -1504,8 +1624,10 @@ class _Engine:
             # v2 (12 Dec): H8-H13.  v3 (13 Dec): H14/H15.
             # v4 (13 Dec video blend, pre-first-session):
             # H16 stacked_dol + H17 macro_window + H18 premium.
+            # v5 (13 Dec Brad sub-fields, pre-first-session):
+            # BOS confirmation, zone grading, external target.
             # A/B signal generation unchanged.
-            "schema_version": 4,
+            "schema_version": 5,
             "labels": list(labels),
             **research,
             "displacement": {
@@ -1597,6 +1719,8 @@ class _Engine:
             "pd_eq": self._pd_eq_context(sign, entry),
             "entry_model": self._entry_model(
                 sign, origin, sequence, sweep_history),
+            "bos_confirmation": self._bos_context(
+                sign, origin, sequence, sweep_extreme),
             "stacked_dol": self._stacked_dol_context(
                 sign, entry, target, sequence, sweep_extreme,
                 sweep_index),
@@ -1685,6 +1809,28 @@ class _Engine:
                 labels.append("DISCOUNT_ENTRY")
         if len(cluster_labels) >= 3:
             labels.append("STACKED_DOL")
+        # Brad sub-field labels (logging only, 13 Dec).
+        if sequence is not None:
+            bos = self._bos_context(
+                sign, origin, sequence, sweep_extreme)
+            if bos["bos_confirmed"]:
+                labels.append("BOS_CONFIRMED")
+        zone_metrics = self._zone_metrics(
+            sign, origin, zone, sweep_index, sweep_extreme)
+        if zone_metrics:
+            labels.append(
+                "FRESH_ZONE" if zone_metrics["fresh"]
+                else "MITIGATED_ZONE")
+            if zone_metrics["institutional"]:
+                labels.append("INSTITUTIONAL_ZONE")
+            if zone_metrics["liquidity_in_front"]:
+                labels.append("LIQUIDITY_IN_FRONT")
+        if any(label.startswith(("ASIA", "LONDON", "NY", "PD",
+                                  "PW", "RTH"))
+               for label in cluster_labels):
+            labels.append("EXTERNAL_TARGET")
+        elif cluster_labels:
+            labels.append("INTERNAL_TARGET")
         quality = {"SECOND_SWEEP", "HTF_FVG_DEPTH", "ASIA_RANGE"}
         if len(quality & set(labels)) >= 2:
             labels.append("V2_A_PLUS")

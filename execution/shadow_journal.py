@@ -406,6 +406,8 @@ def _factor_buckets(signal):
     stacked = metrics.get("stacked_dol") or {}
     macro = metrics.get("macro_window") or {}
     premium = metrics.get("premium_discount") or {}
+    # Brad sub-fields (13 Dec, schema v5; sub-fields, no new factor).
+    bos = metrics.get("bos_confirmation") or {}
 
     def ranged(value, edges):
         if value is None:
@@ -531,6 +533,31 @@ def _factor_buckets(signal):
             "MACRO" if macro.get("in_macro_window") else "NON_MACRO"),
         # H18 premium/discount location.
         "premium_discount": premium.get("location"),
+        # Brad sub-fields: H1/H15 BOS, H7 zone grade, H16 target.
+        "bos_confirmed": (
+            None if bos.get("bos_confirmed") is None else
+            "BOS_CONFIRMED" if bos.get("bos_confirmed")
+            else "UNCONFIRMED"),
+        "v_reaction": (
+            None if bos.get("v_reaction") is None else
+            "V_REACTION" if bos.get("v_reaction") else "NO_V"),
+        "zone_grade": (
+            None if zone.get("fresh") is None else
+            "FRESH" if zone.get("fresh") else "MITIGATED"),
+        "zone_institutional": (
+            None if zone.get("institutional") is None else
+            "INSTITUTIONAL" if zone.get("institutional")
+            else "STANDARD"),
+        "zone_created_bos": (
+            None if zone.get("zone_created_bos") is None else
+            "CREATED_BOS" if zone.get("zone_created_bos")
+            else "NO_BOS"),
+        "liquidity_in_front": (
+            None if zone.get("liquidity_in_front") is None else
+            "IN_FRONT" if zone.get("liquidity_in_front")
+            else "CLEAR"),
+        "target_classification": stacked.get(
+            "target_classification"),
     }
 
 

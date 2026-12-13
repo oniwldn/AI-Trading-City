@@ -129,6 +129,10 @@ FACTOR_BUCKET_HYPOTHESIS = {
     "retracement_to_draw_ratio": "H16",
     "macro_window": "H17", "in_macro_window": "H17",
     "premium_discount": "H18",
+    "bos_confirmed": "H1", "v_reaction": "H1",
+    "zone_grade": "H7", "zone_institutional": "H7",
+    "zone_created_bos": "H7", "liquidity_in_front": "H7",
+    "target_classification": "H16",
 }
 
 
