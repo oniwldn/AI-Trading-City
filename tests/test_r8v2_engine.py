@@ -16,7 +16,8 @@ from zoneinfo import ZoneInfo
 from agents.r8v2_config import VARIANTS
 from agents.r8v2_engine import evaluate_r8v2
 from execution import shadow_journal
-from execution.shadow_evaluator import ShadowEvaluator, read_shadow_state
+from execution.shadow_evaluator import (
+    ShadowEvaluator, in_session, read_shadow_state)
 
 BRISBANE = ZoneInfo("Australia/Brisbane")
 MONDAY = datetime(2026, 12, 14, tzinfo=BRISBANE)
@@ -193,7 +194,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now},
             config=VARIANTS["V2.1-A"])["trade_plan"]
         metrics = plan["factor_metrics"]
-        self.assertEqual(metrics["schema_version"], 10)
+        self.assertEqual(metrics["schema_version"], 11)
         trigger = metrics["displacement"]["trigger"]
         self.assertAlmostEqual(trigger["body_ratio"], 15 / 52)
         self.assertIsNotNone(trigger["expansion_multiple"])
@@ -277,7 +278,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNotNone(result["trade_plan"])
         self.assertEqual(result["trade_plan"]["phase"],
-                         "phase2-continuation-2026-12-14")
+                         "phase2-continuation-2026-12-14+ny-a-plus")
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertNotIn("LONDON_WOULD_BE", reasons)
 
@@ -291,7 +292,65 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("OUT_OF_SESSION", reasons)
         for event in result["audit_events"]:
             self.assertEqual(event["phase"],
-                             "phase2-continuation-2026-12-14")
+                             "phase2-continuation-2026-12-14+ny-a-plus")
+
+    def _shifted_to_ny(self, snap, now, hours=15):
+        """Move only the sweep/trigger sequence to Tue 01:05
+        Brisbane (NY); Monday Asia/London history stays put so
+        Asia High/Low origins are the real Monday levels."""
+        out = dict(snap)
+        def shifted(rows):
+            return [candle(datetime.fromisoformat(c["time"])
+                           + timedelta(hours=hours),
+                           c["open"], c["high"], c["low"], c["close"])
+                    for c in rows]
+        out["5M"] = snap["5M"][:-3] + shifted(snap["5M"][-3:])
+        out["1M"] = shifted(snap["1M"])
+        return out, now + timedelta(hours=hours)
+
+    def test_ny_a_plus_entry(self):
+        # NY A+ (Andy 14 Dec 23:56): zone present + RR>=2.5 = A+.
+        snap, now = scenario(with_zone=True)
+        snap, now = self._shifted_to_ny(snap, now)
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-A"])
+        plan = result["trade_plan"]
+        self.assertIsNotNone(plan, result["audit_events"])
+        self.assertIn("NY_A_PLUS", plan["labels"])
+        self.assertTrue(plan["ny_a_plus"]["is_a_plus"])
+        self.assertGreaterEqual(plan["ny_a_plus"]["score"], 2)
+        self.assertTrue(
+            plan["ny_a_plus"]["criteria"]["origin_zone_present"])
+        self.assertTrue(
+            plan["ny_a_plus"]["criteria"]["planned_rr_ge_2_5"])
+
+    def test_ny_not_a_plus_audited_no_signal(self):
+        # No origin zone: at most RR criterion -> NY_NOT_A_PLUS.
+        snap, now = scenario(with_zone=False)
+        snap, now = self._shifted_to_ny(snap, now)
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-A"])
+        self.assertIsNone(result["trade_plan"])
+        events = [e for e in result["audit_events"]
+                  if e["reason"] == "NY_NOT_A_PLUS"]
+        self.assertTrue(events, result["audit_events"])
+        self.assertFalse(events[0]["ny_a_plus"]["is_a_plus"])
+        self.assertIn("criteria", events[0]["ny_a_plus"])
+
+    def test_ny_settle_and_polling_window(self):
+        # 00:30-00:45 settle: no entries; polling covers NY window.
+        snap, now = scenario(with_zone=True)
+        snap, now = self._shifted_to_ny(snap, now, hours=14.5)
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-A"])
+        self.assertIsNone(result["trade_plan"])
+        tue_1am = datetime(2026, 12, 15, 1, 0, tzinfo=BRISBANE)
+        mon_1am = datetime(2026, 12, 14, 1, 0, tzinfo=BRISBANE)
+        sat_1am = datetime(2026, 12, 19, 1, 0, tzinfo=BRISBANE)
+        self.assertTrue(in_session(tue_1am))
+        self.assertTrue(in_session(sat_1am))
+        self.assertFalse(in_session(mon_1am))
+
 
     def test_short_mirror_higher_bar(self):
         snap, now = scenario()
@@ -370,7 +429,7 @@ class JournalManagementTests(unittest.TestCase):
                 {**plan, "tower": "nasdaq"}, log, now=now)
             self.assertTrue(created)
             self.assertEqual(
-                record["factor_metrics"]["schema_version"], 10)
+                record["factor_metrics"]["schema_version"], 11)
             shadow_journal.log_outcome({
                 "signal_id": record["signal_id"],
                 "variant": "V2.1-A", "tower": "nasdaq",

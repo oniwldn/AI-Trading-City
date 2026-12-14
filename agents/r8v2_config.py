@@ -40,6 +40,9 @@ distance.  Target = NEXT key level only (Asia/PD/PW H/L),
 max 1/day, FVG never a target; zone/retest logged only.
 C unchanged (now a closer cousin: same retrace entry, fixed
 1:1, sweep-optional path).
+NY A+ (Andy 14 Dec 23:56): A/B/B2 may also enter in New York
+00:45-07:00 Brisbane, but ONLY A+ setups (see config dials);
+non-A+ NY setups audit as NY_NOT_A_PLUS.  C unchanged.
 Records from this phase carry SHADOW_PHASE so the Saturday review
 can split pre/post change; earlier journal records are untouched
 and carry no phase field (phase 1 = Asia-only).
@@ -52,7 +55,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus"
 
 
 @dataclass(frozen=True)
@@ -114,6 +117,14 @@ class R8V2Config:
     # Phase 2 (14 Dec 2026, Andy): London entries for A/B/B2 too.
     london_entry_start: tuple = (18, 0)    # London open
     london_entry_end: tuple = (0, 30)      # London entries end
+    # NY A+ only (Andy, 14 Dec 2026 23:56): entries 00:45-07:00
+    # Brisbane (15m settle after 00:30 NY open) ONLY if A+ setup:
+    # all normal gates PLUS >=2 of second sweep, stacked DOL>=3,
+    # BOS-confirmed, planned RR>=2.5, origin zone present.
+    ny_entry_start: tuple = (0, 45)
+    ny_entry_end: tuple = (7, 0)
+    ny_a_plus_min_criteria: int = 2
+    ny_a_plus_min_rr: float = 2.5
     comparator_asia_end: tuple = (17, 45)
     comparator_london_start: tuple = (18, 15)
     comparator_london_end: tuple = (0, 15)

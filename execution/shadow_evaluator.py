@@ -76,13 +76,17 @@ def read_hold_state(state_file=DEFAULT_STATE_FILE, city_state_file=None):
 
 
 def in_session(now):
-    """Asia + London hours, weekdays, Brisbane (phase 2: A/B/B2
-    and comparator entries both need the evening poll)."""
+    """Asia + London + NY A+ hours, Brisbane (phase 2 + NY A+,
+    Andy 14 Dec 23:56): poll Mon-Fri from 09:00, through London
+    and the NY A+ window to 07:00 Tue-Sat mornings.  Sweep flags
+    in NY are logged by the engine during these polls."""
     local = now.astimezone(BRISBANE)
-    if local.weekday() >= 5:
-        return False
     t = local.time()
-    return dtime(9, 0) <= t or t < dtime(0, 30)
+    if local.weekday() < 5 and t >= dtime(9, 0):
+        return True
+    # Overnight: London tail + NY A+ window (Tue-Sat mornings;
+    # Mon early is Sunday in NY, market closed).
+    return local.weekday() in (1, 2, 3, 4, 5) and t < dtime(7, 0)
 
 
 def guards_for_variant(rows, variant, now):

@@ -407,7 +407,7 @@ class _Engine:
 
     def _audit(self, reason, sign, origin=None, sweep=None, detail=None,
                planned_rr=None, entry=None, stop=None, target=None,
-               trigger_time=None):
+               trigger_time=None, ny_a_plus=None):
         event = {
             "phase": SHADOW_PHASE,
             "variant": self.config.variant,
@@ -433,6 +433,8 @@ class _Engine:
                 entry if entry is not None else self.trigger["close"]),
             # H17 macro timing on near-misses too (13 Dec blend).
             "macro_window": self._macro_context(),
+            # NY A+ criteria block (Andy 14 Dec 23:56); None outside NY.
+            "ny_a_plus": ny_a_plus,
         }
         key = (reason, event["direction"], event["origin_label"],
                round(event["origin_price"] or 0, 2), event["sweep_time"])
@@ -995,6 +997,8 @@ class _Engine:
             phase = "ASIA"
         elif local.time() >= dtime(18, 0) or local.time() < dtime(0, 30):
             phase = "LONDON"
+        elif local.time() < dtime(7, 0):
+            phase = "NEW_YORK"
         else:
             phase = "OTHER"
 
@@ -1613,6 +1617,8 @@ class _Engine:
             phase = "ASIA"
         elif local.time() >= dtime(18, 0) or local.time() < dtime(0, 30):
             phase = "LONDON"
+        elif local.time() < dtime(7, 0):
+            phase = "NEW_YORK"
         else:
             phase = "OTHER"
         entry_distance = sign * (entry - origin["price"])
@@ -1647,7 +1653,9 @@ class _Engine:
             # v9 (14 Dec phase 2, Andy 21:37): 1m retrace entry.
             # v10 (14 Dec phase 2, Andy 21:42): stop sweep peak
             # +15, target next key level only, 2.0R both ways.
-            "schema_version": 10,
+            # v11 (14 Dec, Andy 23:56): NY A+-only entries;
+            # ny_a_plus criteria block on plans/audits.
+            "schema_version": 11,
             "labels": list(labels),
             **research,
             "displacement": {
@@ -1859,24 +1867,70 @@ class _Engine:
             labels.append("V2_A_PLUS")
         return labels
 
+    def _in_ny_window(self, local):
+        """NY A+ entry window 00:45-07:00 Brisbane, Tue-Sat mornings
+        (Mon 00:45 Brisbane is Sunday in NY, market closed)."""
+        cfg = self.config
+        return local.weekday() in (1, 2, 3, 4, 5) and \
+            dtime(*cfg.ny_entry_start) <= local.time() \
+            < dtime(*cfg.ny_entry_end)
+
+    def _ny_a_plus(self, sign, origin, zone, sequence, sweep_extreme,
+                   entry, target, planned_rr, labels):
+        """A+ score for NY entries (Andy 14 Dec 23:56): all normal
+        gates (already passed) PLUS >=2 of (a) second sweep,
+        (b) stacked DOL>=3 at target, (c) BOS-confirmed trigger,
+        (d) planned RR>=2.5, (e) origin zone present.  Each
+        criterion logged."""
+        stacked = self._stacked_dol_context(
+            sign, entry, target, sequence, sweep_extreme,
+            sequence["sweep_index"])
+        bos = self._bos_context(sign, origin, sequence, sweep_extreme)
+        criteria = {
+            "second_sweep": "SECOND_SWEEP" in labels,
+            "stacked_dol_ge3": (stacked.get("stacked_count") or 0) >= 3,
+            "bos_confirmed": bool(bos.get("bos_confirmed")),
+            "planned_rr_ge_2_5": bool(
+                planned_rr is not None
+                and planned_rr >= self.config.ny_a_plus_min_rr),
+            "origin_zone_present": zone is not None,
+        }
+        score = sum(criteria.values())
+        return {
+            "criteria": criteria,
+            "score": score,
+            "min_criteria": self.config.ny_a_plus_min_criteria,
+            "is_a_plus": score >= self.config.ny_a_plus_min_criteria,
+            "stacked_count": stacked.get("stacked_count"),
+            "planned_rr": planned_rr,
+        }
+
     def _session_gate(self, sign, origin, sweep, when=None):
-        """None if entries allowed at trigger time, else reason."""
+        """None if entries allowed at trigger time, else reason.
+        "NY_A_PLUS" means NY window: caller must pass A+ check."""
         local = when.astimezone(BRISBANE) if when else self.trigger_local
+        cfg = self.config
+        if cfg.kind == "ANDY":
+            # Phase 2 (Andy, 14 Dec 2026): Asia AND London entries,
+            # plus NY A+-only (23:56).  Asia 09:15-17:00, settle
+            # gap 17:00-18:00, London 18:00-00:30, NY settle
+            # 00:30-00:45, NY A+ 00:45-07:00 (all Brisbane).
+            if local.weekday() < 5 and \
+                    dtime(*cfg.asia_entry_start) <= local.time() \
+                    < dtime(*cfg.asia_entry_end):
+                return None
+            if (local.weekday() < 5 and local.time()
+                    >= dtime(*cfg.london_entry_start)) or \
+                    (local.weekday() in (1, 2, 3, 4, 5)
+                     and local.time() < dtime(*cfg.london_entry_end)):
+                return None
+            if self._in_ny_window(local):
+                return "NY_A_PLUS"
+            return "OUT_OF_SESSION"
         if local.weekday() >= 5 and not (
                 local.weekday() == 5 and local.time() < dtime(0, 30)):
             return "OUT_OF_SESSION"
         t = local.time()
-        cfg = self.config
-        if cfg.kind == "ANDY":
-            # Phase 2 (Andy, 14 Dec 2026): Asia AND London entries.
-            # Asia 09:15-17:00, settle gap 17:00-18:00, London
-            # 18:00-00:30 (all Brisbane, trigger close time).
-            if dtime(*cfg.asia_entry_start) <= t < dtime(*cfg.asia_entry_end):
-                return None
-            if t >= dtime(*cfg.london_entry_start) \
-                    or t < dtime(*cfg.london_entry_end):
-                return None
-            return "OUT_OF_SESSION"
         if dtime(*cfg.asia_entry_start) <= t < dtime(*cfg.comparator_asia_end):
             return None
         if t >= dtime(*cfg.comparator_london_start) \
@@ -1893,7 +1947,27 @@ class _Engine:
         planned_rr = abs(target - entry) / width if width else None
         gate = self._session_gate(sign, origin, sweep,
                                   when=trigger_close_time)
-        if gate:
+        ny_a_plus = None
+        if gate == "NY_A_PLUS":
+            # NY entries only if A+ (Andy 14 Dec 23:56); all other
+            # gates below still apply.  Non-A+ audits, no signal.
+            labels_pre = self._labels(
+                sign, origin, zone, sequence["sweep_index"],
+                cluster_labels, sweep_extreme,
+                sequence=sequence, entry=entry)
+            ny_a_plus = self._ny_a_plus(
+                sign, origin, zone, sequence, sweep_extreme,
+                entry, target, planned_rr, labels_pre)
+            if not ny_a_plus["is_a_plus"]:
+                self._audit(
+                    "NY_NOT_A_PLUS", sign, origin, sweep,
+                    detail=(f"A+ score {ny_a_plus['score']}/"
+                            f"{ny_a_plus['min_criteria']} criteria "
+                            f"{ny_a_plus['criteria']}"),
+                    planned_rr=planned_rr, entry=entry, stop=stop,
+                    target=target, ny_a_plus=ny_a_plus)
+                return None
+        elif gate:
             self._audit(gate, sign, origin, sweep, planned_rr=planned_rr,
                         entry=entry, stop=stop, target=target)
             return None
@@ -1928,6 +2002,8 @@ class _Engine:
         labels = self._labels(sign, origin, zone, sequence["sweep_index"],
                               cluster_labels, sweep_extreme,
                               sequence=sequence, entry=entry)
+        if ny_a_plus:
+            labels = labels + ["NY_A_PLUS"]
         entry_model = self._entry_model(
             sign, origin, sequence,
             self._sweep_history(sign, origin["price"],
@@ -1960,6 +2036,8 @@ class _Engine:
             if self.config.partial_fraction else None,
             "be_after_r": self.config.be_after_r
             if self.config.partial_fraction else None,
+            "ny_a_plus": ny_a_plus,
+            "session": "NEW_YORK" if ny_a_plus else None,
             "sequence_audit": sequence,
             "factor_metrics": self._factor_metrics(
                 sign, origin, zone, sweep_extreme, sequence,

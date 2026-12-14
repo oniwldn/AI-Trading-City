@@ -392,13 +392,17 @@ def _brisbane_now():
 
 def _session_label(now=None):
     now = now or _brisbane_now()
+    hour = now.hour + now.minute / 60
+    if now.weekday() < 5 and 9 <= hour < 18:
+        return "ASIA — ENTRIES WATCHED"
+    if now.weekday() < 5 and hour >= 18:
+        return "LONDON — ENTRIES WATCHED"
+    if now.weekday() in (1, 2, 3, 4, 5) and hour < 0.5:
+        return "LONDON — ENTRIES WATCHED"
+    if now.weekday() in (1, 2, 3, 4, 5) and 0.75 <= hour < 7:
+        return "NEW YORK — A+ SETUPS ONLY"
     if now.weekday() >= 5:
         return "WEEKEND — SHADOW IDLE"
-    hour = now.hour + now.minute / 60
-    if 9 <= hour < 18:
-        return "ASIA — ENTRIES WATCHED"
-    if hour >= 18 or hour < 0.5:
-        return "LONDON — ENTRIES WATCHED"
     return "OVERNIGHT — SHADOW IDLE"
 
 
