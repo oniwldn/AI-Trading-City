@@ -63,7 +63,7 @@ class ResearchFactorTests(unittest.TestCase):
             news_source="feed", news_stale=False)
         self.assertIsNotNone(plan)
         metrics = plan["factor_metrics"]
-        self.assertEqual(metrics["schema_version"], 6)
+        self.assertEqual(metrics["schema_version"], 8)
         for group in ("cost_news", "range_budget",
                       "overnight_inventory", "daily_trend_regime",
                       "volatility_regime", "es_concordance"):
@@ -128,7 +128,9 @@ class ResearchFactorTests(unittest.TestCase):
         snap2["Daily"] = snap["Daily"]
         snap2["spx500_5m"] = snap["spx500_5m"]
         result = evaluate_r8v2(
-            snap2, context={"now": now}, config=VARIANTS["V2.1-A"])
+            snap2, context={"now": now,
+                            "guards": {"open_signal": True}},
+            config=VARIANTS["V2.1-A"])
         self.assertIsNone(result["trade_plan"])
         self.assertTrue(result["audit_events"])
         for event in result["audit_events"]:

@@ -41,7 +41,7 @@ class PdEqTests(unittest.TestCase):
         self.assertEqual(plan["pd_eq_bias"], "LONG")
         self.assertTrue(plan["pd_eq_aligned"])
         self.assertIn("PD_EQ_ALIGNED", plan["labels"])
-        self.assertEqual(plan["factor_metrics"]["schema_version"], 6)
+        self.assertEqual(plan["factor_metrics"]["schema_version"], 8)
         # Indicator on the evaluation result for the dashboard.
         self.assertEqual(result["pd_eq"]["bias"], "LONG")
 
@@ -59,7 +59,7 @@ class PdEqTests(unittest.TestCase):
         self.assertFalse(pd_eq["aligned"])
         self.assertIn("PD_EQ_AGAINST", plan["labels"])
         # Entry/stop/target unchanged by the logging addition.
-        self.assertAlmostEqual(plan["entry"], 26955.1)
+        self.assertAlmostEqual(plan["entry"], 26960.1)
         self.assertAlmostEqual(plan["stop"], 26890.0)
         self.assertAlmostEqual(plan["target"], 27120.0)
 

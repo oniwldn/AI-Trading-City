@@ -14,15 +14,15 @@ Variants (agents.r8v2_config.VARIANTS, pre-registered, never pooled):
           stop beyond sweep extreme, fixed 1:1, DOL >=1.2R beyond,
           Asia+London, direction-agnostic.
 
-Andy sequence (long primary, short higher-bar mirror):
-  origin (Asia Low / PDL / NYAM / NYPM / RTH Low) overlapped by an
-  unfilled 1H FVG zone (phase 2: or 15M FVG, 1H preferred) -> 5M sweep-through into the zone closing
-  back beyond the origin -> 5M displacement confirmation within
-  12 candles -> first displacement trigger closing beyond the zone
-  midpoint, entry <=60pts from origin -> tight stop beyond sweep
-  extreme (15pt floor / 80pt cap) -> target nearest edge of the
-  opposing DOL cluster (Asia High / PDH / PWH / untapped swing),
-  minimum planned RR 2.0R (short mirror 3.0R, max 1/day).
+Andy sequence (long primary, short higher-bar mirror; phase 2
+continuation model, Andy 14 Dec 2026 21:32):
+  sweep of a key level (Asia H/L, PDH/PDL, NYAM/NYPM, session
+  H/L) flagged + reclaimed -> enter at the sweep on the
+  reversal/continuation candle (first 5M displacement close
+  back beyond the swept level) -> stop beyond sweep extreme
+  (15pt floor / 80pt cap) -> target nearest edge of the opposing
+  DOL cluster, minimum planned RR 2.0R (short mirror 3.0R, max
+  1/day).  Origin-zone presence logged only; FVG never target.
   Entries Asia 09:15-17:00 + London 18:00-00:30 Brisbane
   (phase 2, Andy 14 Dec 2026; was Asia-only with London audit).  Caps/cooldown/no-flip/news sit-out per
   design; guards arrive via context (journal-derived in shadow).
@@ -404,7 +404,8 @@ class _Engine:
     # -- shared helpers ----------------------------------------------
 
     def _audit(self, reason, sign, origin=None, sweep=None, detail=None,
-               planned_rr=None, entry=None, stop=None, target=None):
+               planned_rr=None, entry=None, stop=None, target=None,
+               trigger_time=None):
         event = {
             "phase": SHADOW_PHASE,
             "variant": self.config.variant,
@@ -413,7 +414,7 @@ class _Engine:
             "origin_label": (origin or {}).get("label"),
             "origin_price": (origin or {}).get("price"),
             "sweep_time": sweep["_start"].isoformat() if sweep else None,
-            "trigger_time": self.trigger["_close_time"].isoformat(),
+            "trigger_time": trigger_time or self.trigger["_close_time"].isoformat(),
             "planned_rr": planned_rr,
             "detail": detail,
             # H8-H13 research context on near-misses too (logging
@@ -1638,9 +1639,12 @@ class _Engine:
             # H16 stacked_dol + H17 macro_window + H18 premium.
             # v5 (13 Dec Brad sub-fields, pre-first-session):
             # BOS confirmation, zone grading, external target.
-            # v6 (14 Dec phase 2, Andy): A/B/B2 London entries
-            # added; phase marker on signal/audit records.
-            "schema_version": 6,
+            # v6 (14 Dec phase 2, Andy): A/B/B2 London entries.
+            # v7 (14 Dec phase 2, Andy 21:32): continuation entry.
+            # v8 (14 Dec phase 2, Andy 21:34): entry AT the sweep
+            # on the reversal/displacement candle, no retracement
+            # gate; retest depth logged on outcome.
+            "schema_version": 8,
             "labels": list(labels),
             **research,
             "displacement": {
@@ -1709,6 +1713,8 @@ class _Engine:
             "zone": self._zone_metrics(
                 sign, origin, zone or sequence.get("zone"),
                 sweep_index, sweep_extreme),
+            "origin_zone_grade": sequence.get("origin_zone_grade"),
+            "origin_zone": sequence.get("origin_zone"),
             "range_context": {
                 "opening_range_low": or_low,
                 "opening_range_high": or_high,
@@ -1831,9 +1837,7 @@ class _Engine:
         zone_metrics = self._zone_metrics(
             sign, origin, zone, sweep_index, sweep_extreme)
         if zone_metrics:
-            labels.append(
-                "ZONE_1H" if zone_metrics.get("zone_grade") == "1H"
-                else "ZONE_15M")
+            labels.append(f"ZONE_{zone_metrics.get('zone_grade')}")
             labels.append(
                 "FRESH_ZONE" if zone_metrics["fresh"]
                 else "MITIGATED_ZONE")
@@ -1956,11 +1960,27 @@ class _Engine:
     # -- Andy variants (A/B) ------------------------------------------
 
     def evaluate_andy(self, sign):
+        """Phase 2 sweep-reversal continuation (Andy, 14 Dec 2026).
+
+        Sweep of a key level flagged + reclaimed -> enter AT THE
+        SWEEP on the reversal/continuation candle: the first 5M
+        displacement candle closing back beyond the swept level
+        in the trade direction (within 12 candles of the sweep),
+        entry at its close.  No retracement-into-FVG requirement
+        (Andy 21:34: the retrace just retests entry); post-entry
+        retest depth / MAE is logged on the outcome instead.
+        Stop beyond sweep extreme (15pt floor / 80pt cap), target
+        nearest opposing DOL cluster edge, 2.0R floor (short
+        mirror 3.0R, max 1/day); FVG never a target; origin-zone
+        presence logged as H7 grade only.  Asia + London entries.
+        """
         cfg = self.config
         t = self.t
         if not self._disp_at(t, sign):
+            # Still flag sweeps so the alert/journal record lands
+            # even when the trigger candle is not displacement.
+            self._flag_sweeps(sign)
             return None
-        trigger_close_o = sign * self.trigger["close"]
         entry = _f(self.trigger.get("ask_close")) if sign > 0 \
             else _f(self.trigger.get("bid_close"))
         if entry is None:
@@ -1973,49 +1993,29 @@ class _Engine:
             for origin in self.origins(sign, sweep["_start"]):
                 origin_o = sign * origin["price"]
                 if sign * sweep_extreme >= origin_o:
-                    continue  # no sweep-through this origin
-                # Close back beyond origin same or next candle.
+                    continue
                 close_back = sign * sweep["close"] > origin_o or (
                     i + 1 <= t and sign * self.c5[i + 1]["close"] > origin_o)
                 if not close_back:
                     continue
-                # Displacement confirmation within 12 candles, and the
-                # trigger is the first displacement beyond the zone
-                # midpoint (checked once the zone is known).
+                self._audit(
+                    "SWEEP_FLAGGED", sign, origin, sweep,
+                    detail="key level swept and reclaimed; watching "
+                           "for reversal/continuation entry",
+                    trigger_time=sweep["_start"].isoformat())
+                # Entry candle = first displacement close back
+                # beyond the swept level; trigger must be it.
                 confirmation_index = next(
                     (d for d in range(
                         i, min(i + cfg.displacement_window_candles, t) + 1)
                      if self._disp_at(d, sign)
                      and sign * self.c5[d]["close"] > origin_o),
                     None)
-                if confirmation_index is None:
+                if confirmation_index != t:
                     continue
-                zone = self.zone_entry(sign, origin["price"], sweep["_start"])
-                if zone is None:
-                    self._audit("NO_FVG_ZONE", sign, origin, sweep)
-                    continue
-                zone_low_o = sign * (zone["lower"] if sign > 0
-                                     else zone["upper"])
-                # Close through origin + far edge invalidates.
-                if any(sign * self.c5[j]["close"] < zone_low_o
-                       for j in range(i, t + 1)):
-                    self._audit("ZONE_FAILED", sign, origin, sweep)
-                    continue
-                midpoint_o = sign * zone["midpoint"]
-                if trigger_close_o <= midpoint_o or trigger_close_o <= origin_o:
-                    continue  # trigger not beyond midpoint/origin yet
-                if any(self._disp_at(d, sign)
-                       and sign * self.c5[d]["close"] > midpoint_o
-                       for d in range(i, t)):
-                    continue  # already triggered on an earlier candle
-                if sign * (entry - origin["price"]) \
-                        > cfg.entry_max_distance_points:
-                    self._audit("ENTRY_TOO_FAR", sign, origin, sweep)
-                    continue
-                extreme = min(
-                    (self.c5[j]["low"] if sign > 0 else self.c5[j]["high"])
-                    for j in range(i, t + 1)) if sign > 0 else max(
-                    self.c5[j]["high"] for j in range(i, t + 1))
+                extreme = (min(self.c5[j]["low"] for j in range(i, t + 1))
+                           if sign > 0 else
+                           max(self.c5[j]["high"] for j in range(i, t + 1)))
                 buffer = max(cfg.stop_buffer_min_points,
                              cfg.stop_buffer_spread_multiple * self.spread)
                 stop = extreme - sign * buffer
@@ -2040,6 +2040,8 @@ class _Engine:
                         "RR_FLOOR" if sign > 0 else "SHORT_RR_BAR",
                         sign, origin, sweep, planned_rr=planned_rr)
                     continue
+                origin_zone = self.zone_entry(
+                    sign, origin["price"], sweep["_start"])
                 sequence = {
                     "sweep_index": i,
                     "sweep_time": sweep["_start"].isoformat(),
@@ -2049,21 +2051,50 @@ class _Engine:
                         "_start"].isoformat(),
                     "origin_label": origin["label"],
                     "origin_price": origin["price"],
-                    "zone": zone,
+                    "zone": origin_zone,
+                    "origin_zone": origin_zone,
+                    "origin_zone_grade": (
+                        origin_zone["grade"] if origin_zone else "NONE"),
+                    "entry_model_kind": "SWEEP_REVERSAL_CONTINUATION",
+                    "stop_anchor": "SWEEP_EXTREME",
                     "dol_label": dol_label,
                     "dol_cluster": cluster,
                     "trigger_time": self.trigger["_close_time"].isoformat(),
                 }
                 plan = self._finish_plan(
                     sign, origin, sweep, entry, stop, target, dol_label,
-                    target, cluster, zone, extreme, sequence)
+                    target, cluster, origin_zone, extreme, sequence)
                 if plan:
+                    plan["labels"] = list(plan["labels"]) + [
+                        "CONTINUATION",
+                        f"ORIGIN_ZONE_{sequence['origin_zone_grade']}"]
                     plans.append((
                         _ORIGIN_PRIORITY.get(origin["label"], 9), -i, plan))
         if not plans:
             return None
         plans.sort(key=lambda item: (item[0], item[1]))
         return plans[0][2]
+
+    def _flag_sweeps(self, sign):
+        """Log SWEEP_FLAGGED for recent swept+reclaimed levels."""
+        cfg = self.config
+        t = self.t
+        earliest = max(1, t - cfg.trigger_window_candles)
+        for i in range(earliest, t + 1):
+            sweep = self.c5[i]
+            sweep_extreme = sweep["low"] if sign > 0 else sweep["high"]
+            for origin in self.origins(sign, sweep["_start"]):
+                origin_o = sign * origin["price"]
+                if sign * sweep_extreme >= origin_o:
+                    continue
+                close_back = sign * sweep["close"] > origin_o or (
+                    i + 1 <= t and sign * self.c5[i + 1]["close"] > origin_o)
+                if close_back:
+                    self._audit(
+                        "SWEEP_FLAGGED", sign, origin, sweep,
+                        detail="key level swept and reclaimed; watching "
+                               "for reversal/continuation entry",
+                        trigger_time=sweep["_start"].isoformat())
 
     # -- Comparator variant (C) ----------------------------------------
 

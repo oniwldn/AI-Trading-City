@@ -247,6 +247,7 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
         if partial_fraction and be_after_r else None)
 
     mfe_r = mae_r = 0.0
+    mae_at = None  # post-entry retest depth (Andy 14 Dec: logged, not gated)
     exit_price = close_reason = closed_at = None
     reached_dol = False
     dol_reached_at = None
@@ -295,7 +296,9 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
 
         if not measurement_done or exit_price is None:
             mfe_r = max(mfe_r, fav)
-            mae_r = max(mae_r, adv)
+            if adv > mae_r:
+                mae_r = adv
+                mae_at = start
 
         if exit_price is None:
             if stop_hit:  # stop-first, gap fills at open
@@ -368,6 +371,13 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
         "partial_r_realised": partial_gross_r,
         "mfe_r": mfe_r,
         "mae_r": mae_r,
+        # Retracement-after-entry factor: did price retest the
+        # entry point, and how deep (R) before resolving?
+        "entry_retested": mae_r > 0.02,
+        "retest_depth_r": mae_r,
+        "retest_at": (
+            (mae_at + timedelta(minutes=5)).isoformat()
+            if mae_at else None),
         "would_have_reached_dol": reached_dol,
         "dol_reached_at": dol_reached_at.isoformat() if dol_reached_at else None,
         "dol_distance_r": (

@@ -113,12 +113,14 @@ def scenario(sweep_low=26895, trigger_hour=10, trigger_minute=5,
         now = at(trigger_hour, trigger_minute) + timedelta(minutes=20)
         current = 26985
     else:
-        five.append(candle(sweep_t, 26940, 26948, sweep_low, 26915))
-        five.append(candle(at(trigger_hour, trigger_minute),
-                           26915, 26960, 26912, 26955))   # trigger
-        now = at(trigger_hour, trigger_minute) + timedelta(minutes=5)
-        current = 26955
-
+        # Sweep-reversal shape: sweep Asia Low, enter on the
+        # displacement/reversal candle close.
+        trig = at(trigger_hour, trigger_minute)
+        five.append(candle(trig - timedelta(minutes=5),
+                           26940, 26942, sweep_low, 26935))   # sweep
+        five.append(candle(trig, 26935, 26965, 26932, 26960))  # reversal
+        now = trig + timedelta(minutes=5)
+        current = 26960
     snapshot = {
         "market": "US100", "symbol": "US100",
         "timestamp_utc": now.astimezone(timezone.utc).isoformat(),
@@ -154,7 +156,7 @@ class AndyVariantTests(unittest.TestCase):
         plan = result["trade_plan"]
         self.assertEqual(plan["direction"], "LONG")
         self.assertEqual(plan["origin_label"], "ASIA LOW")
-        self.assertAlmostEqual(plan["entry"], 26955.1)
+        self.assertAlmostEqual(plan["entry"], 26960.1)
         self.assertAlmostEqual(plan["stop"], 26890.0)  # sweep extreme - 5
         self.assertAlmostEqual(plan["target"], 27120.0)  # Asia High
         self.assertGreaterEqual(plan["planned_rr"], 2.0)
@@ -180,9 +182,9 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now},
             config=VARIANTS["V2.1-A"])["trade_plan"]
         metrics = plan["factor_metrics"]
-        self.assertEqual(metrics["schema_version"], 6)
+        self.assertEqual(metrics["schema_version"], 8)
         trigger = metrics["displacement"]["trigger"]
-        self.assertAlmostEqual(trigger["body_ratio"], 40 / 48)
+        self.assertAlmostEqual(trigger["body_ratio"], 25 / 33)
         self.assertGreater(trigger["expansion_multiple"], 1.5)
         self.assertEqual(
             metrics["displacement"]["sweep_to_trigger_candles"], 1)
@@ -192,7 +194,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("ema20", context["trend_1h"])
         self.assertIn("ema50", context["trend_4h"])
         self.assertAlmostEqual(
-            metrics["entry_precision"]["entry_distance_points"], 25.1)
+            metrics["entry_precision"]["entry_distance_points"], 30.1)
         self.assertEqual(metrics["stop"]["width_bucket"], "60-80")
         self.assertFalse(metrics["sweep"]["is_second_or_later_sweep"])
         self.assertEqual(
@@ -201,7 +203,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertAlmostEqual(metrics["zone"]["size_points"], 30.0)
         self.assertIn("fresh_before_sweep", metrics["zone"])
         # Logging only: the frozen plan itself is unchanged.
-        self.assertAlmostEqual(plan["entry"], 26955.1)
+        self.assertAlmostEqual(plan["entry"], 26960.1)
         self.assertAlmostEqual(plan["stop"], 26890.0)
         self.assertAlmostEqual(plan["target"], 27120.0)
 
@@ -217,17 +219,21 @@ class AndyVariantTests(unittest.TestCase):
         self.assertEqual(
             metrics["session_timing"]["phase"], "ASIA")
 
-    def test_no_1h_fvg_zone_is_audit_only(self):
+    def test_no_origin_zone_still_triggers_continuation(self):
+        # Phase 2 continuation: origin zone is logging-only.
         snap, now = scenario(with_zone=False)
         result = evaluate_r8v2(
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
-        self.assertIsNone(result["trade_plan"])
+        plan = result["trade_plan"]
+        self.assertIsNotNone(plan)
+        self.assertIn("CONTINUATION", plan["labels"])
+        self.assertIn("ORIGIN_ZONE_NONE", plan["labels"])
         reasons = [e["reason"] for e in result["audit_events"]]
-        self.assertIn("NO_FVG_ZONE", reasons)
+        self.assertIn("SWEEP_FLAGGED", reasons)
 
-    def test_15m_fvg_zone_fallback_phase2(self):
-        # Phase 2 (Andy, 14 Dec 2026): no 1H zone, unfilled 15M
-        # FVG overlapping origin qualifies, graded 15M.
+    def test_origin_zone_grade_logged(self):
+        # Unfilled 15M FVG overlapping origin -> H7 grade 15M,
+        # entry at the sweep regardless.
         snap, now = scenario(with_zone=False)
         snap["15M"] = snap["15M"] + [
             candle(at(8, 0), 26880, 26910, 26800, 26895),
@@ -237,11 +243,12 @@ class AndyVariantTests(unittest.TestCase):
         result = evaluate_r8v2(
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         plan = result["trade_plan"]
-        self.assertIsNotNone(plan, result["audit_events"])
-        zone = plan["factor_metrics"]["zone"]
-        self.assertEqual(zone["timeframe"], "15M")
-        self.assertEqual(zone["zone_grade"], "15M")
-        self.assertIn("ZONE_15M", plan["labels"])
+        self.assertIsNotNone(plan)
+        self.assertEqual(
+            plan["factor_metrics"]["origin_zone_grade"], "15M")
+        self.assertIn("ORIGIN_ZONE_15M", plan["labels"])
+        self.assertEqual(
+            plan["factor_metrics"]["zone"]["zone_grade"], "15M")
 
     def test_stop_cap_blocks(self):
         snap, now = scenario(sweep_low=26800)
@@ -258,7 +265,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNotNone(result["trade_plan"])
         self.assertEqual(result["trade_plan"]["phase"],
-                         "phase2-asia-london-fvg15-2026-12-14")
+                         "phase2-continuation-2026-12-14")
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertNotIn("LONDON_WOULD_BE", reasons)
 
@@ -272,15 +279,15 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("OUT_OF_SESSION", reasons)
         for event in result["audit_events"]:
             self.assertEqual(event["phase"],
-                             "phase2-asia-london-fvg15-2026-12-14")
+                             "phase2-continuation-2026-12-14")
 
     def test_short_mirror_higher_bar(self):
         snap, now = scenario()
         result = evaluate_r8v2(
             mirrored(snap), context={"now": now},
             config=VARIANTS["V2.1-A"])
-        # Mirrored planned RR ~2.5 clears the long floor, not the
-        # 3.0R short-mirror bar.
+        # Mirrored planned RR ~2.28 clears the long floor, not
+        # the 3.0R short-mirror bar.
         self.assertIsNone(result["trade_plan"])
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertIn("SHORT_RR_BAR", reasons)
@@ -351,7 +358,7 @@ class JournalManagementTests(unittest.TestCase):
                 {**plan, "tower": "nasdaq"}, log, now=now)
             self.assertTrue(created)
             self.assertEqual(
-                record["factor_metrics"]["schema_version"], 6)
+                record["factor_metrics"]["schema_version"], 8)
             shadow_journal.log_outcome({
                 "signal_id": record["signal_id"],
                 "variant": "V2.1-A", "tower": "nasdaq",

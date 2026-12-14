@@ -26,11 +26,19 @@ PHASE 2 (Mon 14 Dec 2026, Andy's direction, shadow day 1):
 (1) A/B/B2 entry window extended from Asia-only to Asia AND
 London (Asia 09:15-17:00 + London 18:00-00:30 Brisbane;
 17:00-18:00 settle gap, no entries).
-(2) FVG zone relaxed a little (Andy 21:28): A/B/B2 entry zone =
-unfilled 1H FVG overlapping origin OR unfilled 15M FVG
-overlapping origin, 1H preferred/graded higher; zone timeframe
-+ grade logged (H7) so 1H-zone vs 15M-zone outcomes split.
-All other dials/gates unchanged; C unchanged.
+(2) A/B/B2 entry model becomes R8-style CONTINUATION (Andy
+21:32, refined 21:34): sweep of a key level flagged
+(SWEEP_FLAGGED audit) + reclaimed -> enter AT THE SWEEP on the
+reversal/continuation candle (first 5M displacement close back
+beyond the swept level, within 12 candles), entry at its
+close.  NO retracement-into-FVG gate (Andy: the retrace just
+retests entry); post-entry retest depth/MAE logged on the
+outcome.  No origin-zone requirement; origin 1H/15M zone
+presence logged as H7 grade only.  Stop beyond sweep extreme
+15pt floor/80pt cap.  Target opposing DOL, 2.0R floor, short
+mirror 3.0R max 1/day, FVG never a target.
+C unchanged (now a closer cousin: same retrace entry, fixed
+1:1, sweep-optional path).
 Records from this phase carry SHADOW_PHASE so the Saturday review
 can split pre/post change; earlier journal records are untouched
 and carry no phase field (phase 1 = Asia-only).
@@ -43,7 +51,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-asia-london-fvg15-2026-12-14"
+SHADOW_PHASE = "phase2-continuation-2026-12-14"
 
 
 @dataclass(frozen=True)

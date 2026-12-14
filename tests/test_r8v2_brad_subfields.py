@@ -26,11 +26,11 @@ class BradSubfieldTests(unittest.TestCase):
         _, plan = plan_for(snap, now)
         self.assertIsNotNone(plan)
         # A entry/stop/target identical to pre-Brad engine.
-        self.assertAlmostEqual(plan["entry"], 26955.1)
+        self.assertAlmostEqual(plan["entry"], 26960.1)
         self.assertAlmostEqual(plan["stop"], 26890.0)
         self.assertAlmostEqual(plan["target"], 27120.0)
         metrics = plan["factor_metrics"]
-        self.assertEqual(metrics["schema_version"], 6)
+        self.assertEqual(metrics["schema_version"], 8)
         bos = metrics["bos_confirmation"]
         for key in ("bos_confirmed", "v_reaction", "bos",
                     "bos_level", "bos_timeframe",
