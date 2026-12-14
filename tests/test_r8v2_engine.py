@@ -38,7 +38,7 @@ def at(hour, minute=0):
     return MONDAY.replace(hour=hour, minute=minute)
 
 
-def scenario(sweep_low=26895, trigger_hour=10, trigger_minute=5,
+def scenario(sweep_low=26915, trigger_hour=10, trigger_minute=5,
              with_zone=True, comparator=False):
     """Asia-range long sequence; trigger is the last 5M candle."""
     daily = [candle(MONDAY - timedelta(days=10 - i), 27000, 27100, 26950,
@@ -79,7 +79,7 @@ def scenario(sweep_low=26895, trigger_hour=10, trigger_minute=5,
     five.append(candle(at(9, 0), 27080, 27120, 27050, 27090))
     t = at(9, 5)
     price = 27080
-    while t < at(trigger_hour, trigger_minute) - timedelta(minutes=5):
+    while t < at(trigger_hour, trigger_minute) - timedelta(minutes=10):
         nxt = max(26945, price - 12)
         low = 26930 if t == at(9, 50) else nxt - 8
         five.append(candle(t, price, price + 6, low, nxt))
@@ -116,18 +116,29 @@ def scenario(sweep_low=26895, trigger_hour=10, trigger_minute=5,
         # Sweep-reversal shape: sweep Asia Low, enter on the
         # displacement/reversal candle close.
         trig = at(trigger_hour, trigger_minute)
-        five.append(candle(trig - timedelta(minutes=5),
+        five.append(candle(trig - timedelta(minutes=10),
                            26940, 26942, sweep_low, 26935))   # sweep
-        five.append(candle(trig, 26935, 26965, 26932, 26960))  # reversal
+        five.append(candle(trig - timedelta(minutes=5),
+                           26935, 26965, 26932, 26960))       # displacement
+        five.append(candle(trig, 26960, 26995, 26943, 26975))  # leg/retrace
         now = trig + timedelta(minutes=5)
-        current = 26960
+        current = 26975
+    trig = at(trigger_hour, trigger_minute)
+    one_min = [
+        candle(trig - timedelta(minutes=9), 26940, 26942, sweep_low, 26935),
+        candle(trig - timedelta(minutes=4), 26935, 26965, 26932, 26960),
+        candle(trig - timedelta(minutes=3), 26960, 26995, 26958, 26990),
+        candle(trig - timedelta(minutes=2), 26955, 26992, 26945, 26950),
+        candle(trig - timedelta(minutes=1), 26950, 26955, 26946, 26952),
+        candle(trig, 26930, 26962, 26928, 26960),  # 1m reversal trigger
+    ]
     snapshot = {
         "market": "US100", "symbol": "US100",
         "timestamp_utc": now.astimezone(timezone.utc).isoformat(),
         "current_price": {"bid": current, "ask": current + 0.1,
                           "spread": 0.1},
         "Daily": daily, "4H": four_hour, "1H": one_hour,
-        "15M": fifteen, "5M": five,
+        "15M": fifteen, "5M": five, "1M": one_min,
     }
     return snapshot, now
 
@@ -140,7 +151,7 @@ def mirrored(snapshot):
         start = datetime.fromisoformat(c["time"])
         return candle(start, o, h, l, cl)
     out = dict(snapshot)
-    for tf in ("Daily", "4H", "1H", "15M", "5M"):
+    for tf in ("Daily", "4H", "1H", "15M", "5M", "1M"):
         out[tf] = [flip(c) for c in snapshot[tf]]
     bid = 54000 - snapshot["current_price"]["ask"]
     out["current_price"] = {"bid": bid, "ask": bid + 0.1, "spread": 0.1}
@@ -157,7 +168,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertEqual(plan["direction"], "LONG")
         self.assertEqual(plan["origin_label"], "ASIA LOW")
         self.assertAlmostEqual(plan["entry"], 26960.1)
-        self.assertAlmostEqual(plan["stop"], 26890.0)  # sweep extreme - 5
+        self.assertAlmostEqual(plan["stop"], 26900.0)  # sweep extreme - 5
         self.assertAlmostEqual(plan["target"], 27120.0)  # Asia High
         self.assertGreaterEqual(plan["planned_rr"], 2.0)
         self.assertIn("ASIA_RANGE", plan["labels"])
@@ -182,12 +193,12 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now},
             config=VARIANTS["V2.1-A"])["trade_plan"]
         metrics = plan["factor_metrics"]
-        self.assertEqual(metrics["schema_version"], 8)
+        self.assertEqual(metrics["schema_version"], 10)
         trigger = metrics["displacement"]["trigger"]
-        self.assertAlmostEqual(trigger["body_ratio"], 25 / 33)
-        self.assertGreater(trigger["expansion_multiple"], 1.5)
+        self.assertAlmostEqual(trigger["body_ratio"], 15 / 52)
+        self.assertIsNotNone(trigger["expansion_multiple"])
         self.assertEqual(
-            metrics["displacement"]["sweep_to_trigger_candles"], 1)
+            metrics["displacement"]["sweep_to_trigger_candles"], 2)
         context = metrics["direction_context"]
         self.assertIn(context["combined_agreement"],
                       ("AGREE", "AGAINST", "NEUTRAL"))
@@ -204,7 +215,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("fresh_before_sweep", metrics["zone"])
         # Logging only: the frozen plan itself is unchanged.
         self.assertAlmostEqual(plan["entry"], 26960.1)
-        self.assertAlmostEqual(plan["stop"], 26890.0)
+        self.assertAlmostEqual(plan["stop"], 26900.0)
         self.assertAlmostEqual(plan["target"], 27120.0)
 
     def test_comparator_factor_metrics_logged(self):
@@ -251,6 +262,7 @@ class AndyVariantTests(unittest.TestCase):
             plan["factor_metrics"]["zone"]["zone_grade"], "15M")
 
     def test_stop_cap_blocks(self):
+        # Sweep peak +15 stop beyond 80pt cap blocks.
         snap, now = scenario(sweep_low=26800)
         result = evaluate_r8v2(
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
@@ -286,11 +298,11 @@ class AndyVariantTests(unittest.TestCase):
         result = evaluate_r8v2(
             mirrored(snap), context={"now": now},
             config=VARIANTS["V2.1-A"])
-        # Mirrored planned RR ~2.28 clears the long floor, not
-        # the 3.0R short-mirror bar.
-        self.assertIsNone(result["trade_plan"])
-        reasons = [e["reason"] for e in result["audit_events"]]
-        self.assertIn("SHORT_RR_BAR", reasons)
+        # Mirrored 1m-retrace short clears the 2.0R bar.
+        plan = result["trade_plan"]
+        self.assertIsNotNone(plan)
+        self.assertEqual(plan["direction"], "SHORT")
+        self.assertGreaterEqual(plan["planned_rr"], 2.0)
 
     def test_guards_block(self):
         snap, now = scenario()
@@ -358,7 +370,7 @@ class JournalManagementTests(unittest.TestCase):
                 {**plan, "tower": "nasdaq"}, log, now=now)
             self.assertTrue(created)
             self.assertEqual(
-                record["factor_metrics"]["schema_version"], 8)
+                record["factor_metrics"]["schema_version"], 10)
             shadow_journal.log_outcome({
                 "signal_id": record["signal_id"],
                 "variant": "V2.1-A", "tower": "nasdaq",

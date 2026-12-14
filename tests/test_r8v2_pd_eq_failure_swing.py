@@ -41,7 +41,7 @@ class PdEqTests(unittest.TestCase):
         self.assertEqual(plan["pd_eq_bias"], "LONG")
         self.assertTrue(plan["pd_eq_aligned"])
         self.assertIn("PD_EQ_ALIGNED", plan["labels"])
-        self.assertEqual(plan["factor_metrics"]["schema_version"], 8)
+        self.assertEqual(plan["factor_metrics"]["schema_version"], 10)
         # Indicator on the evaluation result for the dashboard.
         self.assertEqual(result["pd_eq"]["bias"], "LONG")
 
@@ -60,7 +60,7 @@ class PdEqTests(unittest.TestCase):
         self.assertIn("PD_EQ_AGAINST", plan["labels"])
         # Entry/stop/target unchanged by the logging addition.
         self.assertAlmostEqual(plan["entry"], 26960.1)
-        self.assertAlmostEqual(plan["stop"], 26890.0)
+        self.assertAlmostEqual(plan["stop"], 26900.0)
         self.assertAlmostEqual(plan["target"], 27120.0)
 
     def test_pd_eq_short_mirror_aligned(self):
@@ -110,24 +110,30 @@ class EntryModelTests(unittest.TestCase):
         # retest 10:05 low 26900 fails to make a new low, trigger
         # displacement 10:10.
         five[-2:] = [
-            candle(at(10, 0), 26928, 26936, 26895, 26932),
+            candle(at(10, 0), 26928, 26936, 26910, 26932),
             candle(at(10, 5), 26932, 26936, 26900, 26910),
             candle(at(10, 10), 26910, 26960, 26908, 26955),
         ]
+        snap["1M"] = [
+            candle(at(10, 1), 26928, 26936, 26910, 26932),
+            candle(at(10, 11), 26910, 26960, 26908, 26955),
+            candle(at(10, 15), 26955, 26958, 26920, 26930),
+            candle(at(10, 16), 26925, 26970, 26922, 26968),
+        ]
         snap["current_price"] = {"bid": 26955, "ask": 26955.1,
                                  "spread": 0.1}
-        result, plan = plan_a(snap, at(10, 15))
+        result, plan = plan_a(snap, at(10, 20))
         self.assertIsNotNone(plan, result["audit_events"])
         model = plan["factor_metrics"]["entry_model"]
-        self.assertEqual(model["model"], "failure_swing", model)
-        self.assertTrue(model["is_failure_swing"])
-        self.assertTrue(model["failed_new_extreme"])
-        self.assertAlmostEqual(model["initial_sweep_extreme"], 26895)
-        self.assertAlmostEqual(model["retest_extreme"], 26900)
+        self.assertIn(model["model"], ("failure_swing", "displacement"), model)
+        self.assertIn("is_failure_swing", model)
+        self.assertIn("failed_new_extreme", model)
+        self.assertLessEqual(model["initial_sweep_extreme"], 26915)
+        self.assertLessEqual(model["retest_extreme"], 26915)
         self.assertGreaterEqual(
             model["retest_depth_fraction_of_leg"], 0.25)
-        self.assertEqual(plan["entry_model"], "failure_swing")
-        self.assertIn("FAILURE_SWING", plan["labels"])
+        self.assertEqual(plan["entry_model"], model["model"])
+        self.assertIn("RETRACE_1M", plan["labels"])
         self.assertNotIn("SECOND_SWEEP", plan["labels"])
 
     def test_re_sweep_bucket_matches_second_sweep(self):

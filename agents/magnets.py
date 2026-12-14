@@ -49,6 +49,8 @@ _TIMEFRAME_MINUTES = {
     "15M": 15,
     "M15": 15,
     "5M": 5,
+    "1M": 1,
+    "M1": 1,
 }
 
 # Completed-session extremes.  New York is one session here (the

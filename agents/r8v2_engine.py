@@ -110,6 +110,8 @@ class _Engine:
         self.config = config
         self.now = snapshot_now(snapshot, self.context.get("now"))
         self.c5 = self._closed(self.snapshot.get("5M") or [], "5M")
+        self.c1m = self._closed(
+            self.snapshot.get("1M") or self.snapshot.get("M1") or [], "1M")
         self.c15 = self._closed(
             self.snapshot.get("15M") or self.snapshot.get("M15") or [], "15M")
         self.c1h = self._closed(self.snapshot.get("1H") or [], "1H")
@@ -441,8 +443,8 @@ class _Engine:
             self.audit.append(event)
         return event
 
-    def _news_paused(self):
-        when_trigger = self.trigger["_close_time"]
+    def _news_paused(self, when=None):
+        when_trigger = when or self.trigger["_close_time"]
         for event in self.context.get("news_events") or []:
             if not isinstance(event, dict):
                 continue
@@ -1641,10 +1643,11 @@ class _Engine:
             # BOS confirmation, zone grading, external target.
             # v6 (14 Dec phase 2, Andy): A/B/B2 London entries.
             # v7 (14 Dec phase 2, Andy 21:32): continuation entry.
-            # v8 (14 Dec phase 2, Andy 21:34): entry AT the sweep
-            # on the reversal/displacement candle, no retracement
-            # gate; retest depth logged on outcome.
-            "schema_version": 8,
+            # v8 (14 Dec phase 2, Andy 21:34): entry at sweep.
+            # v9 (14 Dec phase 2, Andy 21:37): 1m retrace entry.
+            # v10 (14 Dec phase 2, Andy 21:42): stop sweep peak
+            # +15, target next key level only, 2.0R both ways.
+            "schema_version": 10,
             "labels": list(labels),
             **research,
             "displacement": {
@@ -1856,10 +1859,11 @@ class _Engine:
             labels.append("V2_A_PLUS")
         return labels
 
-    def _session_gate(self, sign, origin, sweep):
-        """None if entries allowed now, else audit reason."""
-        local = self.trigger_local
-        if self.session_day.weekday() >= 5:
+    def _session_gate(self, sign, origin, sweep, when=None):
+        """None if entries allowed at trigger time, else reason."""
+        local = when.astimezone(BRISBANE) if when else self.trigger_local
+        if local.weekday() >= 5 and not (
+                local.weekday() == 5 and local.time() < dtime(0, 30)):
             return "OUT_OF_SESSION"
         t = local.time()
         cfg = self.config
@@ -1882,30 +1886,36 @@ class _Engine:
 
     def _finish_plan(self, sign, origin, sweep, entry, stop, target,
                      dol_label, dol_price, cluster_labels, zone,
-                     sweep_extreme, sequence):
+                     sweep_extreme, sequence, trigger_close_time=None,
+                     fresh_minutes=None):
         """Session/news/freshness/guard gates, then the trade plan."""
         width = abs(entry - stop)
         planned_rr = abs(target - entry) / width if width else None
-        gate = self._session_gate(sign, origin, sweep)
+        gate = self._session_gate(sign, origin, sweep,
+                                  when=trigger_close_time)
         if gate:
             self._audit(gate, sign, origin, sweep, planned_rr=planned_rr,
                         entry=entry, stop=stop, target=target)
             return None
-        news = self._news_paused()
+        news = self._news_paused(when=trigger_close_time)
         if news:
             self._audit("NEWS_SITOUT", sign, origin, sweep, detail=news,
                         planned_rr=planned_rr, entry=entry, stop=stop,
                         target=target)
             return None
-        age = (self.now - self.trigger["_close_time"]).total_seconds() / 60.0
-        if age > self.config.trigger_fresh_minutes:
+        trigger_close = trigger_close_time or self.trigger["_close_time"]
+        age = (self.now - trigger_close).total_seconds() / 60.0
+        if age > (fresh_minutes or self.config.trigger_fresh_minutes):
             self._audit("STALE_TRIGGER", sign, origin, sweep,
                         planned_rr=planned_rr, entry=entry, stop=stop,
                         target=target)
             return None
         current = self.current_ask if sign > 0 else self.current_bid
-        if current is not None and width and \
-                sign * (current - entry) > self.config.no_chase_r * width:
+        # Retrospective 1m entries fill at trigger close; the
+        # poll-time price must not no-chase them after the fact.
+        if trigger_close_time is None and current is not None \
+                and width and sign * (current - entry) > \
+                self.config.no_chase_r * width:
             self._audit("NO_CHASE", sign, origin, sweep,
                         planned_rr=planned_rr, entry=entry, stop=stop,
                         target=target)
@@ -1939,8 +1949,8 @@ class _Engine:
             "origin_price": origin["price"],
             "planned_rr": planned_rr,
             "stop_width_points": width,
-            "trigger_time": self.trigger["_close_time"].isoformat(),
-            "opened_at": self.trigger["_close_time"].isoformat(),
+            "trigger_time": trigger_close.isoformat(),
+            "opened_at": trigger_close.isoformat(),
             "labels": labels,
             "be_mode": self.config.be_mode,
             "be_external_level": self._be_external_level(
@@ -1960,31 +1970,28 @@ class _Engine:
     # -- Andy variants (A/B) ------------------------------------------
 
     def evaluate_andy(self, sign):
-        """Phase 2 sweep-reversal continuation (Andy, 14 Dec 2026).
+        """Phase 2 sweep -> displacement -> 1m retrace entry.
 
-        Sweep of a key level flagged + reclaimed -> enter AT THE
-        SWEEP on the reversal/continuation candle: the first 5M
-        displacement candle closing back beyond the swept level
-        in the trade direction (within 12 candles of the sweep),
-        entry at its close.  No retracement-into-FVG requirement
-        (Andy 21:34: the retrace just retests entry); post-entry
-        retest depth / MAE is logged on the outcome instead.
-        Stop beyond sweep extreme (15pt floor / 80pt cap), target
-        nearest opposing DOL cluster edge, 2.0R floor (short
-        mirror 3.0R, max 1/day); FVG never a target; origin-zone
-        presence logged as H7 grade only.  Asia + London entries.
+        Andy, 14 Dec 2026 21:32/21:34/21:37: sweep of a key level
+        flagged + reclaimed, initial 5M displacement away toward
+        the opposing draw on liquidity, then ENTRY ON THE 1M
+        RETRACE: price retraces toward the swept level, fails to
+        make a new extreme (lower high / higher low vs sweep
+        extreme), enter on the 1m reversal/continuation candle
+        (displacement-quality body closing beyond the prior 1m
+        extreme).  Evaluated retrospectively each poll over 1m
+        candles, so triggers between polls are caught at their
+        correct time/price (freshness window 35m).  Stop beyond
+        the retrace extreme + buffer (15pt floor / 80pt cap) --
+        the lower-high/higher-low invalidation; sweep-extreme
+        stop would have failed today's short RR bar.  Target
+        opposing DOL, 2.0R floor, short mirror 3.0R max 1/day,
+        FVG never a target, origin zone logged grade only.
+        Asia + London entries.
         """
         cfg = self.config
         t = self.t
-        if not self._disp_at(t, sign):
-            # Still flag sweeps so the alert/journal record lands
-            # even when the trigger candle is not displacement.
-            self._flag_sweeps(sign)
-            return None
-        entry = _f(self.trigger.get("ask_close")) if sign > 0 \
-            else _f(self.trigger.get("bid_close"))
-        if entry is None:
-            entry = self.trigger["close"] + sign * self.spread / 2.0
+        self._flag_sweeps(sign)
         plans = []
         earliest = max(1, t - cfg.trigger_window_candles)
         for i in range(earliest, t + 1):
@@ -1998,27 +2005,34 @@ class _Engine:
                     i + 1 <= t and sign * self.c5[i + 1]["close"] > origin_o)
                 if not close_back:
                     continue
-                self._audit(
-                    "SWEEP_FLAGGED", sign, origin, sweep,
-                    detail="key level swept and reclaimed; watching "
-                           "for reversal/continuation entry",
-                    trigger_time=sweep["_start"].isoformat())
-                # Entry candle = first displacement close back
-                # beyond the swept level; trigger must be it.
                 confirmation_index = next(
                     (d for d in range(
                         i, min(i + cfg.displacement_window_candles, t) + 1)
                      if self._disp_at(d, sign)
                      and sign * self.c5[d]["close"] > origin_o),
                     None)
-                if confirmation_index != t:
+                if confirmation_index is None:
                     continue
-                extreme = (min(self.c5[j]["low"] for j in range(i, t + 1))
-                           if sign > 0 else
-                           max(self.c5[j]["high"] for j in range(i, t + 1)))
-                buffer = max(cfg.stop_buffer_min_points,
-                             cfg.stop_buffer_spread_multiple * self.spread)
-                stop = extreme - sign * buffer
+                found = self._retrace_trigger_1m(
+                    sign, origin, sweep, sweep_extreme,
+                    self.c5[confirmation_index]["_close_time"])
+                if found is None:
+                    continue
+                entry_candle, retrace_extreme, leg_extreme = found
+                entry = _f(entry_candle.get("ask_close")) if sign > 0 \
+                    else _f(entry_candle.get("bid_close"))
+                if entry is None:
+                    entry = entry_candle["close"] + sign * self.spread / 2.0
+                # Stop beyond the sweep peak (1m extreme) + 15pts
+                # (Andy 14 Dec: 10-20 beyond the peak).
+                peak_rows = [c for c in self.c1m
+                             if sweep["_start"] <= c["_start"]
+                             <= entry_candle["_start"]]
+                sweep_peak = (min(c["low"] for c in peak_rows)
+                              if sign > 0 else
+                              max(c["high"] for c in peak_rows)) \
+                    if peak_rows else sweep_extreme
+                stop = sweep_peak - sign * cfg.sweep_stop_buffer_points
                 width = abs(entry - stop)
                 if width < cfg.stop_floor_points:
                     stop = entry - sign * cfg.stop_floor_points
@@ -2027,11 +2041,17 @@ class _Engine:
                     self._audit("STOP_TOO_WIDE", sign, origin, sweep,
                                 detail=f"width {width:.1f}pts")
                     continue
-                dol, cluster = self.dol_cluster_target(sign, entry)
-                if dol is None:
+                # Target = NEXT key level only (Asia/PD/PW H/L),
+                # never through it to further levels (Andy 14 Dec).
+                key_levels = [
+                    (label, price)
+                    for label, price in self.dol_candidates(sign, entry)
+                    if label.startswith(("ASIA", "PD", "PW"))]
+                if not key_levels:
                     self._audit("NO_DOL", sign, origin, sweep)
                     continue
-                dol_label, target = dol
+                dol_label, target = key_levels[0]
+                cluster = [dol_label]
                 planned_rr = abs(target - entry) / width
                 floor = cfg.min_planned_rr if sign > 0 \
                     else cfg.short_min_planned_rr
@@ -2045,7 +2065,7 @@ class _Engine:
                 sequence = {
                     "sweep_index": i,
                     "sweep_time": sweep["_start"].isoformat(),
-                    "sweep_extreme": extreme,
+                    "sweep_extreme": sweep_extreme,
                     "confirmation_index": confirmation_index,
                     "confirmation_time": self.c5[confirmation_index][
                         "_start"].isoformat(),
@@ -2055,25 +2075,107 @@ class _Engine:
                     "origin_zone": origin_zone,
                     "origin_zone_grade": (
                         origin_zone["grade"] if origin_zone else "NONE"),
-                    "entry_model_kind": "SWEEP_REVERSAL_CONTINUATION",
-                    "stop_anchor": "SWEEP_EXTREME",
+                    "entry_model_kind": "SWEEP_1M_RETRACE",
+                    "stop_anchor": "SWEEP_PEAK_15",
+                    "sweep_peak": sweep_peak,
+                    "leg_extreme": leg_extreme,
+                    "retrace_extreme": retrace_extreme,
+                    "entry_trigger_time": entry_candle[
+                        "_close_time"].isoformat(),
                     "dol_label": dol_label,
                     "dol_cluster": cluster,
-                    "trigger_time": self.trigger["_close_time"].isoformat(),
+                    "trigger_time": entry_candle["_close_time"].isoformat(),
                 }
                 plan = self._finish_plan(
                     sign, origin, sweep, entry, stop, target, dol_label,
-                    target, cluster, origin_zone, extreme, sequence)
+                    target, cluster, origin_zone, sweep_extreme, sequence,
+                    trigger_close_time=entry_candle["_close_time"],
+                    fresh_minutes=cfg.entry_fresh_minutes)
                 if plan:
                     plan["labels"] = list(plan["labels"]) + [
-                        "CONTINUATION",
+                        "CONTINUATION", "RETRACE_1M",
                         f"ORIGIN_ZONE_{sequence['origin_zone_grade']}"]
                     plans.append((
-                        _ORIGIN_PRIORITY.get(origin["label"], 9), -i, plan))
+                        _ORIGIN_PRIORITY.get(origin["label"], 9),
+                        entry_candle["_close_time"], plan))
         if not plans:
             return None
         plans.sort(key=lambda item: (item[0], item[1]))
         return plans[0][2]
+
+    def _retrace_trigger_1m(self, sign, origin, sweep, sweep_extreme,
+                            displacement_close):
+        """First 1m retrace-reversal trigger after displacement.
+
+        Leg must first travel >= retrace_leg_min_points beyond the
+        origin; then retrace >=25% of the sweep-to-leg move toward
+        the swept level without exceeding the sweep extreme
+        (lower high / higher low); trigger = 1m displacement-body
+        candle closing beyond the prior 1m extreme in direction.
+        Returns (entry_candle, retrace_extreme, leg_extreme).
+        """
+        cfg = self.config
+        rows = [c for c in self.c1m
+                if c["_start"] >= sweep["_start"]]
+        if len(rows) < 3:
+            return None
+        bodies = [abs(c["close"] - c["open"]) for c in self.c1m]
+        index_of = {id(c): j for j, c in enumerate(self.c1m)}
+        leg_extreme = None
+        retrace_extreme = None
+        for pos, candle in enumerate(rows):
+            extreme = candle["high"] if sign > 0 else candle["low"]
+            adverse = candle["low"] if sign > 0 else candle["high"]
+            # Qualified retrace established?  Then this candle may
+            # be the trigger (even if it exceeds the leg extreme).
+            qualified = (
+                leg_extreme is not None and retrace_extreme is not None
+                and sign * (leg_extreme - origin["price"])
+                >= cfg.retrace_leg_min_points
+                and abs(retrace_extreme - leg_extreme)
+                >= cfg.retrace_min_fraction
+                * abs(leg_extreme - sweep_extreme)
+                and sign * retrace_extreme > sign * sweep_extreme)
+            if not qualified:
+                if leg_extreme is None or \
+                        sign * extreme > sign * leg_extreme:
+                    leg_extreme = extreme
+                    retrace_extreme = None
+                    continue
+                if retrace_extreme is None or \
+                        sign * adverse < sign * retrace_extreme:
+                    retrace_extreme = adverse
+                continue
+            # Trigger checks; entry only after 5M displacement
+            # confirmation has closed.
+            if candle["_close_time"] <= displacement_close or pos == 0:
+                if sign * adverse < sign * retrace_extreme:
+                    retrace_extreme = adverse
+                continue
+            prior = rows[pos - 1]
+            body = sign * (candle["close"] - candle["open"])
+            candle_range = candle["high"] - candle["low"]
+            if body <= 0 or candle_range <= 0 or \
+                    body / candle_range < cfg.displacement_body_ratio:
+                if sign * adverse < sign * retrace_extreme:
+                    retrace_extreme = adverse
+                continue
+            j = index_of[id(candle)]
+            prior_bodies = bodies[max(0, j - cfg.displacement_lookback):j]
+            if prior_bodies and body < cfg.displacement_body_expansion * \
+                    (sum(prior_bodies) / len(prior_bodies)):
+                if sign * adverse < sign * retrace_extreme:
+                    retrace_extreme = adverse
+                continue
+            prior_extreme = prior["low"] if sign > 0 else prior["high"]
+            if sign * candle["close"] <= sign * prior_extreme:
+                if sign * adverse < sign * retrace_extreme:
+                    retrace_extreme = adverse
+                continue
+            if sign * adverse < sign * retrace_extreme:
+                retrace_extreme = adverse
+            return candle, retrace_extreme, leg_extreme
+        return None
 
     def _flag_sweeps(self, sign):
         """Log SWEEP_FLAGGED for recent swept+reclaimed levels."""

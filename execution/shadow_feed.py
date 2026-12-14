@@ -32,6 +32,7 @@ GRANULARITIES = {
     "1H": ("H1", 500),
     "M15": ("M15", 300),
     "5M": ("M5", 400),
+    "1M": ("M1", 900),
 }
 CACHE_TTL_SECONDS = 60
 _CACHE = {"snapshot": None, "fetched_at": None}
@@ -98,6 +99,7 @@ def get_nasdaq_snapshot():
         "Daily": candles["Daily"], "4H": candles["4H"],
         "1H": candles["1H"], "M15": candles["M15"],
         "15M": candles["M15"], "5M": candles["5M"],
+        "1M": candles["1M"],
     }
     # H13 ES concordance context (logging only): SPX500 5M via the
     # same helper.  Failure never blocks the Nasdaq shadow — the

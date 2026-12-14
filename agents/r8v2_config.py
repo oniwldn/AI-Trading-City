@@ -27,16 +27,17 @@ PHASE 2 (Mon 14 Dec 2026, Andy's direction, shadow day 1):
 London (Asia 09:15-17:00 + London 18:00-00:30 Brisbane;
 17:00-18:00 settle gap, no entries).
 (2) A/B/B2 entry model becomes R8-style CONTINUATION (Andy
-21:32, refined 21:34): sweep of a key level flagged
-(SWEEP_FLAGGED audit) + reclaimed -> enter AT THE SWEEP on the
-reversal/continuation candle (first 5M displacement close back
-beyond the swept level, within 12 candles), entry at its
-close.  NO retracement-into-FVG gate (Andy: the retrace just
-retests entry); post-entry retest depth/MAE logged on the
-outcome.  No origin-zone requirement; origin 1H/15M zone
-presence logged as H7 grade only.  Stop beyond sweep extreme
-15pt floor/80pt cap.  Target opposing DOL, 2.0R floor, short
-mirror 3.0R max 1/day, FVG never a target.
+21:32/21:34, final 21:37): sweep flagged (SWEEP_FLAGGED) +
+reclaimed -> initial 5M displacement -> 1M RETRACE entry:
+leg travels >=25pts beyond origin, price retraces >=25% of
+the leg toward the swept level without exceeding the sweep
+extreme (lower high / higher low), enter on the 1m reversal
+candle (displacement body, close beyond prior 1m extreme).
+Retrospective 1m scan each poll (35m freshness).  Stop =
+sweep peak (1m extreme) + 15pts, 15pt floor/80pt cap on total
+distance.  Target = NEXT key level only (Asia/PD/PW H/L),
+2.0R floor longs AND shorts (Andy: consistent 1:2), short
+max 1/day, FVG never a target; zone/retest logged only.
 C unchanged (now a closer cousin: same retrace entry, fixed
 1:1, sweep-optional path).
 Records from this phase carry SHADOW_PHASE so the Saturday review
@@ -82,14 +83,15 @@ class R8V2Config:
     entry_max_distance_points: float = 60.0
     stop_floor_points: float = 15.0
     stop_cap_points: float = 80.0
-    stop_buffer_min_points: float = 5.0    # buffer max(5pts, 2x spread) [J-U6]
+    stop_buffer_min_points: float = 5.0    # comparator buffer [J-U6]
+    sweep_stop_buffer_points: float = 15.0  # Andy 14 Dec: 10-20 beyond peak
     stop_buffer_spread_multiple: float = 2.0
 
     # --- Target [A][J-U5] ---
     target_mode: str = "DOL"               # DOL (A/B) or FIXED_R (C)
     target_r: float = 1.0                  # comparator fixed 1:1 [R]
     min_planned_rr: float = 2.0            # Andy variants [A]
-    short_min_planned_rr: float = 3.0      # short-mirror higher bar [A]
+    short_min_planned_rr: float = 2.0      # Andy 14 Dec: 1:2 both ways
     max_shorts_per_day: int = 1
     cluster_tolerance_atr_1h: float = 0.25  # DOL cluster width [G]
     dol_min_room_r: float = 1.2            # comparator DOL room [R]
@@ -128,6 +130,9 @@ class R8V2Config:
 
     # Entry freshness plumbing (scales with evaluator cadence).
     trigger_fresh_minutes: int = 10
+    # Phase 2 1m retrace entry (Andy 14 Dec 21:37).
+    retrace_leg_min_points: float = 25.0  # leg beyond origin first
+    entry_fresh_minutes: int = 35  # retrospective 1m catch-up window
     no_chase_r: float = 0.25
 
 

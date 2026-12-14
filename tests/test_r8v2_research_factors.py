@@ -63,7 +63,7 @@ class ResearchFactorTests(unittest.TestCase):
             news_source="feed", news_stale=False)
         self.assertIsNotNone(plan)
         metrics = plan["factor_metrics"]
-        self.assertEqual(metrics["schema_version"], 8)
+        self.assertEqual(metrics["schema_version"], 10)
         for group in ("cost_news", "range_budget",
                       "overnight_inventory", "daily_trend_regime",
                       "volatility_regime", "es_concordance"):
