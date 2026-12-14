@@ -16,7 +16,7 @@ Variants (agents.r8v2_config.VARIANTS, pre-registered, never pooled):
 
 Andy sequence (long primary, short higher-bar mirror):
   origin (Asia Low / PDL / NYAM / NYPM / RTH Low) overlapped by an
-  unfilled 1H FVG zone -> 5M sweep-through into the zone closing
+  unfilled 1H FVG zone (phase 2: or 15M FVG, 1H preferred) -> 5M sweep-through into the zone closing
   back beyond the origin -> 5M displacement confirmation within
   12 candles -> first displacement trigger closing beyond the zone
   midpoint, entry <=60pts from origin -> tight stop beyond sweep
@@ -135,7 +135,8 @@ class _Engine:
         self._origins_cache = {}
         self._window_cache = {}
         self._disp_flags = self._displacement_flags()
-        self._fvgs_1h = self._precompute_fvgs_1h()
+        self._fvgs_1h = self._precompute_fvgs(self.c1h[-200:])
+        self._fvgs_15m = self._precompute_fvgs(self.c15[-400:])
         self._prior_daily_cache = None
         self._research_context_cache = {}
         self._asia_prefix = None
@@ -226,8 +227,7 @@ class _Engine:
     def _disp_at(self, index, sign):
         return 0 <= index < len(self.c5) and self._disp_flags[sign][index]
 
-    def _precompute_fvgs_1h(self):
-        rows = self.c1h[-200:]
+    def _precompute_fvgs(self, rows):
         out = []
         for fvg in detect_fvgs(rows):
             index = fvg["candle"] - 1
@@ -310,12 +310,13 @@ class _Engine:
             unique.append((label, price))
         return [{"label": label, "price": price} for label, price in unique]
 
-    def zone_1h(self, sign, origin_price, sweep_start):
-        """Most recent unfilled 1H FVG overlapping the origin [A]."""
+    def _zone_from(self, fvgs, timeframe, sign, origin_price,
+                   sweep_start):
+        """Most recent unfilled FVG overlapping the origin."""
         tolerance = self.config.zone_overlap_atr_15m * self.atr15
         wanted = "BULLISH_FVG" if sign > 0 else "BEARISH_FVG"
         best = None
-        for fvg in self._fvgs_1h:
+        for fvg in fvgs:
             if fvg["type"] != wanted:
                 continue
             if fvg["formed_close"] is None \
@@ -328,13 +329,22 @@ class _Engine:
                     <= fvg["upper"] + tolerance):
                 continue
             best = {
-                "timeframe": "1H",
+                "timeframe": timeframe,
+                "grade": timeframe,
                 "lower": fvg["lower"], "upper": fvg["upper"],
                 "midpoint": (fvg["lower"] + fvg["upper"]) / 2.0,
                 "size": fvg["size"],
                 "formed_at": fvg["formed_close"].isoformat(),
             }
         return best
+
+    def zone_entry(self, sign, origin_price, sweep_start):
+        """Phase 2 zone: unfilled 1H FVG overlapping origin, else
+        unfilled 15M FVG overlapping origin (1H graded higher)."""
+        return (self._zone_from(self._fvgs_1h, "1H", sign,
+                                origin_price, sweep_start)
+                or self._zone_from(self._fvgs_15m, "15M", sign,
+                                   origin_price, sweep_start))
 
     def dol_candidates(self, sign, entry):
         """Opposing-liquidity candidates beyond entry (label, price)."""
@@ -797,6 +807,7 @@ class _Engine:
             and 0 < sign * (far_edge - lv["price"]) <= size]
         return {
             "timeframe": zone.get("timeframe"),
+            "zone_grade": zone.get("grade") or zone.get("timeframe"),
             "lower": lower,
             "upper": upper,
             "fresh": fresh,
@@ -1821,6 +1832,9 @@ class _Engine:
             sign, origin, zone, sweep_index, sweep_extreme)
         if zone_metrics:
             labels.append(
+                "ZONE_1H" if zone_metrics.get("zone_grade") == "1H"
+                else "ZONE_15M")
+            labels.append(
                 "FRESH_ZONE" if zone_metrics["fresh"]
                 else "MITIGATED_ZONE")
             if zone_metrics["institutional"]:
@@ -1976,9 +1990,9 @@ class _Engine:
                     None)
                 if confirmation_index is None:
                     continue
-                zone = self.zone_1h(sign, origin["price"], sweep["_start"])
+                zone = self.zone_entry(sign, origin["price"], sweep["_start"])
                 if zone is None:
-                    self._audit("NO_1H_FVG_ZONE", sign, origin, sweep)
+                    self._audit("NO_FVG_ZONE", sign, origin, sweep)
                     continue
                 zone_low_o = sign * (zone["lower"] if sign > 0
                                      else zone["upper"])

@@ -23,9 +23,14 @@ Pre-registered shadow variants (never pooled):
           added 13 Dec pre-first-session, B itself unmutated).
 
 PHASE 2 (Mon 14 Dec 2026, Andy's direction, shadow day 1):
-A/B/B2 entry window extended from Asia-only to Asia AND London
-(Asia 09:15-17:00 + London 18:00-00:30 Brisbane; 17:00-18:00
-settle gap, no entries).  All other dials/gates unchanged.
+(1) A/B/B2 entry window extended from Asia-only to Asia AND
+London (Asia 09:15-17:00 + London 18:00-00:30 Brisbane;
+17:00-18:00 settle gap, no entries).
+(2) FVG zone relaxed a little (Andy 21:28): A/B/B2 entry zone =
+unfilled 1H FVG overlapping origin OR unfilled 15M FVG
+overlapping origin, 1H preferred/graded higher; zone timeframe
++ grade logged (H7) so 1H-zone vs 15M-zone outcomes split.
+All other dials/gates unchanged; C unchanged.
 Records from this phase carry SHADOW_PHASE so the Saturday review
 can split pre/post change; earlier journal records are untouched
 and carry no phase field (phase 1 = Asia-only).
@@ -38,7 +43,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-asia-london-2026-12-14"
+SHADOW_PHASE = "phase2-asia-london-fvg15-2026-12-14"
 
 
 @dataclass(frozen=True)
@@ -64,7 +69,8 @@ class R8V2Config:
     trigger_window_candles: int = 36       # trigger within 3h of sweep [G]
 
     # --- Andy entry zone / proximity / stop [A] ---
-    zone_overlap_atr_15m: float = 0.10     # 1H FVG overlap tolerance [G]
+    zone_overlap_atr_15m: float = 0.10     # FVG overlap tolerance [G]
+    zone_timeframes: tuple = ("1H", "15M")  # phase 2: 1H preferred, 15M fallback
     entry_max_distance_points: float = 60.0
     stop_floor_points: float = 15.0
     stop_cap_points: float = 80.0

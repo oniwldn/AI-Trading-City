@@ -223,7 +223,25 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNone(result["trade_plan"])
         reasons = [e["reason"] for e in result["audit_events"]]
-        self.assertIn("NO_1H_FVG_ZONE", reasons)
+        self.assertIn("NO_FVG_ZONE", reasons)
+
+    def test_15m_fvg_zone_fallback_phase2(self):
+        # Phase 2 (Andy, 14 Dec 2026): no 1H zone, unfilled 15M
+        # FVG overlapping origin qualifies, graded 15M.
+        snap, now = scenario(with_zone=False)
+        snap["15M"] = snap["15M"] + [
+            candle(at(8, 0), 26880, 26910, 26800, 26895),
+            candle(at(8, 15), 26895, 27080, 26890, 26960),
+            candle(at(8, 30), 26960, 27100, 26940, 26970),
+        ]
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-A"])
+        plan = result["trade_plan"]
+        self.assertIsNotNone(plan, result["audit_events"])
+        zone = plan["factor_metrics"]["zone"]
+        self.assertEqual(zone["timeframe"], "15M")
+        self.assertEqual(zone["zone_grade"], "15M")
+        self.assertIn("ZONE_15M", plan["labels"])
 
     def test_stop_cap_blocks(self):
         snap, now = scenario(sweep_low=26800)
@@ -240,7 +258,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNotNone(result["trade_plan"])
         self.assertEqual(result["trade_plan"]["phase"],
-                         "phase2-asia-london-2026-12-14")
+                         "phase2-asia-london-fvg15-2026-12-14")
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertNotIn("LONDON_WOULD_BE", reasons)
 
@@ -254,7 +272,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("OUT_OF_SESSION", reasons)
         for event in result["audit_events"]:
             self.assertEqual(event["phase"],
-                             "phase2-asia-london-2026-12-14")
+                             "phase2-asia-london-fvg15-2026-12-14")
 
     def test_short_mirror_higher_bar(self):
         snap, now = scenario()
@@ -354,7 +372,7 @@ class JournalManagementTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             log = Path(tmp) / "shadow.jsonl"
             event = {"variant": "V2.1-A", "tower": "nasdaq",
-                     "direction": "LONG", "reason": "NO_1H_FVG_ZONE",
+                     "direction": "LONG", "reason": "NO_FVG_ZONE",
                      "origin_label": "ASIA LOW", "origin_price": 26930,
                      "sweep_time": "2026-12-14T00:00:00+00:00",
                      "trigger_time": "2026-12-14T00:05:00+00:00"}
