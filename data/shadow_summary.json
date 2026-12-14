@@ -1,21 +1,22 @@
 {
  "counts": {
-  "near_miss": 506,
-  "open": 3,
+  "near_miss": 536,
+  "open": 4,
   "outcomes": 0,
-  "signals": 3
+  "signals": 4
  },
- "generated_at": "2026-12-14T14:06:43.297048+00:00",
- "last_poll_at": "2026-12-14T14:06:43.297048+00:00",
+ "generated_at": "2026-12-14T14:11:55.615673+00:00",
+ "last_poll_at": "2026-12-14T14:11:55.615673+00:00",
  "near_miss_counts": {
   "NO_1H_FVG_ZONE": 162,
   "NO_5M_FVG": 23,
   "NO_DOL_ROOM": 3,
   "NO_FVG_ZONE": 12,
   "NO_RETRACE": 28,
-  "RR_FLOOR": 3,
-  "STALE_TRIGGER": 3,
-  "STOP_TOO_WIDE": 227,
+  "OPEN_SIGNAL": 6,
+  "RR_FLOOR": 6,
+  "STALE_TRIGGER": 18,
+  "STOP_TOO_WIDE": 233,
   "SWEEP_FLAGGED": 45
  },
  "open_signals": [
@@ -120,10 +121,72 @@
    "target_classification": "EXTERNAL",
    "variant": "V2.1-B2",
    "zone_fresh": null
+  },
+  {
+   "bos_confirmed": false,
+   "direction": "LONG",
+   "dol_label": "PDH",
+   "dol_price": 26501.55,
+   "entry": 26378.5,
+   "entry_model": "failure_swing",
+   "labels": [
+    "ASIA_RANGE",
+    "BIAS_AGREE",
+    "EMA_RECLAIM",
+    "PD_EQ_AGAINST",
+    "FAILURE_SWING",
+    "DISCOUNT_ENTRY",
+    "EXTERNAL_TARGET"
+   ],
+   "macro_window": "LONDON_OTHER",
+   "opened_at": "2026-12-14T14:10:00+00:00",
+   "origin_label": "ASIA LOW",
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "SHORT",
+   "planned_rr": 1.0,
+   "premium_discount": "DISCOUNT",
+   "signal_id": "SH-18013ece39a95f8a",
+   "stacked_dol_count": 2,
+   "stop": 26278.4,
+   "target": 26478.6,
+   "target_classification": "EXTERNAL",
+   "variant": "V2.1-C",
+   "zone_fresh": true
   }
  ],
  "poll_status": "OK",
  "recent_signals": [
+  {
+   "bos_confirmed": false,
+   "direction": "LONG",
+   "dol_label": "PDH",
+   "dol_price": 26501.55,
+   "entry": 26378.5,
+   "entry_model": "failure_swing",
+   "labels": [
+    "ASIA_RANGE",
+    "BIAS_AGREE",
+    "EMA_RECLAIM",
+    "PD_EQ_AGAINST",
+    "FAILURE_SWING",
+    "DISCOUNT_ENTRY",
+    "EXTERNAL_TARGET"
+   ],
+   "macro_window": "LONDON_OTHER",
+   "opened_at": "2026-12-14T14:10:00+00:00",
+   "origin_label": "ASIA LOW",
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "SHORT",
+   "planned_rr": 1.0,
+   "premium_discount": "DISCOUNT",
+   "signal_id": "SH-18013ece39a95f8a",
+   "stacked_dol_count": 2,
+   "stop": 26278.4,
+   "target": 26478.6,
+   "target_classification": "EXTERNAL",
+   "variant": "V2.1-C",
+   "zone_fresh": true
+  },
   {
    "bos_confirmed": false,
    "direction": "LONG",
@@ -279,9 +342,9 @@
    "factors": {},
    "labels": {},
    "losses": 0,
-   "open": 0,
+   "open": 1,
    "reached_dol": 0,
-   "signals": 0,
+   "signals": 1,
    "total_r": 0.0,
    "win_rate": null,
    "wins": 0
