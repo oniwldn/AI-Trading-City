@@ -180,7 +180,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now},
             config=VARIANTS["V2.1-A"])["trade_plan"]
         metrics = plan["factor_metrics"]
-        self.assertEqual(metrics["schema_version"], 5)
+        self.assertEqual(metrics["schema_version"], 6)
         trigger = metrics["displacement"]["trigger"]
         self.assertAlmostEqual(trigger["body_ratio"], 40 / 48)
         self.assertGreater(trigger["expansion_multiple"], 1.5)
@@ -233,13 +233,28 @@ class AndyVariantTests(unittest.TestCase):
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertIn("STOP_TOO_WIDE", reasons)
 
-    def test_london_would_be_audit_only(self):
+    def test_london_entry_phase2(self):
+        # Phase 2 (Andy, 14 Dec 2026): A/B/B2 enter in London too.
         snap, now = scenario(trigger_hour=18, trigger_minute=35)
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-A"])
+        self.assertIsNotNone(result["trade_plan"])
+        self.assertEqual(result["trade_plan"]["phase"],
+                         "phase2-asia-london-2026-12-14")
+        reasons = [e["reason"] for e in result["audit_events"]]
+        self.assertNotIn("LONDON_WOULD_BE", reasons)
+
+    def test_settle_gap_no_entries(self):
+        # 17:00-18:00 Brisbane settle gap: no A/B/B2 entries.
+        snap, now = scenario(trigger_hour=17, trigger_minute=30)
         result = evaluate_r8v2(
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNone(result["trade_plan"])
         reasons = [e["reason"] for e in result["audit_events"]]
-        self.assertIn("LONDON_WOULD_BE", reasons)
+        self.assertIn("OUT_OF_SESSION", reasons)
+        for event in result["audit_events"]:
+            self.assertEqual(event["phase"],
+                             "phase2-asia-london-2026-12-14")
 
     def test_short_mirror_higher_bar(self):
         snap, now = scenario()
@@ -318,7 +333,7 @@ class JournalManagementTests(unittest.TestCase):
                 {**plan, "tower": "nasdaq"}, log, now=now)
             self.assertTrue(created)
             self.assertEqual(
-                record["factor_metrics"]["schema_version"], 5)
+                record["factor_metrics"]["schema_version"], 6)
             shadow_journal.log_outcome({
                 "signal_id": record["signal_id"],
                 "variant": "V2.1-A", "tower": "nasdaq",

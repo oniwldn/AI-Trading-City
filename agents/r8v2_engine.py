@@ -23,8 +23,8 @@ Andy sequence (long primary, short higher-bar mirror):
   extreme (15pt floor / 80pt cap) -> target nearest edge of the
   opposing DOL cluster (Asia High / PDH / PWH / untapped swing),
   minimum planned RR 2.0R (short mirror 3.0R, max 1/day).
-  Asia entries 09:15-17:00 Brisbane; London would-be entries are
-  audit-logged, not traded.  Caps/cooldown/no-flip/news sit-out per
+  Entries Asia 09:15-17:00 + London 18:00-00:30 Brisbane
+  (phase 2, Andy 14 Dec 2026; was Asia-only with London audit).  Caps/cooldown/no-flip/news sit-out per
   design; guards arrive via context (journal-derived in shadow).
 
 Stateless: rebuilt from closed candles each evaluation; the trigger
@@ -43,7 +43,7 @@ from agents.dol_map import build_dol_map
 from agents.fvg_detector import detect_fvgs
 from agents.key_level_engine import calculate_atr
 from agents.magnets import closed_candles, parse_candle_time, snapshot_now
-from agents.r8v2_config import DEFAULT_R8V2_CONFIG
+from agents.r8v2_config import DEFAULT_R8V2_CONFIG, SHADOW_PHASE
 
 BRISBANE = ZoneInfo("Australia/Brisbane")
 
@@ -396,6 +396,7 @@ class _Engine:
     def _audit(self, reason, sign, origin=None, sweep=None, detail=None,
                planned_rr=None, entry=None, stop=None, target=None):
         event = {
+            "phase": SHADOW_PHASE,
             "variant": self.config.variant,
             "direction": "LONG" if sign > 0 else "SHORT",
             "reason": reason,
@@ -1626,8 +1627,9 @@ class _Engine:
             # H16 stacked_dol + H17 macro_window + H18 premium.
             # v5 (13 Dec Brad sub-fields, pre-first-session):
             # BOS confirmation, zone grading, external target.
-            # A/B signal generation unchanged.
-            "schema_version": 5,
+            # v6 (14 Dec phase 2, Andy): A/B/B2 London entries
+            # added; phase marker on signal/audit records.
+            "schema_version": 6,
             "labels": list(labels),
             **research,
             "displacement": {
@@ -1844,10 +1846,14 @@ class _Engine:
         t = local.time()
         cfg = self.config
         if cfg.kind == "ANDY":
+            # Phase 2 (Andy, 14 Dec 2026): Asia AND London entries.
+            # Asia 09:15-17:00, settle gap 17:00-18:00, London
+            # 18:00-00:30 (all Brisbane, trigger close time).
             if dtime(*cfg.asia_entry_start) <= t < dtime(*cfg.asia_entry_end):
                 return None
-            if t >= dtime(*cfg.asia_entry_end) or t < dtime(*cfg.london_audit_end):
-                return "LONDON_WOULD_BE"
+            if t >= dtime(*cfg.london_entry_start) \
+                    or t < dtime(*cfg.london_entry_end):
+                return None
             return "OUT_OF_SESSION"
         if dtime(*cfg.asia_entry_start) <= t < dtime(*cfg.comparator_asia_end):
             return None
@@ -1900,6 +1906,7 @@ class _Engine:
                                 sequence["sweep_index"]))
         pd_eq = self._pd_eq_context(sign, entry)
         plan = {
+            "phase": SHADOW_PHASE,
             "variant": self.config.variant,
             "entry_model": entry_model["model"],
             "pd_eq_bias": pd_eq.get("bias"),

@@ -22,12 +22,23 @@ Pre-registered shadow variants (never pooled):
           first external level in path (James video step 5;
           added 13 Dec pre-first-session, B itself unmutated).
 
+PHASE 2 (Mon 14 Dec 2026, Andy's direction, shadow day 1):
+A/B/B2 entry window extended from Asia-only to Asia AND London
+(Asia 09:15-17:00 + London 18:00-00:30 Brisbane; 17:00-18:00
+settle gap, no entries).  All other dials/gates unchanged.
+Records from this phase carry SHADOW_PHASE so the Saturday review
+can split pre/post change; earlier journal records are untouched
+and carry no phase field (phase 1 = Asia-only).
+
 Shadow logging only.  Nothing here trades, records a demo trade, or
 starts the shadow (separate ``shadow_on`` gate, default off).
 Demo/paper only.
 """
 
 from dataclasses import dataclass, replace
+
+# Labelled phase marker stamped on every signal/audit record.
+SHADOW_PHASE = "phase2-asia-london-2026-12-14"
 
 
 @dataclass(frozen=True)
@@ -83,8 +94,10 @@ class R8V2Config:
 
     # --- Sessions (Brisbane) [A][J-U10] ---
     asia_entry_start: tuple = (9, 15)      # 09:00 open + 15m settle
-    asia_entry_end: tuple = (17, 0)        # Andy entries end; London audit
-    london_audit_end: tuple = (0, 30)      # would-be entries logged to here
+    asia_entry_end: tuple = (17, 0)        # Asia entries end (settle gap)
+    # Phase 2 (14 Dec 2026, Andy): London entries for A/B/B2 too.
+    london_entry_start: tuple = (18, 0)    # London open
+    london_entry_end: tuple = (0, 30)      # London entries end
     comparator_asia_end: tuple = (17, 45)
     comparator_london_start: tuple = (18, 15)
     comparator_london_end: tuple = (0, 15)

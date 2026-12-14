@@ -398,7 +398,7 @@ def _session_label(now=None):
     if 9 <= hour < 18:
         return "ASIA — ENTRIES WATCHED"
     if hour >= 18 or hour < 0.5:
-        return "LONDON — AUDIT + COMPARATOR"
+        return "LONDON — ENTRIES WATCHED"
     return "OVERNIGHT — SHADOW IDLE"
 
 

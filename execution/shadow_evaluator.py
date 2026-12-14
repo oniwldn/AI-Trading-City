@@ -76,8 +76,8 @@ def read_hold_state(state_file=DEFAULT_STATE_FILE, city_state_file=None):
 
 
 def in_session(now):
-    """Asia + London hours, weekdays, Brisbane (London audit and
-    comparator entries need the evening poll)."""
+    """Asia + London hours, weekdays, Brisbane (phase 2: A/B/B2
+    and comparator entries both need the evening poll)."""
     local = now.astimezone(BRISBANE)
     if local.weekday() >= 5:
         return False
