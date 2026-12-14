@@ -41,7 +41,7 @@ class PdEqTests(unittest.TestCase):
         self.assertEqual(plan["pd_eq_bias"], "LONG")
         self.assertTrue(plan["pd_eq_aligned"])
         self.assertIn("PD_EQ_ALIGNED", plan["labels"])
-        self.assertEqual(plan["factor_metrics"]["schema_version"], 11)
+        self.assertEqual(plan["factor_metrics"]["schema_version"], 12)
         # Indicator on the evaluation result for the dashboard.
         self.assertEqual(result["pd_eq"]["bias"], "LONG")
 

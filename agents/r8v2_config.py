@@ -40,6 +40,18 @@ distance.  Target = NEXT key level only (Asia/PD/PW H/L),
 max 1/day, FVG never a target; zone/retest logged only.
 C unchanged (now a closer cousin: same retrace entry, fixed
 1:1, sweep-optional path).
+TRIGGER TIMING (Andy 14 Dec 23:59): 'It will never take a trade
+if the entry doesn't pull the trigger before price moves beyond
+the stop point.' Asia Low grind reversal: no 5M displacement
+candle qualified (0.60/1.5x) until price was >80pts from the
+sweep extreme -> STOP_TOO_WIDE x64. Loosened: displacement
+0.50/1.2x, leg 15pts, retrace 20%, 1m trigger 0.50/1.0x, and
+5M displacement no longer a hard gate when sweep+reclaim+leg+
+1m retrace failure all present. Replay chose keeping the
+5M gate with loosened dials over making it optional: Asia Low
+triggered 22:26 entry 26336 stop 26297 target PDH 4.21R,
+Asia High short unchanged 2.73R, sideways 09:15-11:00 zero.
+Stop sweep peak+15, 80pt cap, RR>=2, next level unchanged.
 NY A+ (Andy 14 Dec 23:56): A/B/B2 may also enter in New York
 00:45-07:00 Brisbane, but ONLY A+ setups (see config dials);
 non-A+ NY setups audit as NY_NOT_A_PLUS.  C unchanged.
@@ -55,7 +67,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing"
 
 
 @dataclass(frozen=True)
@@ -75,8 +87,8 @@ class R8V2Config:
 
     # --- Displacement [R][J-U1 placeholder thresholds, G] ---
     displacement_lookback: int = 10        # prior candles for avg body
-    displacement_body_ratio: float = 0.60  # body >= 60% of range
-    displacement_body_expansion: float = 1.50  # body >= 1.5x avg body
+    displacement_body_ratio: float = 0.50  # body >= 50% of range (loosened 14 Dec 23:59, Andy trigger-timing)
+    displacement_body_expansion: float = 1.20  # body >= 1.2x avg body (was 1.5x; grind reversals never qualified)
     displacement_window_candles: int = 12  # confirmation within 1h of sweep
     trigger_window_candles: int = 36       # trigger within 3h of sweep [G]
 
@@ -142,7 +154,12 @@ class R8V2Config:
     # Entry freshness plumbing (scales with evaluator cadence).
     trigger_fresh_minutes: int = 10
     # Phase 2 1m retrace entry (Andy 14 Dec 21:37).
-    retrace_leg_min_points: float = 25.0  # leg beyond origin first
+    retrace_leg_min_points: float = 15.0  # leg beyond origin first (was 25; Andy 14 Dec 23:59)
+    andy_retrace_min_fraction: float = 0.20  # was 0.25 shared w/ C
+    trigger_body_ratio: float = 0.50  # 1m reversal candle body/range
+    trigger_body_expansion: float = 1.00  # 1m body vs avg 1m body
+    displacement_required: bool = True  # gate kept; dials loosened instead (replay: optional gate added repeats)
+    sweep_min_depth_points: float = 5.0  # sweep must trade >=5pts beyond level (14 Dec replay: sideways touch depth 0 = junk)
     entry_fresh_minutes: int = 35  # retrospective 1m catch-up window
     no_chase_r: float = 0.25
 

@@ -176,6 +176,20 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("HTF_FVG", plan["labels"])
         self.assertEqual(plan["partial_fraction"], 0.0)
 
+    def test_trigger_timing_dials_loosened(self):
+        # Andy 14 Dec 23:59: entry must trigger before price moves
+        # beyond the stop point (Asia Low grind, STOP_TOO_WIDE x64).
+        cfg = VARIANTS["V2.1-A"]
+        self.assertEqual(cfg.displacement_body_ratio, 0.50)
+        self.assertEqual(cfg.displacement_body_expansion, 1.20)
+        self.assertEqual(cfg.retrace_leg_min_points, 15.0)
+        self.assertEqual(cfg.andy_retrace_min_fraction, 0.20)
+        self.assertEqual(cfg.trigger_body_ratio, 0.50)
+        self.assertEqual(cfg.trigger_body_expansion, 1.00)
+        self.assertEqual(cfg.sweep_min_depth_points, 5.0)
+        self.assertTrue(cfg.displacement_required)
+        self.assertEqual(cfg.stop_cap_points, 80.0)
+
     def test_variant_b_same_entries_with_management(self):
         snap, now = scenario()
         a = evaluate_r8v2(snap, context={"now": now},
@@ -194,7 +208,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now},
             config=VARIANTS["V2.1-A"])["trade_plan"]
         metrics = plan["factor_metrics"]
-        self.assertEqual(metrics["schema_version"], 11)
+        self.assertEqual(metrics["schema_version"], 12)
         trigger = metrics["displacement"]["trigger"]
         self.assertAlmostEqual(trigger["body_ratio"], 15 / 52)
         self.assertIsNotNone(trigger["expansion_multiple"])
@@ -278,7 +292,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNotNone(result["trade_plan"])
         self.assertEqual(result["trade_plan"]["phase"],
-                         "phase2-continuation-2026-12-14+ny-a-plus")
+                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing")
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertNotIn("LONDON_WOULD_BE", reasons)
 
@@ -292,7 +306,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("OUT_OF_SESSION", reasons)
         for event in result["audit_events"]:
             self.assertEqual(event["phase"],
-                             "phase2-continuation-2026-12-14+ny-a-plus")
+                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing")
 
     def _shifted_to_ny(self, snap, now, hours=15):
         """Move only the sweep/trigger sequence to Tue 01:05
@@ -429,7 +443,7 @@ class JournalManagementTests(unittest.TestCase):
                 {**plan, "tower": "nasdaq"}, log, now=now)
             self.assertTrue(created)
             self.assertEqual(
-                record["factor_metrics"]["schema_version"], 11)
+                record["factor_metrics"]["schema_version"], 12)
             shadow_journal.log_outcome({
                 "signal_id": record["signal_id"],
                 "variant": "V2.1-A", "tower": "nasdaq",

@@ -1654,8 +1654,9 @@ class _Engine:
             # v10 (14 Dec phase 2, Andy 21:42): stop sweep peak
             # +15, target next key level only, 2.0R both ways.
             # v11 (14 Dec, Andy 23:56): NY A+-only entries;
+            # v12 (14 Dec, Andy 23:59): trigger-timing loosening;
             # ny_a_plus criteria block on plans/audits.
-            "schema_version": 11,
+            "schema_version": 12,
             "labels": list(labels),
             **research,
             "displacement": {
@@ -2077,7 +2078,10 @@ class _Engine:
             sweep_extreme = sweep["low"] if sign > 0 else sweep["high"]
             for origin in self.origins(sign, sweep["_start"]):
                 origin_o = sign * origin["price"]
-                if sign * sweep_extreme >= origin_o:
+                # Sweep must actually take liquidity beyond the
+                # level, not merely touch it (sideways replay junk).
+                if sign * sweep_extreme > origin_o - \
+                        cfg.sweep_min_depth_points:
                     continue
                 close_back = sign * sweep["close"] > origin_o or (
                     i + 1 <= t and sign * self.c5[i + 1]["close"] > origin_o)
@@ -2089,11 +2093,20 @@ class _Engine:
                      if self._disp_at(d, sign)
                      and sign * self.c5[d]["close"] > origin_o),
                     None)
-                if confirmation_index is None:
+                # Trigger timing (Andy 14 Dec 23:59): displacement
+                # dials loosened (0.50/1.2x) so grind reversals
+                # confirm while the stop is still viable; gate kept
+                # (optional-gate replay added repeat plans).
+                displacement_confirmed = confirmation_index is not None
+                if confirmation_index is None and \
+                        cfg.displacement_required:
                     continue
+                if confirmation_index is None:
+                    confirmation_index = i
                 found = self._retrace_trigger_1m(
                     sign, origin, sweep, sweep_extreme,
-                    self.c5[confirmation_index]["_close_time"])
+                    self.c5[confirmation_index]["_close_time"]
+                    if displacement_confirmed else sweep["_close_time"])
                 if found is None:
                     continue
                 entry_candle, retrace_extreme, leg_extreme = found
@@ -2154,6 +2167,7 @@ class _Engine:
                     "origin_zone_grade": (
                         origin_zone["grade"] if origin_zone else "NONE"),
                     "entry_model_kind": "SWEEP_1M_RETRACE",
+                    "displacement_confirmed": displacement_confirmed,
                     "stop_anchor": "SWEEP_PEAK_15",
                     "sweep_peak": sweep_peak,
                     "leg_extreme": leg_extreme,
@@ -2186,7 +2200,8 @@ class _Engine:
         """First 1m retrace-reversal trigger after displacement.
 
         Leg must first travel >= retrace_leg_min_points beyond the
-        origin; then retrace >=25% of the sweep-to-leg move toward
+        origin; then retrace >= andy_retrace_min_fraction of the
+        sweep-to-leg move toward
         the swept level without exceeding the sweep extreme
         (lower high / higher low); trigger = 1m displacement-body
         candle closing beyond the prior 1m extreme in direction.
@@ -2211,7 +2226,7 @@ class _Engine:
                 and sign * (leg_extreme - origin["price"])
                 >= cfg.retrace_leg_min_points
                 and abs(retrace_extreme - leg_extreme)
-                >= cfg.retrace_min_fraction
+                >= cfg.andy_retrace_min_fraction
                 * abs(leg_extreme - sweep_extreme)
                 and sign * retrace_extreme > sign * sweep_extreme)
             if not qualified:
@@ -2234,13 +2249,13 @@ class _Engine:
             body = sign * (candle["close"] - candle["open"])
             candle_range = candle["high"] - candle["low"]
             if body <= 0 or candle_range <= 0 or \
-                    body / candle_range < cfg.displacement_body_ratio:
+                    body / candle_range < cfg.trigger_body_ratio:
                 if sign * adverse < sign * retrace_extreme:
                     retrace_extreme = adverse
                 continue
             j = index_of[id(candle)]
             prior_bodies = bodies[max(0, j - cfg.displacement_lookback):j]
-            if prior_bodies and body < cfg.displacement_body_expansion * \
+            if prior_bodies and body < cfg.trigger_body_expansion * \
                     (sum(prior_bodies) / len(prior_bodies)):
                 if sign * adverse < sign * retrace_extreme:
                     retrace_extreme = adverse
