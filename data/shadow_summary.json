@@ -1,26 +1,26 @@
 {
  "counts": {
-  "near_miss": 3047,
+  "near_miss": 3057,
   "open": 0,
   "outcomes": 8,
   "signals": 8
  },
- "generated_at": "2026-12-15T10:13:42.416861+00:00",
- "last_poll_at": "2026-12-15T10:13:42.416861+00:00",
+ "generated_at": "2026-12-15T10:25:35.562320+00:00",
+ "last_poll_at": "2026-12-15T10:25:35.562320+00:00",
  "near_miss_counts": {
   "MAX_TRADES_DAY": 9,
   "NO_1H_FVG_ZONE": 162,
-  "NO_5M_FVG": 120,
+  "NO_5M_FVG": 121,
   "NO_DOL_ROOM": 35,
   "NO_FVG_ZONE": 12,
   "NO_RETRACE": 110,
   "OPEN_SIGNAL": 15,
-  "OUT_OF_SESSION": 42,
+  "OUT_OF_SESSION": 45,
   "RR_FLOOR": 816,
   "SHORT_RR_BAR": 75,
   "STALE_TRIGGER": 252,
   "STOP_TOO_WIDE": 1225,
-  "SWEEP_FLAGGED": 174
+  "SWEEP_FLAGGED": 180
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -342,6 +342,20 @@
  ],
  "recent_sweeps": [
   {
+   "direction": "LONG",
+   "origin_label": "NYAM LOW",
+   "origin_price": 26067.75,
+   "sweep_time": "2026-12-15T10:20:00+00:00",
+   "trigger_time": "2026-12-15T10:20:00+00:00"
+  },
+  {
+   "direction": "LONG",
+   "origin_label": "NYAM LOW",
+   "origin_price": 26067.75,
+   "sweep_time": "2026-12-15T10:15:00+00:00",
+   "trigger_time": "2026-12-15T10:15:00+00:00"
+  },
+  {
    "direction": "SHORT",
    "origin_label": "ASIA HIGH",
    "origin_price": 26225.7,
@@ -410,20 +424,6 @@
    "origin_price": 26067.75,
    "sweep_time": "2026-12-15T02:45:00+00:00",
    "trigger_time": "2026-12-15T02:45:00+00:00"
-  },
-  {
-   "direction": "LONG",
-   "origin_label": "NYAM LOW",
-   "origin_price": 26067.75,
-   "sweep_time": "2026-12-15T02:40:00+00:00",
-   "trigger_time": "2026-12-15T02:40:00+00:00"
-  },
-  {
-   "direction": "LONG",
-   "origin_label": "NYAM LOW",
-   "origin_price": 26067.75,
-   "sweep_time": "2026-12-15T02:30:00+00:00",
-   "trigger_time": "2026-12-15T02:30:00+00:00"
   }
  ],
  "schema_version": 1,
