@@ -52,6 +52,11 @@ except Exception:  # pragma: no cover
     _github_log = None
 
 try:
+    from execution.nazgul_state import nazgul_state
+except Exception:  # pragma: no cover
+    nazgul_state = None
+
+try:
     from execution.trade_chart import build_trade_chart
 except Exception:  # pragma: no cover
     build_trade_chart = None
@@ -805,6 +810,13 @@ def render_nasdaq(cfg):
         },
         "trade_study": {"records": 0},
         "agents": agents,
+        # Nazgûl lore overlay (Andy, 15 Dec 2026): Eye watches,
+        # entry is the wraith diving in. Display only.
+        "nazgul": (nazgul_state(summary, variant_states)
+                   if nazgul_state is not None else
+                   {"mode": "watch",
+                    "label": "THE EYE WATCHES · NAZGÛL CIRCLING",
+                    "detail": "Shadow watching", "signal_id": None}),
     }
     scene = _scene_html(cfg, city_data)
     if scene:
@@ -1238,6 +1250,9 @@ def render_gold(cfg):
         },
         "trade_study": {"records": 0},
         "agents": agents,
+        # Gold is deferred: no Nazgûl dive on the gold tower.
+        "nazgul": {"mode": "hidden", "label": "", "detail": "",
+                   "signal_id": None},
     }
     scene = _scene_html(cfg, city_data)
     if scene:

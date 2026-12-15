@@ -50,6 +50,33 @@
     .agent-hint{margin-top:11px;font-size:8px;letter-spacing:1.2px;color:#5f5047}
     .agent-label{position:absolute;transform:translate(-50%,-50%);padding:5px 8px;border:1px solid rgba(137,76,39,.7);background:rgba(7,4,3,.82);color:#d1b49b;font-size:9px;letter-spacing:1.3px;white-space:nowrap;pointer-events:none;text-shadow:0 2px 8px #000;opacity:.86}
 
+    /* ---- NAZGÛL ENTRY OVERLAY (Andy, 15 Dec 2026) ----
+       Eye watches the liquidity battle; entry is the wraith on
+       the Nazgûl diving in. Display lore only. */
+    #nazgulOverlay{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:24}
+    #nazgulOverlay.naz-hidden{display:none}
+    #nazgulFlare{position:absolute;left:50%;top:9%;width:340px;height:190px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse at center,rgba(255,110,22,.34),rgba(255,58,8,.14) 48%,transparent 72%);filter:blur(8px);opacity:0;transition:opacity .4s}
+    #nazgulOverlay.naz-sweep #nazgulFlare,#nazgulOverlay.naz-long #nazgulFlare,#nazgulOverlay.naz-short #nazgulFlare{opacity:1}
+    #nazgulBeast{position:absolute;left:27%;top:13%;width:min(32vw,360px);min-width:215px;filter:drop-shadow(0 18px 20px rgba(0,0,0,.78));transform-origin:50% 50%;will-change:transform}
+    #nazgulBeast svg{display:block;width:100%;height:auto;overflow:visible}
+    .naz-wing-l{transform-origin:178px 94px;animation:nazFlapL .82s ease-in-out infinite alternate}
+    .naz-wing-r{transform-origin:190px 94px;animation:nazFlapR .82s ease-in-out infinite alternate}
+    @keyframes nazFlapL{from{transform:rotate(5deg)}to{transform:rotate(-9deg)}}
+    @keyframes nazFlapR{from{transform:rotate(-5deg)}to{transform:rotate(9deg)}}
+    #nazgulOverlay.naz-watch #nazgulBeast{animation:nazCircle 7s ease-in-out infinite}
+    #nazgulOverlay.naz-sweep #nazgulBeast{animation:nazCircle 4.2s ease-in-out infinite}
+    #nazgulOverlay.naz-long #nazgulBeast{animation:nazDiveLong 3s cubic-bezier(.22,.75,.24,1) forwards}
+    #nazgulOverlay.naz-short #nazgulBeast{animation:nazDiveShort 3s cubic-bezier(.22,.75,.24,1) forwards}
+    @keyframes nazCircle{0%{transform:translate(-38%,0) rotate(-3deg) scale(.82)}25%{transform:translate(0,-6%) rotate(2deg) scale(.9)}50%{transform:translate(38%,2%) rotate(4deg) scale(.84)}75%{transform:translate(0,9%) rotate(0deg) scale(.78)}100%{transform:translate(-38%,0) rotate(-3deg) scale(.82)}}
+    @keyframes nazDiveLong{0%{transform:translate(-150%,-18%) rotate(-9deg) scale(.9)}42%{transform:translate(-18%,22%) rotate(8deg) scale(1.06)}70%{transform:translate(14%,58%) rotate(-3deg) scale(1.02)}100%{transform:translate(6%,48%) rotate(0deg) scale(1)}}
+    @keyframes nazDiveShort{0%{transform:translate(150%,-18%) rotate(9deg) scale(.9) scaleX(-1)}42%{transform:translate(18%,22%) rotate(-8deg) scale(1.06) scaleX(-1)}70%{transform:translate(-14%,58%) rotate(3deg) scale(1.02) scaleX(-1)}100%{transform:translate(-6%,48%) rotate(0deg) scale(1) scaleX(-1)}}
+    #nazgulBanner{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);padding:8px 15px;border:1px solid rgba(224,150,84,.72);background:rgba(8,3,2,.84);color:#f0c9a4;font-family:'Cinzel',Georgia,serif;font-size:12px;font-weight:900;letter-spacing:2.4px;text-align:center;white-space:nowrap;box-shadow:0 0 28px rgba(255,78,16,.24)}
+    #nazgulDetail{display:block;margin-top:3px;font-family:Arial,Helvetica,sans-serif;font-size:8px;font-weight:400;letter-spacing:1.4px;color:#b8957d}
+    #nazgulOverlay.naz-long #nazgulBanner{border-color:rgba(255,196,92,.95);color:#ffe0a3}
+    #nazgulOverlay.naz-short #nazgulBanner{border-color:rgba(255,92,62,.95);color:#ffb59d}
+    @media(max-width:900px){#nazgulBeast{left:12%;top:20%;width:58vw;min-width:190px}#nazgulBanner{bottom:auto;top:132px;font-size:10px;letter-spacing:1.6px;max-width:92%;white-space:normal}}
+    @media(prefers-reduced-motion:reduce){#nazgulBeast,.naz-wing-l,.naz-wing-r{animation:none!important}}
+
     /* ---- LAYOUT FIX 2026-12-03: HUD boxes were measured overlapping in headless Chrome ---- */
     /* Desktop: #liveBanner covered the tail of the #brand heading. Mid widths: banner also */
     /* clipped the top of #councilPanel. Phones: the full-width banner covered #brand and */
@@ -157,6 +184,28 @@
     <div id="legend"><b>THE DISTRICTS</b> · VARIANT A · VARIANT B · VARIANT C · DOL MAP · FACTORS · JOURNAL</div>
     </div>
     <div id="vignette"></div>
+    <div id="nazgulOverlay" class="naz-watch" aria-label="Nazgûl entry animation">
+      <div id="nazgulFlare"></div>
+      <div id="nazgulBeast" aria-hidden="true">
+        <svg viewBox="0 0 360 220">
+          <g fill="#030202" stroke="rgba(190,96,48,.72)" stroke-width="2" stroke-linejoin="round">
+            <path class="naz-wing-l" d="M180 94 C132 34 70 14 10 26 C54 54 62 78 46 108 C82 92 106 106 130 126 C146 112 164 102 180 94 Z"/>
+            <path class="naz-wing-r" d="M190 94 C236 28 302 8 354 22 C313 50 303 77 320 106 C283 88 258 105 236 128 C220 112 204 101 190 94 Z"/>
+            <path d="M172 130 C128 154 88 174 42 210 C92 194 140 172 180 146 Z"/>
+            <path d="M148 106 C174 80 216 82 240 108 C254 130 238 153 204 158 C166 163 136 136 148 106 Z"/>
+            <path d="M228 106 C258 88 284 70 308 56 L342 66 L312 84 C293 101 272 118 248 130 C232 126 224 117 228 106 Z"/>
+            <path d="M176 94 C178 58 196 36 215 36 C234 36 244 62 242 98 L256 136 L226 120 L207 144 L191 118 L162 136 Z"/>
+          </g>
+          <circle cx="215" cy="52" r="13" fill="#050202" stroke="rgba(190,96,48,.8)" stroke-width="2"/>
+          <path d="M232 84 L292 128" stroke="#d8c8b8" stroke-width="4" stroke-linecap="round"/>
+          <path d="M286 120 L302 140" stroke="#d8c8b8" stroke-width="3" stroke-linecap="round"/>
+          <path d="M188 154 L176 184 M222 154 L236 184" stroke="#030202" stroke-width="9" stroke-linecap="round"/>
+          <path d="M162 188 L178 182 L188 194 M224 188 L240 182 L250 194" fill="none" stroke="rgba(220,140,80,.9)" stroke-width="3" stroke-linecap="round"/>
+          <circle cx="309" cy="70" r="3.5" fill="#ff4a16"/>
+        </svg>
+      </div>
+      <div id="nazgulBanner"><span id="nazgulLabel">THE EYE WATCHES · NAZGÛL CIRCLING</span><span id="nazgulDetail">Waiting for displacement + 1m retrace failure</span></div>
+    </div>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
     <script>window.THREE||document.write('<script src="https://unpkg.com/three@0.160.0/build/three.min.js"><\/script>')</script>
@@ -1572,6 +1621,20 @@
     function _resizeScene(){const w=root.clientWidth,h=root.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);}
     window.addEventListener("resize",_resizeScene);
     if(window.ResizeObserver){new ResizeObserver(_resizeScene).observe(root);}
+    </script>
+    <script>
+    // Nazgûl lore overlay state (display only; see execution/nazgul_state.py).
+    (function(){
+      var overlay=document.getElementById("nazgulOverlay");
+      if(!overlay) return;
+      var naz=(typeof DATA!=="undefined" && DATA.nazgul) || {};
+      var mode=["watch","sweep","long","short","hidden"].includes(naz.mode) ? naz.mode : "watch";
+      overlay.className="naz-"+mode;
+      var label=document.getElementById("nazgulLabel");
+      var detail=document.getElementById("nazgulDetail");
+      if(label && naz.label) label.textContent=naz.label;
+      if(detail) detail.textContent=naz.detail||"";
+    })();
     </script>
     </body>
     </html>
