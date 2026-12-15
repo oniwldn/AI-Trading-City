@@ -1,17 +1,17 @@
 {
  "counts": {
-  "near_miss": 4776,
+  "near_miss": 4854,
   "open": 0,
   "outcomes": 17,
   "signals": 17
  },
- "generated_at": "2026-12-15T18:55:14.721385+00:00",
- "last_poll_at": "2026-12-15T18:55:14.721385+00:00",
+ "generated_at": "2026-12-15T19:13:49.268246+00:00",
+ "last_poll_at": "2026-12-15T19:13:49.268246+00:00",
  "near_miss_counts": {
   "COOLDOWN": 6,
-  "MAX_TRADES_DAY": 59,
+  "MAX_TRADES_DAY": 65,
   "NO_1H_FVG_ZONE": 162,
-  "NO_5M_FVG": 169,
+  "NO_5M_FVG": 202,
   "NO_DOL_ROOM": 35,
   "NO_FVG_ZONE": 12,
   "NO_RETRACE": 121,
@@ -19,9 +19,9 @@
   "OUT_OF_SESSION": 45,
   "RR_FLOOR": 816,
   "SHORT_RR_BAR": 75,
-  "STALE_TRIGGER": 600,
-  "STOP_TOO_WIDE": 2328,
-  "SWEEP_FLAGGED": 324
+  "STALE_TRIGGER": 606,
+  "STOP_TOO_WIDE": 2355,
+  "SWEEP_FLAGGED": 330
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -689,6 +689,20 @@
  "recent_sweeps": [
   {
    "direction": "LONG",
+   "origin_label": "PDL",
+   "origin_price": 25896.6,
+   "sweep_time": "2026-12-15T19:05:00+00:00",
+   "trigger_time": "2026-12-15T19:05:00+00:00"
+  },
+  {
+   "direction": "LONG",
+   "origin_label": "PDL",
+   "origin_price": 25896.6,
+   "sweep_time": "2026-12-15T19:00:00+00:00",
+   "trigger_time": "2026-12-15T19:00:00+00:00"
+  },
+  {
+   "direction": "LONG",
    "origin_label": "ASIA LOW",
    "origin_price": 25964.7,
    "sweep_time": "2026-12-15T18:25:00+00:00",
@@ -756,20 +770,6 @@
    "origin_price": 25964.7,
    "sweep_time": "2026-12-15T17:40:00+00:00",
    "trigger_time": "2026-12-15T17:40:00+00:00"
-  },
-  {
-   "direction": "LONG",
-   "origin_label": "ASIA LOW",
-   "origin_price": 25964.7,
-   "sweep_time": "2026-12-15T17:35:00+00:00",
-   "trigger_time": "2026-12-15T17:35:00+00:00"
-  },
-  {
-   "direction": "LONG",
-   "origin_label": "NYAM LOW",
-   "origin_price": 26067.75,
-   "sweep_time": "2026-12-15T16:50:00+00:00",
-   "trigger_time": "2026-12-15T16:50:00+00:00"
   }
  ],
  "schema_version": 1,
