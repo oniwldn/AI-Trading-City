@@ -87,7 +87,7 @@
        historical panel crowded the left rail. */
     #brand{width:262px}
     #marketBadge{max-width:252px;box-sizing:border-box;line-height:1.45;white-space:normal;margin-top:9px;font-size:9px}
-    #historicalPanel{width:330px;max-height:205px}
+    #historicalPanel{display:none!important} /* Andy 15 Dec: remove scroll box; factor data lives in Factors/Journal below scene */
     @media(max-width:1200px){#liveBanner{left:300px;right:315px}#brand h1{font-size:18px;letter-spacing:3px}#councilPanel{top:200px;max-height:calc(100% - 215px)}}
     @media(max-width:900px){#brand{display:none}#instructions{display:none}#liveBanner{left:8px;right:8px;top:8px}#liveGrid{grid-template-columns:repeat(3,minmax(0,1fr))}#liveLeftRail{display:none}#historicalPanel{display:none}#legend{display:none}#councilPanel{top:auto;bottom:15px;left:12px;right:12px;width:auto;max-height:calc(100% - 275px)}#agentPanel{left:12px;right:12px;width:auto;top:auto;bottom:15px;max-height:calc(100% - 275px);z-index:32}}
 </style>
