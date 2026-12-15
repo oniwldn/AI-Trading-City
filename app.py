@@ -64,10 +64,12 @@ except Exception:  # pragma: no cover
 
 try:
     from execution.live_trade import (
-        build_live_trades, render_live_trade_panel)
+        build_live_trades, render_live_trade_panel,
+        render_tower_interior)
 except Exception:  # pragma: no cover
     build_live_trades = None
     render_live_trade_panel = None
+    render_tower_interior = None
 
 try:
     from execution.news_calendar import (
@@ -460,6 +462,19 @@ def _scene_html(cfg, city_data):
             live_trades,
             price_label=city_data.get("live_trade_price_label"))
     html = html.replace("__LIVE_TRADE_PANEL__", panel)
+    # Tower interior (Andy, 16 Dec 2026): clicking the Eye goes
+    # inside the tower — Sauron at his table with the live trade
+    # chart/numbers; flat shows the Eye watching + last closed.
+    # Never on the gold tower (strategy deferred).
+    interior = ""
+    if cfg.get("key") != "gold" and render_tower_interior is not None:
+        interior = render_tower_interior(
+            live_trades,
+            price_label=city_data.get("live_trade_price_label"),
+            last_closed=city_data.get("last_closed_signal"))
+    html = html.replace("__TOWER_INTERIOR__", interior)
+    html = html.replace(
+        "__EYE_ENTER_CLASS__", "" if interior else "eye-hidden")
     html = html.replace(
         "__NAZGUL_EXTRA_CLASS__",
         "trade-open" if panel else "")
@@ -858,6 +873,9 @@ def render_nasdaq(cfg):
                         if build_live_trades is not None else []),
         "live_trade_price_label": (
             f"{_brisbane_now().strftime('%H:%M')} BNE"),
+        "last_closed_signal": next(
+            (r for r in (summary or {}).get("recent_signals") or []
+             if isinstance(r, dict) and r.get("closed_at")), None),
     }
     scene = _scene_html(cfg, city_data)
     if scene:

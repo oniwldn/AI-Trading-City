@@ -181,3 +181,185 @@ def render_live_trade_panel(trades, price_label=None):
             f"{bar}</div>")
     return ('<div id="liveTradePanel" aria-label="Open shadow trade">'
             + "".join(cards) + "</div>")
+
+
+def _trade_chart_svg(trade):
+    """Chart-on-the-table: stop/entry/target lines + live marker."""
+    lo = min(trade["stop"], trade["target"])
+    hi = max(trade["stop"], trade["target"])
+    span = (hi - lo) or 1.0
+
+    def y(price):
+        return 12 + (hi - price) / span * 116
+
+    rows = []
+    for label, price, colour in (
+            ("TARGET", trade["target"], "#2ecc71"),
+            ("ENTRY", trade["entry"], "#ffb347"),
+            ("STOP", trade["stop"], "#ff6b5e")):
+        rows.append(
+            f'<line x1="46" x2="292" y1="{y(price):.1f}" '
+            f'y2="{y(price):.1f}" stroke="{colour}" stroke-width="1.6" '
+            f'stroke-dasharray="5 3"/>'
+            f'<text x="42" y="{y(price) + 3:.1f}" fill="{colour}" '
+            f'font-size="8" text-anchor="end" '
+            f'letter-spacing="1">{label}</text>'
+            f'<text x="296" y="{y(price) + 3:.1f}" fill="{colour}" '
+            f'font-size="8">{_fmt(price)}</text>')
+    marker = ""
+    price = trade.get("current_price")
+    if price is not None:
+        cy = min(132.0, max(8.0, y(price)))
+        marker = (
+            f'<circle cx="170" cy="{cy:.1f}" r="5" fill="#ffe0a3" '
+            f'stroke="#ff5a16" stroke-width="2"/>'
+            f'<text x="182" y="{cy + 3:.1f}" fill="#ffe0a3" '
+            f'font-size="9" font-weight="bold">NOW {_fmt(price)}</text>')
+    return ('<svg class="ti-chart" viewBox="0 0 340 140" role="img" '
+            'aria-label="Trade levels chart">'
+            '<rect x="46" y="6" width="246" height="128" '
+            'fill="rgba(20,10,5,.65)" stroke="rgba(190,120,70,.4)"/>'
+            + "".join(rows) + marker + "</svg>")
+
+
+def _sauron_svg():
+    """Sauron seated at his table, watching the chart (silhouette)."""
+    return (
+        '<svg class="ti-sauron" viewBox="0 0 220 190" aria-hidden="true">'
+        '<g fill="#050202" stroke="rgba(220,120,55,.75)" '
+        'stroke-width="2" stroke-linejoin="round">'
+        # spiked helm / crown
+        '<path d="M96 62 L88 18 L102 44 L110 8 L118 44 L132 18 '
+        'L124 62 C118 52 102 52 96 62 Z"/>'
+        # head + shoulders / cloak
+        '<path d="M94 66 C94 54 126 54 126 66 L138 96 '
+        'C158 108 168 132 170 160 L50 160 C52 132 62 108 82 96 Z"/>'
+        # arms reaching to the table
+        '<path d="M84 104 C64 122 52 138 46 154 L66 158 '
+        'C72 140 82 124 94 112 Z"/>'
+        '<path d="M136 104 C156 122 168 138 174 154 L154 158 '
+        'C148 140 138 124 126 112 Z"/>'
+        '</g>'
+        # glowing eyes under the helm
+        '<circle cx="103" cy="68" r="2.6" fill="#ff4a16"/>'
+        '<circle cx="117" cy="68" r="2.6" fill="#ff4a16"/>'
+        # the table
+        '<path d="M18 160 L202 160 L214 182 L6 182 Z" fill="#120806" '
+        'stroke="rgba(220,120,55,.8)" stroke-width="2"/>'
+        '<rect x="70" y="148" width="80" height="12" fill="#1d0d05" '
+        'stroke="rgba(255,179,71,.7)"/>'
+        '<path d="M76 154 L96 150 L112 155 L132 150 L146 154" '
+        'fill="none" stroke="#ffb347" stroke-width="1.6"/>'
+        '</svg>')
+
+
+def render_tower_interior(trades, price_label=None, last_closed=None):
+    """Tower-interior overlay HTML (hidden until the Eye is clicked).
+
+    Andy (16 Dec 2026): clicking the Eye during a trade goes INTO
+    the tower — Sauron at his table, chart and live numbers front
+    and centre; exit returns to the city. Flat state shows the Eye
+    watching (plus the last closed trade, never as live).
+    """
+    if trades:
+        cards = []
+        for trade in trades:
+            direction = trade["direction"]
+            arrow = "▲" if direction == "LONG" else "▼"
+            live_r = trade.get("live_r")
+            if live_r is None:
+                live_text, live_class = "LIVE R —", "lt-flat"
+            else:
+                live_text = f"{live_r:+.2f}R LIVE"
+                live_class = "lt-up" if live_r >= 0 else "lt-down"
+            target_label = trade.get("target_label")
+            target_text = _fmt(trade["target"]) + (
+                f" · {_html.escape(str(target_label))}"
+                if target_label else "")
+            planned = trade.get("planned_rr")
+            planned_text = (f"{planned:.2f}R"
+                            if isinstance(planned, (int, float))
+                            else "—")
+            price = trade.get("current_price")
+            now_text = _fmt(price) + (
+                f" · {_html.escape(str(price_label))}"
+                if price is not None and price_label else "")
+            to_target = trade.get("to_target_points")
+            to_stop = trade.get("to_stop_points")
+            room = ""
+            if to_target is not None and to_stop is not None:
+                room = (f'<div class="ti-room">{_fmt(abs(to_stop))} pts '
+                        f'to stop · {_fmt(abs(to_target))} pts '
+                        f'to target</div>')
+            progress = trade.get("progress_pct")
+            entry_pct = trade.get("entry_pct")
+            bar = ""
+            if progress is not None:
+                tick = (f'<span class="lt-entry-tick" '
+                        f'style="left:{entry_pct:.1f}%"></span>'
+                        if entry_pct is not None else "")
+                bar = ('<div class="lt-bar ti-bar">'
+                       f'<span class="lt-fill {live_class}" '
+                       f'style="width:{progress:.1f}%"></span>{tick}</div>'
+                       '<div class="lt-bar-labels"><span>STOP</span>'
+                       '<span>ENTRY</span><span>TARGET</span></div>')
+            origin = trade.get("origin_label")
+            session = trade.get("session")
+            sub = " · ".join(_html.escape(str(b)) for b in
+                             (origin, session) if b) or "SHADOW ENTRY"
+            cards.append(
+                f'<div class="ti-trade ti-{direction.lower()}">'
+                '<div class="ti-trade-head">'
+                f'<span>{arrow} {direction} · VARIANT '
+                f'{_html.escape(trade["variant_label"])}</span>'
+                f'<span class="ti-live {live_class}">{live_text}</span>'
+                '</div>'
+                f'<div class="ti-sub">{sub} · SHADOW ONLY · '
+                'NO TRADE PLACED</div>'
+                + _trade_chart_svg(trade)
+                + '<div class="ti-grid">'
+                f'<div><span>ENTRY</span><b>{_fmt(trade["entry"])}</b></div>'
+                f'<div><span>STOP</span><b class="lt-down">'
+                f'{_fmt(trade["stop"])}</b></div>'
+                f'<div><span>TARGET</span><b class="lt-up">'
+                f'{target_text}</b></div>'
+                f'<div><span>PLANNED</span><b>{planned_text}</b></div>'
+                f'<div><span>NOW</span><b>{now_text}</b></div>'
+                f'<div><span>RISK</span><b>'
+                f'{_fmt(trade.get("risk_points"))} pts</b></div>'
+                '</div>' + room + bar + '</div>')
+        body = "".join(cards)
+        state = "trade-open"
+    else:
+        closed = ""
+        if isinstance(last_closed, dict) and last_closed.get("closed_at"):
+            outcome = last_closed.get("outcome_r")
+            outcome_text = (f"{outcome:+.2f}R"
+                            if isinstance(outcome, (int, float))
+                            else "closed")
+            variant = VARIANT_SHORT.get(
+                last_closed.get("variant"),
+                str(last_closed.get("variant") or "—"))
+            closed = (
+                '<div class="ti-closed">LAST TRADE CLOSED · '
+                f'{_html.escape(str(last_closed.get("direction") or ""))} '
+                f'VARIANT {_html.escape(variant)} · {outcome_text}'
+                '</div>')
+        body = ('<div class="ti-flat">'
+                '<div class="ti-flat-title">NO OPEN TRADE</div>'
+                '<div class="ti-flat-sub">THE EYE WATCHES · '
+                'SHADOW WATCHING FOR THE NEXT SWEEP</div>'
+                + closed + '</div>')
+        state = "flat"
+    return (
+        f'<div id="towerInterior" class="ti-{state}" hidden '
+        'role="dialog" aria-label="Inside the Dark Tower">'
+        '<div class="ti-arch" aria-hidden="true"></div>'
+        '<button id="towerExitBtn" type="button" '
+        'aria-label="Exit the tower, back to the city view">'
+        '✕ EXIT TO CITY</button>'
+        '<div class="ti-title">INSIDE THE DARK TOWER</div>'
+        '<div class="ti-scene">' + _sauron_svg()
+        + '<div class="ti-data">' + body + '</div></div>'
+        '<div class="ti-foot">SAURON WATCHES THE TABLE · '
+        'SHADOW ONLY · MORDOR OFF</div></div>')

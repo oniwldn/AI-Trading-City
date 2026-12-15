@@ -5,7 +5,8 @@ Run with: python -m unittest tests.test_live_trade
 import unittest
 from datetime import datetime, timedelta, timezone
 
-from execution.live_trade import build_live_trades, render_live_trade_panel
+from execution.live_trade import (
+    build_live_trades, render_live_trade_panel, render_tower_interior)
 
 OPENED = "2026-12-16T00:00:00+00:00"
 
@@ -89,6 +90,47 @@ class LiveTradeTests(unittest.TestCase):
         self.assertTrue(any("STOP 25,950.0" in t for t in texts))
         self.assertTrue(any("TARGET 26,100.0" in t for t in texts))
         self.assertEqual(fig.layout.dragmode, "pan")
+
+
+    def test_tower_interior_open_trade(self):
+        html = render_tower_interior(build_live_trades(
+            [_signal("V2.1-A"), _signal("V2.1-B")],
+            current_price=26025.0), price_label="09:40 BNE")
+        for text in ('id="towerInterior"', "hidden",
+                     "INSIDE THE DARK TOWER", "towerExitBtn",
+                     "EXIT TO CITY", "ti-sauron", "ti-chart",
+                     "LONG · VARIANT A/B", "+0.50R LIVE",
+                     "ENTRY", "26,000.0", "STOP", "25,950.0",
+                     "TARGET", "26,100.0 · ASIA HIGH",
+                     "NOW 26,025.0", "75.0 pts to stop",
+                     "75.0 pts to target", "ti-bar"):
+            self.assertIn(text, html)
+
+    def test_tower_interior_flat_and_last_closed(self):
+        html = render_tower_interior([], last_closed={
+            "closed_at": "2026-12-16T01:00:00+00:00",
+            "outcome_r": -1.05, "variant": "V2.1-A",
+            "direction": "LONG"})
+        self.assertIn("NO OPEN TRADE", html)
+        self.assertIn("THE EYE WATCHES", html)
+        self.assertIn("LAST TRADE CLOSED · LONG VARIANT A · -1.05R",
+                      html)
+        self.assertNotIn("LIVE", html.replace(
+            "LAST TRADE CLOSED", ""))
+
+    def test_scene_eye_click_wiring(self):
+        from pathlib import Path
+        scene = (Path(__file__).resolve().parents[1] / "dashboard"
+                 / "mordor_scene.html").read_text(encoding="utf-8")
+        for text in ("__TOWER_INTERIOR__", "eyeEnterBtn",
+                     "ENTER THE TOWER", "pickEye",
+                     "intersectObject(eyeGroup,true)",
+                     "towerExitBtn", "Escape",
+                     "mordorTowerInterior",
+                     "#eyeEnterBtn{display:none!important}",
+                     "#towerInterior{display:none!important}",
+                     "window.innerWidth<=900"):
+            self.assertIn(text, scene)
 
 
 if __name__ == "__main__":

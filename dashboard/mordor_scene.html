@@ -118,6 +118,41 @@
     .lt-bar-labels{display:flex;justify-content:space-between;margin-top:3px;font-size:6px;letter-spacing:1.4px;color:#8e705d}
     @media(max-width:1200px){#liveTradePanel{width:min(430px,calc(100% - 640px));min-width:290px}}
     @media(max-width:900px){#liveTradePanel{left:12px;right:12px;top:198px;bottom:auto;transform:none;width:auto;min-width:0}.lt-title{font-size:11px}.lt-live{font-size:11px}.lt-grid b{font-size:10px}#nazgulOverlay.trade-open #nazgulBanner{display:none}#city.trade-open #councilPanel{max-height:calc(100% - 475px)}}
+
+    /* ---- TOWER INTERIOR (Andy, 16 Dec 2026) ----
+       Click the Eye -> inside the tower: Sauron at his table,
+       chart + live trade numbers. Exit returns to the city. */
+    #eyeEnterBtn{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);z-index:26;padding:6px 14px;border:1px solid rgba(255,150,70,.85);background:rgba(10,4,2,.88);color:#ffd9a8;font-family:'Cinzel',Georgia,serif;font-size:10px;font-weight:900;letter-spacing:2px;cursor:pointer;box-shadow:0 0 22px rgba(255,78,16,.35)}
+    #eyeEnterBtn:hover{background:rgba(90,28,8,.92);color:#fff0d6}
+    #city.trade-open #eyeEnterBtn{bottom:196px}
+    #eyeEnterBtn.eye-hidden{display:none}
+    #towerInterior{position:absolute;inset:0;z-index:40;overflow-y:auto;box-sizing:border-box;padding:26px 22px 18px;color:#f0d7ba;background:radial-gradient(ellipse at 50% -10%,rgba(255,90,20,.28),transparent 55%),linear-gradient(180deg,#160a05 0%,#0a0402 55%,#050202 100%)}
+    #towerInterior[hidden]{display:none}
+    .ti-arch{position:absolute;inset:10px;border:2px solid rgba(190,110,55,.45);border-radius:46% 46% 8px 8px/120px 120px 8px 8px;pointer-events:none;box-shadow:inset 0 0 90px rgba(0,0,0,.85)}
+    #towerExitBtn{position:absolute;top:20px;right:22px;z-index:2;padding:7px 13px;border:1px solid rgba(255,150,70,.85);background:rgba(10,4,2,.9);color:#ffd9a8;font-family:'Cinzel',Georgia,serif;font-size:10px;font-weight:900;letter-spacing:2px;cursor:pointer}
+    #towerExitBtn:hover{background:rgba(90,28,8,.95);color:#fff0d6}
+    .ti-title{position:relative;text-align:center;font-family:'Cinzel',Georgia,serif;font-size:17px;font-weight:900;letter-spacing:4px;color:#ffe0a3;text-shadow:0 0 24px rgba(255,90,20,.55)}
+    .ti-scene{position:relative;display:flex;gap:20px;align-items:flex-end;justify-content:center;max-width:980px;margin:16px auto 0}
+    .ti-sauron{width:min(300px,34vw);flex:0 0 auto;filter:drop-shadow(0 14px 22px rgba(0,0,0,.8))}
+    .ti-data{flex:1 1 auto;min-width:0;max-width:560px;display:flex;flex-direction:column;gap:10px}
+    .ti-trade{padding:13px 15px 11px;border:1px solid rgba(255,196,92,.9);background:rgba(8,3,2,.92);box-shadow:0 0 40px rgba(255,78,16,.3);box-sizing:border-box}
+    .ti-trade.ti-short{border-color:rgba(255,92,62,.95)}
+    .ti-trade-head{display:flex;justify-content:space-between;align-items:center;gap:10px;font-family:'Cinzel',Georgia,serif;font-size:15px;font-weight:900;letter-spacing:2px;color:#ffe0a3}
+    .ti-short .ti-trade-head{color:#ffb59d}
+    .ti-live{white-space:nowrap}
+    .ti-sub{margin-top:3px;font-size:8px;letter-spacing:1.8px;color:#b8957d}
+    .ti-chart{display:block;width:100%;height:auto;margin-top:9px}
+    .ti-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:10px}
+    .ti-grid span{display:block;font-size:7px;letter-spacing:1.4px;color:#8e705d}
+    .ti-grid b{display:block;margin-top:2px;font-size:13px;color:#f0d7ba;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .ti-room{margin-top:8px;font-size:9px;letter-spacing:1.2px;color:#c9a98d;text-align:center}
+    .ti-bar{height:10px;margin-top:9px}
+    .ti-flat{padding:26px 18px;border:1px solid rgba(190,120,70,.6);background:rgba(8,3,2,.9);text-align:center}
+    .ti-flat-title{font-family:'Cinzel',Georgia,serif;font-size:17px;font-weight:900;letter-spacing:3px;color:#ffe0a3}
+    .ti-flat-sub{margin-top:7px;font-size:9px;letter-spacing:1.8px;color:#b8957d;line-height:1.7}
+    .ti-closed{margin-top:14px;padding-top:12px;border-top:1px solid rgba(190,120,70,.35);font-size:10px;letter-spacing:1.6px;color:#d6c09f}
+    .ti-foot{position:relative;text-align:center;margin-top:16px;font-size:8px;letter-spacing:2px;color:#8e705d}
+    @media(max-width:900px){#eyeEnterBtn{display:none!important}#towerInterior{display:none!important}#towerInterior{padding:20px 14px 16px}.ti-title{font-size:13px;letter-spacing:2.5px;padding-right:104px;text-align:left}.ti-scene{flex-direction:column;align-items:center;gap:8px}.ti-sauron{width:min(210px,58vw)}.ti-data{width:100%;max-width:none}.ti-grid b{font-size:11px}.ti-trade-head{font-size:12px}#towerExitBtn{top:16px;right:14px;font-size:9px}}
 </style>
     </head>
     <body>
@@ -218,6 +253,27 @@
     </div>
     <div id="vignette"></div>
     __LIVE_TRADE_PANEL__
+    <button id="eyeEnterBtn" class="__EYE_ENTER_CLASS__" type="button" title="Click the Eye to enter the tower">👁 CLICK THE EYE · ENTER THE TOWER</button>
+    __TOWER_INTERIOR__
+    <script>
+    // Tower interior open/close — independent of the 3D scene so
+    // the Eye button works even if the 3D library fails to load.
+    // Phone widths: numbers banner only, no tower view (Andy,
+    // 16 Dec 09:37 Brisbane). Open state survives a manual
+    // refresh, so a trade that closed meanwhile reopens showing
+    // the closed/flat state, never stale live numbers.
+    window.setTowerInterior=function(open){
+      var el=document.getElementById("towerInterior");
+      if(!el)return;
+      if(open&&window.innerWidth<=900)open=false;
+      el.hidden=!open;
+      try{sessionStorage.setItem("mordorTowerInterior",open?"1":"0");}catch(_){}
+    };
+    document.getElementById("eyeEnterBtn")?.addEventListener("click",function(e){e.stopPropagation();window.setTowerInterior(true);});
+    document.getElementById("towerExitBtn")?.addEventListener("click",function(e){e.stopPropagation();window.setTowerInterior(false);});
+    document.addEventListener("keydown",function(e){if(e.key==="Escape")window.setTowerInterior(false);});
+    try{if(sessionStorage.getItem("mordorTowerInterior")==="1")window.setTowerInterior(true);}catch(_){}
+    </script>
     <div id="nazgulOverlay" class="naz-__NAZGUL_MODE__ __NAZGUL_EXTRA_CLASS__" aria-label="Nazgûl entry animation">
       <div id="nazgulFlare"></div>
       <div id="nazgulBeast" aria-hidden="true">
@@ -1505,10 +1561,34 @@
       return false;
     }
 
+
+    // ---- TOWER INTERIOR (Andy, 16 Dec 2026) ----
+    // Clicking the 3D Eye also enters the tower (open/close
+    // itself lives in the standalone script above).
+    const towerInterior=document.getElementById("towerInterior");
+    function pickEye(e){
+      if(!towerInterior||!towerInterior.hidden)return false;
+      const rect=renderer.domElement.getBoundingClientRect();
+      pointer.x=((e.clientX-rect.left)/rect.width)*2-1;
+      pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
+      raycaster.setFromCamera(pointer,camera);
+      const hits=raycaster.intersectObject(eyeGroup,true);
+      if(hits.length){window.setTowerInterior(true);return true;}
+      return false;
+    }
+    renderer.domElement.addEventListener("pointermove",e=>{
+      if(dragging||!towerInterior||!towerInterior.hidden)return;
+      const rect=renderer.domElement.getBoundingClientRect();
+      pointer.x=((e.clientX-rect.left)/rect.width)*2-1;
+      pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
+      raycaster.setFromCamera(pointer,camera);
+      renderer.domElement.style.cursor=
+        raycaster.intersectObject(eyeGroup,true).length?"pointer":"";
+    });
     buildAgentLabels();
     renderer.domElement.addEventListener("pointerdown",e=>{pointerDownX=e.clientX;pointerDownY=e.clientY;});
     renderer.domElement.addEventListener("pointerup",e=>{
-      if(Math.hypot(e.clientX-pointerDownX,e.clientY-pointerDownY)<6)pickAgent(e);
+      if(Math.hypot(e.clientX-pointerDownX,e.clientY-pointerDownY)<6&&!pickEye(e))pickAgent(e);
     });
 
     // Camera — the EYE VIEW: theta 0.35 (~20 deg) puts the camera
