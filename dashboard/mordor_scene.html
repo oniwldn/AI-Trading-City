@@ -90,10 +90,38 @@
     #historicalPanel{display:none!important} /* Andy 15 Dec: remove scroll box; factor data lives in Factors/Journal below scene */
     @media(max-width:1200px){#liveBanner{left:300px;right:315px}#brand h1{font-size:18px;letter-spacing:3px}#councilPanel{top:200px;max-height:calc(100% - 215px)}}
     @media(max-width:900px){#brand{display:none}#instructions{display:none}#liveBanner{left:8px;right:8px;top:8px}#liveGrid{grid-template-columns:repeat(3,minmax(0,1fr))}#liveLeftRail{display:none}#historicalPanel{display:none}#legend{display:none}#councilPanel{top:auto;bottom:15px;left:12px;right:12px;width:auto;max-height:calc(100% - 275px)}#agentPanel{left:12px;right:12px;width:auto;top:auto;bottom:15px;max-height:calc(100% - 275px);z-index:32}}
+
+    /* ---- LIVE OPEN-TRADE PANEL (Andy, 16 Dec 2026) ----
+       Server-rendered by execution/live_trade.py only while a
+       shadow trade is open; absent entirely when flat. Sits in
+       the centre lane above the Nazgûl banner on desktop so it
+       clears the left rail and council panel; on phones it
+       takes the banner's slot (banner hidden) above the
+       council sheet. */
+    #liveTradePanel{position:absolute;left:calc(50% - 24px);bottom:72px;transform:translateX(-50%);width:min(460px,calc(100% - 660px));min-width:330px;display:flex;flex-direction:column;gap:6px;z-index:25;pointer-events:none;box-sizing:border-box}
+    .lt-card{padding:9px 12px 8px;border:1px solid rgba(255,196,92,.9);background:rgba(8,3,2,.9);box-shadow:0 0 34px rgba(255,78,16,.3);backdrop-filter:blur(7px);color:#f0d7ba;box-sizing:border-box}
+    .lt-card.lt-short{border-color:rgba(255,92,62,.95)}
+    .lt-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+    .lt-title{font-family:'Cinzel',Georgia,serif;font-size:13px;font-weight:900;letter-spacing:2px;color:#ffe0a3}
+    .lt-short .lt-title{color:#ffb59d}
+    .lt-live{font-size:13px;font-weight:900;letter-spacing:1px;white-space:nowrap}
+    .lt-up{color:#2ecc71}.lt-down{color:#ff6b5e}.lt-flat{color:#a28c7c}
+    .lt-sub{margin-top:2px;font-size:7px;letter-spacing:1.6px;color:#b8957d}
+    .lt-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:7px}
+    .lt-grid span{display:block;font-size:6px;letter-spacing:1.2px;color:#8e705d}
+    .lt-grid b{display:block;margin-top:2px;font-size:11px;letter-spacing:.4px;color:#f0d7ba;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .lt-bar{position:relative;height:8px;margin-top:8px;border:1px solid rgba(190,120,70,.55);background:linear-gradient(90deg,rgba(255,82,82,.35),rgba(255,179,71,.25) 45%,rgba(46,204,113,.35))}
+    .lt-fill{position:absolute;left:0;top:0;bottom:0;background:rgba(255,224,163,.55)}
+    .lt-fill.lt-down{background:rgba(255,107,94,.55)}
+    .lt-fill.lt-up{background:rgba(46,204,113,.55)}
+    .lt-entry-tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:#ffb347;transform:translateX(-1px)}
+    .lt-bar-labels{display:flex;justify-content:space-between;margin-top:3px;font-size:6px;letter-spacing:1.4px;color:#8e705d}
+    @media(max-width:1200px){#liveTradePanel{width:min(430px,calc(100% - 640px));min-width:290px}}
+    @media(max-width:900px){#liveTradePanel{left:12px;right:12px;top:198px;bottom:auto;transform:none;width:auto;min-width:0}.lt-title{font-size:11px}.lt-live{font-size:11px}.lt-grid b{font-size:10px}#nazgulOverlay.trade-open #nazgulBanner{display:none}#city.trade-open #councilPanel{max-height:calc(100% - 475px)}}
 </style>
     </head>
     <body>
-    <div id="city">
+    <div id="city" class="__CITY_EXTRA_CLASS__">
     <div id="hud">
     <div id="liveBanner">
     <div id="liveTop"><div><div class="live-kicker">AI TRADING CITY · CENTRAL COMMAND</div><div class="live-title">__HUD_TITLE__</div></div><div class="live-status live" id="liveConnection">● OANDA LIVE</div></div>
@@ -189,7 +217,8 @@
     <div id="legend"><b>THE DISTRICTS</b> · VARIANT A · VARIANT B · VARIANT C · DOL MAP · FACTORS · JOURNAL</div>
     </div>
     <div id="vignette"></div>
-    <div id="nazgulOverlay" class="naz-__NAZGUL_MODE__" aria-label="Nazgûl entry animation">
+    __LIVE_TRADE_PANEL__
+    <div id="nazgulOverlay" class="naz-__NAZGUL_MODE__ __NAZGUL_EXTRA_CLASS__" aria-label="Nazgûl entry animation">
       <div id="nazgulFlare"></div>
       <div id="nazgulBeast" aria-hidden="true">
         <svg viewBox="0 0 360 220">

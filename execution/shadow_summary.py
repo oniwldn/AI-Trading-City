@@ -44,6 +44,8 @@ def _signal_row(signal, outcome=None):
         "variant": signal.get("variant"),
         "direction": signal.get("direction"),
         "opened_at": signal.get("opened_at") or signal.get("trigger_time"),
+        "trigger_time": signal.get("trigger_time"),
+        "session": signal.get("session"),
         "entry": _round(signal.get("entry"), 2),
         "stop": _round(signal.get("stop"), 2),
         "target": _round(signal.get("target"), 2),

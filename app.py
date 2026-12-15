@@ -63,6 +63,13 @@ except Exception:  # pragma: no cover
     build_trade_chart = None
 
 try:
+    from execution.live_trade import (
+        build_live_trades, render_live_trade_panel)
+except Exception:  # pragma: no cover
+    build_live_trades = None
+    render_live_trade_panel = None
+
+try:
     from execution.news_calendar import (
         BRISBANE_TZ,
         get_high_impact_events,
@@ -443,6 +450,22 @@ def _scene_html(cfg, city_data):
     html = html.replace(
         "__NAZGUL_DETAIL__",
         _html.escape(str(nazgul.get("detail") or "")))
+    # Live open-trade panel (Andy, 16 Dec 2026): server-rendered
+    # so it shows even if scene JS fails; empty when flat, and
+    # never on the gold tower (strategy deferred).
+    live_trades = city_data.get("live_trades") or []
+    panel = ""
+    if cfg.get("key") != "gold" and render_live_trade_panel is not None:
+        panel = render_live_trade_panel(
+            live_trades,
+            price_label=city_data.get("live_trade_price_label"))
+    html = html.replace("__LIVE_TRADE_PANEL__", panel)
+    html = html.replace(
+        "__NAZGUL_EXTRA_CLASS__",
+        "trade-open" if panel else "")
+    html = html.replace(
+        "__CITY_EXTRA_CLASS__",
+        "trade-open" if panel else "")
     html = html.replace("__LIVE_TICK_URL__", json.dumps(""))
     html = html.replace("__LAVA_ACCENT__", cfg["lava_accent"])
     html = html.replace("__TOWER_LIVE_LABEL__",
@@ -829,6 +852,12 @@ def render_nasdaq(cfg):
                    {"mode": "watch",
                     "label": "THE EYE WATCHES · NAZGÛL CIRCLING",
                     "detail": "Shadow watching", "signal_id": None}),
+        # Live open-trade visual (Andy, 16 Dec 2026): deduped
+        # open shadow signals with live R vs the snapshot price.
+        "live_trades": (build_live_trades(open_signals, current_bid)
+                        if build_live_trades is not None else []),
+        "live_trade_price_label": (
+            f"{_brisbane_now().strftime('%H:%M')} BNE"),
     }
     scene = _scene_html(cfg, city_data)
     if scene:
@@ -859,8 +888,10 @@ def render_nasdaq(cfg):
                        else "— no closed trades yet"))
 
     # Trade chart first among the dropdowns (Andy, 12 Dec 2026).
+    # Open shadow trades draw on it and auto-open the chart
+    # (Andy, 16 Dec 2026 — see the trade in real time).
     with st.expander("OPEN TRADE CHART · US100 CANDLES",
-                     expanded=False):
+                     expanded=bool(open_signals)):
         chart_tf = st.selectbox(
             "Chart timeframe", ["5M", "M15", "1H", "4H"], index=0,
             key="trade_chart_tf_nasdaq")
@@ -883,8 +914,25 @@ def render_nasdaq(cfg):
                     for lv in pd_levels + other_levels
                     if isinstance(lv.get("price"), (int, float))
                 ]
+                chart_trades = []
+                if build_live_trades is not None:
+                    for trade in build_live_trades(
+                            open_signals, current_bid):
+                        chart_trades.append({
+                            "trade_id": (
+                                f"{trade['variant_label']} "
+                                f"{trade['direction']}"),
+                            "direction": trade["direction"],
+                            "entry": trade["entry"],
+                            "stop": trade["stop"],
+                            "target": trade["target"],
+                            "status": "OPEN",
+                            "opened_at_utc": trade.get("opened_at"),
+                        })
                 figure = build_trade_chart(
-                    candles, demo_stats.get("recent_trades") or [],
+                    candles,
+                    chart_trades
+                    + (demo_stats.get("recent_trades") or []),
                     "NASDAQ TOWER · US100", levels=levels,
                     uirevision=f"trade-chart-{chart_tf}")
                 if figure is not None:

@@ -297,6 +297,22 @@ def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR, levels=None,
         is_open = status == "OPEN"
         label = trade_id or ("OPEN" if is_open else "TRADE")
 
+        # Shaded risk/reward box for open trades (Andy, 16 Dec
+        # 2026): red entry->stop, green entry->target, drawn
+        # under the lines. Shapes only — pan/zoom/reset are
+        # untouched.
+        if is_open:
+            for y0, y1, fill in (
+                (min(entry, stop), max(entry, stop),
+                 "rgba(255,82,82,0.13)"),
+                (min(entry, target), max(entry, target),
+                 "rgba(46,204,113,0.13)"),
+            ):
+                fig.add_shape(
+                    type="rect", x0=x0, x1=x1, y0=y0, y1=y1,
+                    fillcolor=fill, line=dict(width=0),
+                    layer="below", xref="x", yref="y")
+
         for price, colour, name in (
             (entry, accent, f"{label} entry"),
             (stop, STOP_COLOUR, f"{label} stop"),
@@ -313,13 +329,14 @@ def build_trade_chart(candles, trades, title, accent=ENTRY_COLOUR, levels=None,
                 xref="x",
                 yref="y",
             )
-            # Label only the entry line, at its right-hand end, so
-            # the chart does not fill with text.
-            if name.endswith("entry"):
+            # Label the entry line always; open trades also label
+            # stop/target so exits read at a glance (16 Dec 2026).
+            if name.endswith("entry") or is_open:
+                kind = name.rsplit(" ", 1)[-1].upper()
                 fig.add_annotation(
                     x=x1,
                     y=price,
-                    text=f"{label} · ENTRY {price:,.1f}",
+                    text=f"{label} · {kind} {price:,.1f}",
                     showarrow=False,
                     xanchor="right",
                     yanchor="bottom",
