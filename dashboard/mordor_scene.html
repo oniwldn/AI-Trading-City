@@ -53,11 +53,11 @@
     /* ---- NAZGÛL ENTRY OVERLAY (Andy, 15 Dec 2026) ----
        Eye watches the liquidity battle; entry is the wraith on
        the Nazgûl diving in. Display lore only. */
-    #nazgulOverlay{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:24}
+    #nazgulOverlay{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}
     #nazgulOverlay.naz-hidden{display:none}
     #nazgulFlare{position:absolute;left:50%;top:9%;width:340px;height:190px;transform:translateX(-50%);border-radius:50%;background:radial-gradient(ellipse at center,rgba(255,110,22,.34),rgba(255,58,8,.14) 48%,transparent 72%);filter:blur(8px);opacity:0;transition:opacity .4s}
     #nazgulOverlay.naz-sweep #nazgulFlare,#nazgulOverlay.naz-long #nazgulFlare,#nazgulOverlay.naz-short #nazgulFlare{opacity:1}
-    #nazgulBeast{position:absolute;left:27%;top:13%;width:min(32vw,360px);min-width:215px;filter:drop-shadow(0 18px 20px rgba(0,0,0,.78));transform-origin:50% 50%;will-change:transform}
+    #nazgulBeast{position:absolute;left:35%;top:17%;width:min(25vw,295px);min-width:190px;filter:drop-shadow(0 18px 20px rgba(0,0,0,.78));transform-origin:50% 50%;will-change:transform}
     #nazgulBeast svg{display:block;width:100%;height:auto;overflow:visible}
     .naz-wing-l{transform-origin:178px 94px;animation:nazFlapL .82s ease-in-out infinite alternate}
     .naz-wing-r{transform-origin:190px 94px;animation:nazFlapR .82s ease-in-out infinite alternate}
@@ -67,14 +67,14 @@
     #nazgulOverlay.naz-sweep #nazgulBeast{animation:nazCircle 4.2s ease-in-out infinite}
     #nazgulOverlay.naz-long #nazgulBeast{animation:nazDiveLong 3s cubic-bezier(.22,.75,.24,1) forwards}
     #nazgulOverlay.naz-short #nazgulBeast{animation:nazDiveShort 3s cubic-bezier(.22,.75,.24,1) forwards}
-    @keyframes nazCircle{0%{transform:translate(-38%,0) rotate(-3deg) scale(.82)}25%{transform:translate(0,-6%) rotate(2deg) scale(.9)}50%{transform:translate(38%,2%) rotate(4deg) scale(.84)}75%{transform:translate(0,9%) rotate(0deg) scale(.78)}100%{transform:translate(-38%,0) rotate(-3deg) scale(.82)}}
+    @keyframes nazCircle{0%{transform:translate(-24%,0) rotate(-3deg) scale(.82)}25%{transform:translate(0,-6%) rotate(2deg) scale(.9)}50%{transform:translate(24%,2%) rotate(4deg) scale(.84)}75%{transform:translate(0,9%) rotate(0deg) scale(.78)}100%{transform:translate(-24%,0) rotate(-3deg) scale(.82)}}
     @keyframes nazDiveLong{0%{transform:translate(-150%,-18%) rotate(-9deg) scale(.9)}42%{transform:translate(-18%,22%) rotate(8deg) scale(1.06)}70%{transform:translate(14%,58%) rotate(-3deg) scale(1.02)}100%{transform:translate(6%,48%) rotate(0deg) scale(1)}}
     @keyframes nazDiveShort{0%{transform:translate(150%,-18%) rotate(9deg) scale(.9) scaleX(-1)}42%{transform:translate(18%,22%) rotate(-8deg) scale(1.06) scaleX(-1)}70%{transform:translate(-14%,58%) rotate(3deg) scale(1.02) scaleX(-1)}100%{transform:translate(-6%,48%) rotate(0deg) scale(1) scaleX(-1)}}
-    #nazgulBanner{position:absolute;left:50%;bottom:34px;transform:translateX(-50%);padding:8px 15px;border:1px solid rgba(224,150,84,.72);background:rgba(8,3,2,.84);color:#f0c9a4;font-family:'Cinzel',Georgia,serif;font-size:12px;font-weight:900;letter-spacing:2.4px;text-align:center;white-space:nowrap;box-shadow:0 0 28px rgba(255,78,16,.24)}
+    #nazgulBanner{position:absolute;left:calc(50% - 24px);bottom:16px;transform:translateX(-50%);max-width:min(440px,42vw);padding:7px 13px;border:1px solid rgba(224,150,84,.72);background:rgba(8,3,2,.84);color:#f0c9a4;font-family:'Cinzel',Georgia,serif;font-size:11px;font-weight:900;letter-spacing:2px;text-align:center;white-space:normal;box-shadow:0 0 28px rgba(255,78,16,.24)}
     #nazgulDetail{display:block;margin-top:3px;font-family:Arial,Helvetica,sans-serif;font-size:8px;font-weight:400;letter-spacing:1.4px;color:#b8957d}
     #nazgulOverlay.naz-long #nazgulBanner{border-color:rgba(255,196,92,.95);color:#ffe0a3}
     #nazgulOverlay.naz-short #nazgulBanner{border-color:rgba(255,92,62,.95);color:#ffb59d}
-    @media(max-width:900px){#nazgulBeast{left:12%;top:20%;width:58vw;min-width:190px}#nazgulBanner{bottom:auto;top:132px;font-size:10px;letter-spacing:1.6px;max-width:92%;white-space:normal}}
+    @media(max-width:900px){#nazgulBeast{left:27%;top:25%;width:46vw;min-width:165px}#nazgulBanner{left:50%;bottom:auto;top:198px;font-size:9px;letter-spacing:1.4px;max-width:88%;white-space:normal;padding:6px 10px}}
     @media(prefers-reduced-motion:reduce){#nazgulBeast,.naz-wing-l,.naz-wing-r{animation:none!important}}
 
     /* ---- LAYOUT FIX 2026-12-03: HUD boxes were measured overlapping in headless Chrome ---- */
