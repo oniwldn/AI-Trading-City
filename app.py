@@ -20,6 +20,7 @@ Simulation / shadow observation only.  No real orders, ever.
 """
 
 import csv
+import html as _html
 import json
 import sys
 import threading
@@ -431,6 +432,17 @@ def _scene_html(cfg, city_data):
     except Exception:
         return None
     html = html.replace("__CITY_DATA__", json.dumps(city_data))
+    nazgul = city_data.get("nazgul") or {}
+    naz_mode = nazgul.get("mode") if nazgul.get("mode") in (
+        "watch", "sweep", "long", "short", "hidden") else "watch"
+    html = html.replace("__NAZGUL_MODE__", naz_mode)
+    html = html.replace(
+        "__NAZGUL_LABEL__",
+        _html.escape(str(nazgul.get("label") or
+                         "THE EYE WATCHES · NAZGÛL CIRCLING")))
+    html = html.replace(
+        "__NAZGUL_DETAIL__",
+        _html.escape(str(nazgul.get("detail") or "")))
     html = html.replace("__LIVE_TICK_URL__", json.dumps(""))
     html = html.replace("__LAVA_ACCENT__", cfg["lava_accent"])
     html = html.replace("__TOWER_LIVE_LABEL__",

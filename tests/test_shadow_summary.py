@@ -57,6 +57,22 @@ class ShadowSummaryTests(unittest.TestCase):
                          ["SECOND_SWEEP"])
         json.dumps(summary)
 
+    def test_build_summary_recent_sweeps_deduped(self):
+        for variant in ("V2.1-A", "V2.1-B", "V2.1-B2"):
+            shadow_journal.log_invalidation({
+                "variant": variant, "reason": "SWEEP_FLAGGED",
+                "direction": "SHORT", "origin_label": "ASIA HIGH",
+                "origin_price": 26127.5,
+                "trigger_time": NOW.isoformat(),
+                "sweep_time": NOW.isoformat(),
+            }, self.log, now=NOW)
+        summary = build_summary(self.log, now=NOW)
+        self.assertEqual(len(summary["recent_sweeps"]), 1)
+        self.assertEqual(
+            summary["recent_sweeps"][0]["origin_label"], "ASIA HIGH")
+        self.assertEqual(
+            summary["recent_sweeps"][0]["direction"], "SHORT")
+
     def test_build_summary_empty_journal(self):
         summary = build_summary(Path(self.tmp.name) / "missing.jsonl",
                                 now=NOW)

@@ -76,3 +76,14 @@ def test_open_signal_beats_sweep():
         "trigger_time": "2026-12-15T00:50:00+00:00",
     }]}}
     assert nazgul_state(summary, variant_states, now=NOW)["mode"] == "short"
+
+
+def test_summary_recent_sweep_flares_without_display_audit():
+    summary = {"recent_sweeps": [{
+        "direction": "SHORT", "origin_label": "ASIA HIGH",
+        "trigger_time": "2026-12-15T00:30:00+00:00",
+    }]}
+    state = nazgul_state(summary, {}, now=NOW)
+    assert state["mode"] == "sweep"
+    assert "ASIA HIGH" in state["label"]
+    assert "LOOKING SHORT" in state["label"]

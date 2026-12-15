@@ -140,6 +140,29 @@ def build_summary(log_path=shadow_journal.DEFAULT_SHADOW_LOG,
             or "UNKNOWN"
         near_miss[str(reason)] += 1
 
+    # Recent sweep flags (deduped across variants) so the
+    # dashboard Nazgûl overlay flares on the journal's actual
+    # flags, not the display evaluation (Andy, 15 Dec 2026).
+    recent_sweeps = []
+    seen_sweeps = set()
+    for event in reversed(invalidations):
+        if event.get("reason") != "SWEEP_FLAGGED":
+            continue
+        key = (event.get("direction"), event.get("origin_label"),
+               event.get("trigger_time") or event.get("sweep_time"))
+        if key in seen_sweeps:
+            continue
+        seen_sweeps.add(key)
+        recent_sweeps.append({
+            "direction": event.get("direction"),
+            "origin_label": event.get("origin_label"),
+            "origin_price": _round(event.get("origin_price"), 2),
+            "sweep_time": event.get("sweep_time"),
+            "trigger_time": event.get("trigger_time"),
+        })
+        if len(recent_sweeps) >= 12:
+            break
+
     return {
         "schema_version": 1,
         "generated_at": now.isoformat(),
@@ -149,6 +172,7 @@ def build_summary(log_path=shadow_journal.DEFAULT_SHADOW_LOG,
         "variants": variants,
         "open_signals": open_rows,
         "recent_signals": list(reversed(recent)),
+        "recent_sweeps": recent_sweeps,
         "near_miss_counts": dict(near_miss.most_common(20)),
         "counts": {
             "signals": len(signals),

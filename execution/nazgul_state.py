@@ -98,6 +98,15 @@ def nazgul_state(summary=None, variant_states=None, now=None):
     # 3) Fresh sweep: Eye flares, Nazgûl tightens its circle.
     fresh_after = now - timedelta(minutes=SWEEP_FRESH_MINUTES)
     sweeps = []
+    # Journal sweep flags published in the summary are the
+    # primary source; display-evaluation audit is a fallback.
+    for event in summary.get("recent_sweeps") or []:
+        if not isinstance(event, dict):
+            continue
+        when = (_parse_time(event.get("trigger_time"))
+                or _parse_time(event.get("sweep_time")))
+        if when is not None and when >= fresh_after:
+            sweeps.append((when, event))
     for state_row in variant_states.values():
         if not isinstance(state_row, dict):
             continue
