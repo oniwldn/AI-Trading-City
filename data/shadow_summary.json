@@ -1,12 +1,12 @@
 {
  "counts": {
-  "near_miss": 5841,
+  "near_miss": 5853,
   "open": 0,
   "outcomes": 20,
   "signals": 20
  },
- "generated_at": "2026-12-16T14:25:15.199953+00:00",
- "last_poll_at": "2026-12-16T14:25:15.199953+00:00",
+ "generated_at": "2026-12-16T14:41:32.398222+00:00",
+ "last_poll_at": "2026-12-16T14:41:32.398222+00:00",
  "near_miss_counts": {
   "COOLDOWN": 6,
   "MAX_TRADES_DAY": 89,
@@ -18,11 +18,11 @@
   "OPEN_SIGNAL": 24,
   "OUT_OF_SESSION": 45,
   "RR_FLOOR": 816,
-  "SHORT_CAP": 3,
+  "SHORT_CAP": 6,
   "SHORT_RR_BAR": 75,
-  "STALE_TRIGGER": 690,
+  "STALE_TRIGGER": 696,
   "STOP_TOO_WIDE": 3041,
-  "SWEEP_FLAGGED": 450
+  "SWEEP_FLAGGED": 453
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -846,6 +846,13 @@
    "direction": "SHORT",
    "origin_label": "NYPM HIGH",
    "origin_price": 26126.65,
+   "sweep_time": "2026-12-16T14:30:00+00:00",
+   "trigger_time": "2026-12-16T14:30:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "NYPM HIGH",
+   "origin_price": 26126.65,
    "sweep_time": "2026-12-16T14:15:00+00:00",
    "trigger_time": "2026-12-16T14:15:00+00:00"
   },
@@ -918,13 +925,6 @@
    "origin_price": 26032.5,
    "sweep_time": "2026-12-16T05:00:00+00:00",
    "trigger_time": "2026-12-16T05:00:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "ASIA HIGH",
-   "origin_price": 26023.3,
-   "sweep_time": "2026-12-16T03:45:00+00:00",
-   "trigger_time": "2026-12-16T03:45:00+00:00"
   }
  ],
  "schema_version": 1,
