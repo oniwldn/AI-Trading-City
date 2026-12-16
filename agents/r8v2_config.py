@@ -67,7 +67,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap"
 
 
 @dataclass(frozen=True)
@@ -107,7 +107,10 @@ class R8V2Config:
     target_r: float = 1.0                  # comparator fixed 1:1 [R]
     min_planned_rr: float = 2.0            # Andy variants [A]
     short_min_planned_rr: float = 2.0      # Andy 14 Dec: 1:2 both ways
-    max_shorts_per_day: int = 1
+    # Andy 17 Dec 2026: one-short-per-day cap removed (blocked NY short
+    # after London short stopped out; also PPI night). Effectively
+    # unlimited; NY A+ gate and other variant rules filter instead.
+    max_shorts_per_day: int = 999
     cluster_tolerance_atr_1h: float = 0.25  # DOL cluster width [G]
     dol_min_room_r: float = 1.2            # comparator DOL room [R]
 

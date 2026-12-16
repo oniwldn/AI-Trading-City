@@ -285,6 +285,11 @@ class AndyVariantTests(unittest.TestCase):
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertIn("STOP_TOO_WIDE", reasons)
 
+    def test_no_short_cap(self):
+        # Andy 17 Dec 2026: one-short-per-day cap removed.
+        for name in ("V2.1-A", "V2.1-B", "V2.1-B2"):
+            self.assertGreaterEqual(VARIANTS[name].max_shorts_per_day, 999)
+
     def test_london_entry_phase2(self):
         # Phase 2 (Andy, 14 Dec 2026): A/B/B2 enter in London too.
         snap, now = scenario(trigger_hour=18, trigger_minute=35)
@@ -292,7 +297,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNotNone(result["trade_plan"])
         self.assertEqual(result["trade_plan"]["phase"],
-                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing")
+                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap")
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertNotIn("LONDON_WOULD_BE", reasons)
 
@@ -306,7 +311,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("OUT_OF_SESSION", reasons)
         for event in result["audit_events"]:
             self.assertEqual(event["phase"],
-                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing")
+                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap")
 
     def _shifted_to_ny(self, snap, now, hours=15):
         """Move only the sweep/trigger sequence to Tue 01:05
