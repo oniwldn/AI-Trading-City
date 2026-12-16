@@ -67,7 +67,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses"
 
 
 @dataclass(frozen=True)
@@ -146,7 +146,13 @@ class R8V2Config:
 
     # --- Risk / caps plumbing [J-U7 placeholders] ---
     risk_percent: float = 1.0
-    max_trades_per_day: int = 2
+    # Andy 17 Dec 2026 01:01: no cap on number of trades; city may
+    # take as many A+ setups as it sees.  Instead max 2 LOSSES/day
+    # (entry events, variants deduped; loss = outcome_r <= -0.5,
+    # so breakeven stops ~-0.05R do not count), then done for day.
+    max_trades_per_day: int = 999
+    max_losses_per_day: int = 2
+    loss_threshold_r: float = -0.5
     cooldown_minutes: int = 60
     daily_loss_limit_r: float = -2.0
 

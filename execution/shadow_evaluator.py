@@ -89,6 +89,50 @@ def in_session(now):
     return local.weekday() in (1, 2, 3, 4, 5) and t < dtime(7, 0)
 
 
+def losses_today(rows, now, loss_threshold_r=None):
+    """Closed losing entry events today (Brisbane date of close).
+
+    Andy 17 Dec 2026: max 2 losses/day, unlimited trades otherwise.
+    Counted per entry event across ALL variants (city stops, not one
+    variant): A/B/B2 sharing trigger/direction/entry/stop/target are
+    ONE trade; C (different entry/target) is separate.  A loss is any
+    variant outcome for the event with outcome_r <= loss_threshold_r
+    (default config -0.5R), so breakeven stops (~-0.05/-0.11R) alone
+    do not count, but an A/B full stop beside a B2 breakeven does.
+    Day boundary follows daily_realised_r: Brisbane date of closed_at.
+    """
+    if loss_threshold_r is None:
+        loss_threshold_r = DEFAULT_R8V2_CONFIG.loss_threshold_r
+    today = now.astimezone(BRISBANE).date()
+    signals = {
+        r.get("signal_id"): r for r in rows
+        if r.get("record_type") == "signal" and r.get("signal_id")
+    }
+    losing_events = set()
+    for r in rows:
+        if r.get("record_type") != "outcome":
+            continue
+        outcome_r = r.get("outcome_r")
+        if outcome_r is None or outcome_r > loss_threshold_r:
+            continue
+        closed = parse_candle_time(r.get("closed_at"))
+        if closed is None or closed.astimezone(BRISBANE).date() != today:
+            continue
+        sig = signals.get(r.get("signal_id")) or {}
+        if sig:
+            key = (
+                sig.get("trigger_time") or sig.get("opened_at"),
+                sig.get("direction"),
+                round(sig.get("entry") or 0, 2),
+                round(sig.get("stop") or 0, 2),
+                round(sig.get("target") or 0, 2),
+            )
+        else:
+            key = ("signal", r.get("signal_id"))
+        losing_events.add(key)
+    return len(losing_events)
+
+
 def guards_for_variant(rows, variant, now):
     """Engine guards derived from journal rows for one variant."""
     today = now.astimezone(BRISBANE).date()
@@ -122,6 +166,7 @@ def guards_for_variant(rows, variant, now):
     entry_times = [t for t in entry_times if t is not None]
     return {
         "opened_today": len(opened_today),
+        "losses_today": losses_today(rows, now),
         "shorts_today": sum(
             1 for s in opened_today if s.get("direction") == "SHORT"),
         "open_signal": any(

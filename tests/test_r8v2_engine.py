@@ -17,7 +17,8 @@ from agents.r8v2_config import VARIANTS
 from agents.r8v2_engine import evaluate_r8v2
 from execution import shadow_journal
 from execution.shadow_evaluator import (
-    ShadowEvaluator, in_session, read_shadow_state)
+    ShadowEvaluator, guards_for_variant, in_session, losses_today,
+    read_shadow_state)
 
 BRISBANE = ZoneInfo("Australia/Brisbane")
 MONDAY = datetime(2026, 12, 14, tzinfo=BRISBANE)
@@ -297,7 +298,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNotNone(result["trade_plan"])
         self.assertEqual(result["trade_plan"]["phase"],
-                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap")
+                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses")
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertNotIn("LONDON_WOULD_BE", reasons)
 
@@ -311,7 +312,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("OUT_OF_SESSION", reasons)
         for event in result["audit_events"]:
             self.assertEqual(event["phase"],
-                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap")
+                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses")
 
     def _shifted_to_ny(self, snap, now, hours=15):
         """Move only the sweep/trigger sequence to Tue 01:05
@@ -390,6 +391,69 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIsNone(result["trade_plan"])
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertIn("OPEN_SIGNAL", reasons)
+
+    def test_max_two_losses_blocks_unlimited_trades(self):
+        # Andy 17 Dec 2026: trade as many A+ setups as seen, stop
+        # after 2 losses/day.  Many opened trades alone never block.
+        for name in VARIANTS:
+            self.assertGreaterEqual(VARIANTS[name].max_trades_per_day, 999)
+            self.assertEqual(VARIANTS[name].max_losses_per_day, 2)
+        snap, now = scenario()
+        result = evaluate_r8v2(
+            snap, context={"now": now, "guards": {
+                "opened_today": 9, "losses_today": 1}},
+            config=VARIANTS["V2.1-A"])
+        self.assertIsNotNone(result["trade_plan"], result["audit_events"])
+        result = evaluate_r8v2(
+            snap, context={"now": now, "guards": {
+                "opened_today": 9, "losses_today": 2}},
+            config=VARIANTS["V2.1-A"])
+        self.assertIsNone(result["trade_plan"])
+        reasons = [e["reason"] for e in result["audit_events"]]
+        self.assertIn("MAX_LOSSES_DAY", reasons)
+
+    def test_losses_today_dedupes_variants(self):
+        # A/B/B2 same entry = one loss (B2 breakeven beside A/B stop
+        # still counts once); C separate entry = second loss; a win
+        # and a lone breakeven do not count; yesterday does not count.
+        now = at(20, 0)
+        def sig(sid, variant, entry, target, trig):
+            return {"record_type": "signal", "signal_id": sid,
+                    "variant": variant, "direction": "SHORT",
+                    "entry": entry, "stop": entry + 35, "target": target,
+                    "trigger_time": trig, "opened_at": trig}
+        def out(sid, variant, r, closed):
+            return {"record_type": "outcome", "signal_id": sid,
+                    "variant": variant, "outcome_r": r, "closed_at": closed}
+        t1 = at(1, 0).astimezone(timezone.utc).isoformat()
+        t2 = at(3, 0).astimezone(timezone.utc).isoformat()
+        rows = [
+            sig("a1", "V2.1-A", 26100.4, 25719.05, t1),
+            sig("b1", "V2.1-B", 26100.4, 25719.05, t1),
+            sig("b21", "V2.1-B2", 26100.4, 25719.05, t1),
+            out("a1", "V2.1-A", -1.05, t1),
+            out("b1", "V2.1-B", -1.05, t1),
+            out("b21", "V2.1-B2", -0.05, t1),
+        ]
+        self.assertEqual(losses_today(rows, now), 1)
+        # One loss + wins: still 1, guards carry it for every variant.
+        rows += [sig("a2", "V2.1-A", 26000, 26200, t2),
+                 out("a2", "V2.1-A", 2.36, t2),
+                 sig("b22", "V2.1-B2", 25900, 26100, t2),
+                 out("b22", "V2.1-B2", -0.11, t2)]
+        self.assertEqual(losses_today(rows, now), 1)
+        self.assertEqual(
+            guards_for_variant(rows, "V2.1-C", now)["losses_today"], 1)
+        # C separate losing entry = second loss.
+        rows += [sig("c1", "V2.1-C", 26100.4, 26065.4, t1),
+                 out("c1", "V2.1-C", -1.05, t2)]
+        self.assertEqual(losses_today(rows, now), 2)
+        # Yesterday's loss does not count today.
+        y = (at(1, 0) - timedelta(days=1)).astimezone(
+            timezone.utc).isoformat()
+        rows += [sig("a0", "V2.1-A", 25800, 26000, y),
+                 out("a0", "V2.1-A", -1.05, y)]
+        self.assertEqual(losses_today(rows, now), 2)
 
     def test_news_sitout(self):
         snap, now = scenario()

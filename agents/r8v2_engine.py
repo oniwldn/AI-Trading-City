@@ -470,6 +470,8 @@ class _Engine:
             return "OPEN_SIGNAL"
         if (guards.get("opened_today") or 0) >= self.config.max_trades_per_day:
             return "MAX_TRADES_DAY"
+        if (guards.get("losses_today") or 0) >= self.config.max_losses_per_day:
+            return "MAX_LOSSES_DAY"
         if sign < 0 and self.config.kind == "ANDY" and \
                 (guards.get("shorts_today") or 0) >= self.config.max_shorts_per_day:
             return "SHORT_CAP"
