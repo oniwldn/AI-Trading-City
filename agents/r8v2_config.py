@@ -67,7 +67,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip"
 
 
 @dataclass(frozen=True)
@@ -153,7 +153,12 @@ class R8V2Config:
     max_trades_per_day: int = 999
     max_losses_per_day: int = 2
     loss_threshold_r: float = -0.5
-    cooldown_minutes: int = 60
+    # Andy 17 Dec 2026 08:56: inherited 60-min cooldown and no-flip
+    # removed (cooldown blocked NYPM High short triggers 00:55/01:00
+    # today; no-flip could block a genuine reversal).  Max-2-losses
+    # and the variant/A+ gates are the filters now.
+    cooldown_minutes: int = 0
+    no_flip_enabled: bool = False
     daily_loss_limit_r: float = -2.0
 
     # News sit-out (Andy's standing rule).

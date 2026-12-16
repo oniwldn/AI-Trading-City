@@ -291,6 +291,24 @@ class AndyVariantTests(unittest.TestCase):
         for name in ("V2.1-A", "V2.1-B", "V2.1-B2"):
             self.assertGreaterEqual(VARIANTS[name].max_shorts_per_day, 999)
 
+    def test_no_cooldown_no_flip(self):
+        # Andy 17 Dec 2026: inherited cooldown + no-flip removed.
+        for name in VARIANTS:
+            self.assertEqual(VARIANTS[name].cooldown_minutes, 0)
+            self.assertFalse(VARIANTS[name].no_flip_enabled)
+        snap, now = scenario()
+        # Entry 5 minutes ago (inside old 60-min cooldown) and the
+        # origin traded opposite direction today: neither may block.
+        result = evaluate_r8v2(
+            snap, context={"now": now, "guards": {
+                "last_entry_time": (now - timedelta(minutes=5)).isoformat(),
+                "flipped_origins": [(26908.0, "SHORT"), (26915.0, "SHORT")]}},
+            config=VARIANTS["V2.1-A"])
+        self.assertIsNotNone(result["trade_plan"], result["audit_events"])
+        reasons = [e["reason"] for e in result["audit_events"]]
+        self.assertNotIn("COOLDOWN", reasons)
+        self.assertNotIn("NO_FLIP", reasons)
+
     def test_london_entry_phase2(self):
         # Phase 2 (Andy, 14 Dec 2026): A/B/B2 enter in London too.
         snap, now = scenario(trigger_hour=18, trigger_minute=35)
@@ -298,7 +316,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNotNone(result["trade_plan"])
         self.assertEqual(result["trade_plan"]["phase"],
-                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses")
+                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip")
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertNotIn("LONDON_WOULD_BE", reasons)
 
@@ -312,7 +330,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("OUT_OF_SESSION", reasons)
         for event in result["audit_events"]:
             self.assertEqual(event["phase"],
-                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses")
+                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip")
 
     def _shifted_to_ny(self, snap, now, hours=15):
         """Move only the sweep/trigger sequence to Tue 01:05

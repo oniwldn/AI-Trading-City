@@ -479,10 +479,12 @@ class _Engine:
         if realised is not None and realised <= self.config.daily_loss_limit_r:
             return "DAILY_LOSS_LIMIT"
         last_entry = parse_candle_time(guards.get("last_entry_time"))
-        if last_entry is not None and self.trigger["_close_time"] < \
+        if self.config.cooldown_minutes > 0 and last_entry is not None \
+                and self.trigger["_close_time"] < \
                 last_entry + timedelta(minutes=self.config.cooldown_minutes):
             return "COOLDOWN"
-        for price, direction in guards.get("flipped_origins") or []:
+        for price, direction in (guards.get("flipped_origins") or []
+                                 if self.config.no_flip_enabled else []):
             if direction != ("LONG" if sign > 0 else "SHORT") and \
                     origin is not None and abs(price - origin["price"]) <= 1.0:
                 return "NO_FLIP"
