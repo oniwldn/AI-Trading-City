@@ -53,6 +53,7 @@ KNOWN_LABELS = (
     "SHORT_MIRROR",
     "BIAS_AGREE",
     "BIAS_AGAINST",
+    "BIAS_COUNTER_STRONG",  # bias compass (Andy 17 Dec 18:48)
     # H14/H15 (13 Dec 2026, pre-first-session; logging only).
     "PD_EQ_ALIGNED",
     "PD_EQ_AGAINST",

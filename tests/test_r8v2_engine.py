@@ -316,7 +316,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNotNone(result["trade_plan"])
         self.assertEqual(result["trade_plan"]["phase"],
-                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation")
+                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass")
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertNotIn("LONDON_WOULD_BE", reasons)
 
@@ -330,7 +330,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("OUT_OF_SESSION", reasons)
         for event in result["audit_events"]:
             self.assertEqual(event["phase"],
-                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation")
+                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass")
 
     def _shifted_to_ny(self, snap, now, hours=15):
         """Move only the sweep/trigger sequence to Tue 01:05
@@ -525,7 +525,7 @@ class VariantDContinuationTests(unittest.TestCase):
         self.assertEqual(plan["entry_model"], "continuation_displacement")
         self.assertIn("CONTINUATION_TRIGGER", plan["labels"])
         self.assertIn("NO_RETRACE", plan["labels"])
-        self.assertTrue(plan["phase"].endswith("+variant-d-continuation"))
+        self.assertTrue(plan["phase"].endswith("+variant-d-continuation+bias-compass"))
         # Entry at strict displacement close; stop beyond its
         # extreme +10 (26932-10), target next key level Asia High.
         self.assertAlmostEqual(plan["entry"], 26960.1)
@@ -617,6 +617,108 @@ class VariantDContinuationTests(unittest.TestCase):
             guards_for_variant(rows, "V2.1-A", now)["losses_today"], 1)
         self.assertEqual(
             guards_for_variant(rows, "V2.1-D", now)["losses_today"], 1)
+
+
+class BiasCompassTests(unittest.TestCase):
+    """Bias compass (Andy 17 Dec 2026 18:48, voice): bias points
+    the city at a direction, not a hard gate.  Aligned/neutral
+    unchanged; counter-bias (combined 1H/4H AGAINST) needs
+    RR>=3.0 plus second sweep / stacked DOL>=3 / BOS-confirmed,
+    else BIAS_COUNTER_WEAK audit with plan levels.  C unchanged.
+    """
+
+    def _bearish_htf(self, snap):
+        """Flip 1H+4H to a clear downtrend (wide ranges so ATR
+        based caps/targets are undisturbed)."""
+        out = dict(snap)
+        for tf in ("1H", "4H"):
+            rows = []
+            for i, c in enumerate(snap[tf]):
+                close = 27500 - 8 * i
+                rows.append(candle(
+                    datetime.fromisoformat(c["time"]),
+                    close + 5, close + 120, close - 120, close))
+            out[tf] = rows
+        return out
+
+    def test_counter_bias_weak_blocked_and_logged(self):
+        # Scenario long is RR 2.66, stacked 1, no BOS, no second
+        # sweep: against a bearish combined trend it is weak.
+        snap, now = scenario()
+        result = evaluate_r8v2(
+            self._bearish_htf(snap), context={"now": now},
+            config=VARIANTS["V2.1-A"])
+        self.assertIsNone(result["trade_plan"], result["audit_events"])
+        events = [e for e in result["audit_events"]
+                  if e["reason"] == "BIAS_COUNTER_WEAK"]
+        self.assertTrue(events, result["audit_events"])
+        event = events[0]
+        # Plan levels recorded so Saturday can score the block.
+        self.assertAlmostEqual(event["entry"], 26960.1)
+        self.assertAlmostEqual(event["stop"], 26900.0)
+        self.assertAlmostEqual(event["target"], 27120.0)
+        self.assertLess(event["planned_rr"], 3.0)
+        compass = event["bias_compass"]
+        self.assertEqual(compass["verdict"], "COUNTER_WEAK")
+        self.assertEqual(compass["combined_agreement"], "AGAINST")
+        self.assertEqual(compass["combined_trend"], "BEARISH")
+        self.assertFalse(compass["criteria"]["planned_rr_ge_3"])
+        self.assertTrue(event["phase"].endswith("+bias-compass"))
+
+    def test_counter_bias_strong_allowed(self):
+        # Same counter-bias long, but Asia High / PDH / prior-week
+        # high stack at the target and RR clears 3.0: dive allowed.
+        snap, now = scenario()
+        snap = self._bearish_htf(snap)
+        snap["5M"] = [
+            candle(datetime.fromisoformat(c["time"]), c["open"],
+                   27180, c["low"], c["close"])
+            if c["high"] == 27120 else c
+            for c in snap["5M"]]
+        daily = list(snap["Daily"])
+        for idx, high in ((-1, 27184), (-3, 27186)):
+            c = daily[idx]
+            daily[idx] = candle(
+                datetime.fromisoformat(c["time"]), c["open"], high,
+                c["low"], c["close"])
+        snap["Daily"] = daily
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-A"])
+        plan = result["trade_plan"]
+        self.assertIsNotNone(plan, result["audit_events"])
+        self.assertGreaterEqual(plan["planned_rr"], 3.0)
+        self.assertIn("BIAS_COUNTER_STRONG", plan["labels"])
+        self.assertEqual(
+            plan["bias_compass"]["verdict"], "COUNTER_STRONG")
+        self.assertTrue(
+            plan["bias_compass"]["criteria"]["stacked_dol_ge3"])
+
+    def test_bias_aligned_unchanged(self):
+        # Default scenario: combined trend bullish, long agrees;
+        # RR 2.66 (< 3.0) still triggers exactly as before.
+        snap, now = scenario()
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-A"])
+        plan = result["trade_plan"]
+        self.assertIsNotNone(plan, result["audit_events"])
+        self.assertLess(plan["planned_rr"], 3.0)
+        self.assertEqual(plan["bias_compass"]["verdict"], "ALIGNED")
+        reasons = [e["reason"] for e in result["audit_events"]]
+        self.assertNotIn("BIAS_COUNTER_WEAK", reasons)
+
+    def test_comparator_c_unchanged_counter_bias(self):
+        # C stays pure R8: counter-bias comparator long (RR 1.0)
+        # still triggers, no compass applied.
+        snap, now = scenario(comparator=True)
+        result = evaluate_r8v2(
+            self._bearish_htf(snap), context={"now": now},
+            config=VARIANTS["V2.1-C"])
+        plan = result["trade_plan"]
+        self.assertIsNotNone(plan, result["audit_events"])
+        self.assertEqual(plan["variant"], "V2.1-C")
+        self.assertIsNone(plan["bias_compass"])
+        reasons = [e["reason"] for e in result["audit_events"]]
+        self.assertNotIn("BIAS_COUNTER_WEAK", reasons)
 
 class JournalManagementTests(unittest.TestCase):
     def test_partial_and_breakeven_outcome(self):

@@ -75,7 +75,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass"
 
 
 @dataclass(frozen=True)
@@ -199,6 +199,20 @@ class R8V2Config:
     cont_stop_buffer_points: float = 10.0  # beyond displacement extreme
     cont_max_travelled_fraction: float = 0.60  # origin->target travelled
     cont_max_leg_adr_fraction: float = 0.25   # leg <= 0.25x ADR20
+
+    # --- Bias compass (Andy 17 Dec 2026 18:48, voice) ---
+    # Bias is a compass, not a hard gate: daily/hourly bias long
+    # -> city looks for longs; flipped short -> looks for shorts;
+    # bigger moves follow the bias.  Bias-aligned and neutral
+    # setups are unchanged (RR>=2).  A counter-bias setup
+    # (combined 1H/4H trend AGAINST the entry) must earn the
+    # dive with a stronger grade: planned RR>=3.0 AND at least
+    # one of second sweep / stacked DOL>=3 / BOS-confirmed.
+    # Counter-bias weak setups audit BIAS_COUNTER_WEAK with plan
+    # levels (scoreable Saturday), no entry.  Applies to Andy
+    # variants A/B/B2/D; comparator C stays pure R8, unchanged.
+    counter_bias_min_rr: float = 3.0
+    counter_bias_min_stacked: int = 3
 
 
 DEFAULT_R8V2_CONFIG = R8V2Config()

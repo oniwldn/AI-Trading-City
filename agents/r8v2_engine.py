@@ -407,7 +407,7 @@ class _Engine:
 
     def _audit(self, reason, sign, origin=None, sweep=None, detail=None,
                planned_rr=None, entry=None, stop=None, target=None,
-               trigger_time=None, ny_a_plus=None):
+               trigger_time=None, ny_a_plus=None, bias_compass=None):
         event = {
             "phase": SHADOW_PHASE,
             "variant": self.config.variant,
@@ -442,6 +442,9 @@ class _Engine:
             "macro_window": self._macro_context(),
             # NY A+ criteria block (Andy 14 Dec 23:56); None outside NY.
             "ny_a_plus": ny_a_plus,
+            # Bias-compass verdict (Andy 17 Dec 18:48); set on
+            # BIAS_COUNTER_WEAK near-misses, else None.
+            "bias_compass": bias_compass,
         }
         key = (reason, event["direction"], event["origin_label"],
                round(event["origin_price"] or 0, 2), event["sweep_time"])
@@ -1598,29 +1601,12 @@ class _Engine:
             self.trigger["_close_time"] - sweep_candle["_start"]
         ).total_seconds() / 60.0
         leg_points = sign * (self.trigger["close"] - sweep_extreme)
-        context_4h = self._trend_context(
-            self.c4h, sign, entry, sweep_extreme)
-        context_1h = self._trend_context(
-            self.c1h, sign, entry, sweep_extreme)
-        trends = [context_4h.get("trend"), context_1h.get("trend")]
-        if trends[0] == trends[1] and trends[0] in ("BULLISH", "BEARISH"):
-            combined_trend = trends[0]
-            combined_strength = "BOTH_AGREE"
-        elif "BULLISH" in trends and "BEARISH" in trends:
-            combined_trend = "CONFLICT"
-            combined_strength = "CONFLICT"
-        elif "BULLISH" in trends or "BEARISH" in trends:
-            combined_trend = (
-                "BULLISH" if "BULLISH" in trends else "BEARISH")
-            combined_strength = "ONE_TIMEFRAME"
-        else:
-            combined_trend = "NEUTRAL"
-            combined_strength = "NONE"
-        wanted = "BULLISH" if sign > 0 else "BEARISH"
-        opposite = "BEARISH" if sign > 0 else "BULLISH"
-        combined_agreement = (
-            "AGREE" if combined_trend == wanted else
-            "AGAINST" if combined_trend == opposite else "NEUTRAL")
+        combined = self._combined_trend(sign, entry, sweep_extreme)
+        context_4h = combined["trend_4h"]
+        context_1h = combined["trend_1h"]
+        combined_trend = combined["combined_trend"]
+        combined_strength = combined["combined_strength"]
+        combined_agreement = combined["combined_agreement"]
         local = self.trigger_local
         asia_open = datetime.combine(
             self.session_day, dtime(9, 0), tzinfo=BRISBANE)
@@ -1888,6 +1874,93 @@ class _Engine:
             dtime(*cfg.ny_entry_start) <= local.time() \
             < dtime(*cfg.ny_entry_end)
 
+
+    def _combined_trend(self, sign, entry, sweep_extreme):
+        """Combined 1H/4H trend vs entry direction (H2 logic,
+        shared by factor logging and the bias compass)."""
+        context_4h = self._trend_context(
+            self.c4h, sign, entry, sweep_extreme)
+        context_1h = self._trend_context(
+            self.c1h, sign, entry, sweep_extreme)
+        trends = [context_4h.get("trend"), context_1h.get("trend")]
+        if trends[0] == trends[1] and trends[0] in ("BULLISH", "BEARISH"):
+            combined_trend = trends[0]
+            combined_strength = "BOTH_AGREE"
+        elif "BULLISH" in trends and "BEARISH" in trends:
+            combined_trend = "CONFLICT"
+            combined_strength = "CONFLICT"
+        elif "BULLISH" in trends or "BEARISH" in trends:
+            combined_trend = (
+                "BULLISH" if "BULLISH" in trends else "BEARISH")
+            combined_strength = "ONE_TIMEFRAME"
+        else:
+            combined_trend = "NEUTRAL"
+            combined_strength = "NONE"
+        wanted = "BULLISH" if sign > 0 else "BEARISH"
+        opposite = "BEARISH" if sign > 0 else "BULLISH"
+        combined_agreement = (
+            "AGREE" if combined_trend == wanted else
+            "AGAINST" if combined_trend == opposite else "NEUTRAL")
+        return {
+            "combined_trend": combined_trend,
+            "combined_strength": combined_strength,
+            "combined_agreement": combined_agreement,
+            "trend_4h": context_4h,
+            "trend_1h": context_1h,
+        }
+
+    def _bias_compass(self, sign, origin, zone, sequence, sweep_extreme,
+                      entry, target, planned_rr, labels):
+        """Bias compass (Andy 17 Dec 2026 18:48): bias points the
+        city at a direction, it does not hard-gate.  Aligned and
+        neutral setups pass unchanged; a counter-bias setup
+        (combined 1H/4H trend AGAINST the entry) needs a stronger
+        grade -- planned RR>=counter_bias_min_rr AND one of
+        second sweep / stacked DOL>=counter_bias_min_stacked /
+        BOS-confirmed -- or it audits BIAS_COUNTER_WEAK."""
+        combined = self._combined_trend(sign, entry, sweep_extreme)
+        stacked = self._stacked_dol_context(
+            sign, entry, target, sequence, sweep_extreme,
+            sequence["sweep_index"])
+        bos = self._bos_context(sign, origin, sequence, sweep_extreme)
+        criteria = {
+            "planned_rr_ge_3": bool(
+                planned_rr is not None
+                and planned_rr >= self.config.counter_bias_min_rr),
+            "second_sweep": "SECOND_SWEEP" in labels,
+            "stacked_dol_ge3": (
+                (stacked.get("stacked_count") or 0)
+                >= self.config.counter_bias_min_stacked),
+            "bos_confirmed": bool(bos.get("bos_confirmed")),
+        }
+        counter = combined["combined_agreement"] == "AGAINST"
+        strong = bool(
+            criteria["planned_rr_ge_3"]
+            and (criteria["second_sweep"]
+                 or criteria["stacked_dol_ge3"]
+                 or criteria["bos_confirmed"]))
+        pd_eq = self._pd_eq_context(sign, entry)
+        return {
+            "combined_trend": combined["combined_trend"],
+            "combined_strength": combined["combined_strength"],
+            "combined_agreement": combined["combined_agreement"],
+            "trend_1h": combined["trend_1h"].get("trend"),
+            "trend_4h": combined["trend_4h"].get("trend"),
+            "pd_eq_bias": pd_eq.get("bias"),
+            "pd_eq_aligned": pd_eq.get("aligned"),
+            "counter_bias": counter,
+            "strong_grade": strong if counter else None,
+            "criteria": criteria,
+            "stacked_count": stacked.get("stacked_count"),
+            "planned_rr": planned_rr,
+            "min_rr": self.config.counter_bias_min_rr,
+            "verdict": (
+                "COUNTER_WEAK" if counter and not strong else
+                "COUNTER_STRONG" if counter else
+                "ALIGNED" if combined["combined_agreement"] == "AGREE"
+                else "NEUTRAL"),
+        }
+
     def _ny_a_plus(self, sign, origin, zone, sequence, sweep_extreme,
                    entry, target, planned_rr, labels):
         """A+ score for NY entries (Andy 14 Dec 23:56): all normal
@@ -2017,6 +2090,32 @@ class _Engine:
                               sequence=sequence, entry=entry)
         if ny_a_plus:
             labels = labels + ["NY_A_PLUS"]
+        # Bias compass (Andy 17 Dec 18:48): counter-bias Andy-variant
+        # setups need the stronger grade or they audit
+        # BIAS_COUNTER_WEAK with plan levels; aligned/neutral pass
+        # unchanged.  Comparator C stays pure R8 (no compass).
+        bias_compass = None
+        if self.config.kind == "ANDY":
+            bias_compass = self._bias_compass(
+                sign, origin, zone, sequence, sweep_extreme,
+                entry, target, planned_rr, labels)
+            if bias_compass["verdict"] == "COUNTER_WEAK":
+                self._audit(
+                    "BIAS_COUNTER_WEAK", sign, origin, sweep,
+                    detail=(
+                        f"counter-bias vs {bias_compass['combined_trend']} "
+                        f"combined ({bias_compass['combined_strength']}, "
+                        f"1H {bias_compass['trend_1h']}, "
+                        f"4H {bias_compass['trend_4h']}); needs RR>="
+                        f"{bias_compass['min_rr']} plus second sweep / "
+                        f"stacked DOL>=3 / BOS; criteria "
+                        f"{bias_compass['criteria']}"),
+                    planned_rr=planned_rr, entry=entry, stop=stop,
+                    target=target, ny_a_plus=ny_a_plus,
+                    bias_compass=bias_compass)
+                return None
+            if bias_compass["verdict"] == "COUNTER_STRONG":
+                labels = labels + ["BIAS_COUNTER_STRONG"]
         entry_model = self._entry_model(
             sign, origin, sequence,
             self._sweep_history(sign, origin["price"],
@@ -2050,6 +2149,7 @@ class _Engine:
             "be_after_r": self.config.be_after_r
             if self.config.partial_fraction else None,
             "ny_a_plus": ny_a_plus,
+            "bias_compass": bias_compass,
             "session": "NEW_YORK" if ny_a_plus else None,
             "sequence_audit": sequence,
             "factor_metrics": self._factor_metrics(
