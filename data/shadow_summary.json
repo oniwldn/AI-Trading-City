@@ -1,18 +1,18 @@
 {
  "counts": {
-  "near_miss": 7575,
+  "near_miss": 7598,
   "open": 0,
   "outcomes": 23,
   "signals": 23
  },
- "generated_at": "2026-12-17T23:23:53.193350+00:00",
- "last_poll_at": "2026-12-17T23:23:53.193350+00:00",
+ "generated_at": "2026-12-17T23:29:43.769404+00:00",
+ "last_poll_at": "2026-12-17T23:29:43.769404+00:00",
  "live_price": {
-  "ask": 27198.6,
-  "bid": 27195.8,
+  "ask": 27166.7,
+  "bid": 27163.9,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
-  "utc_time": "2026-12-17T23:20:00+00:00"
+  "utc_time": "2026-12-17T23:25:00+00:00"
  },
  "near_miss_counts": {
   "CONTINUATION_NO_BOS": 2,
@@ -30,10 +30,10 @@
   "OUT_OF_SESSION": 138,
   "RR_FLOOR": 816,
   "SHORT_CAP": 12,
-  "SHORT_RR_BAR": 219,
+  "SHORT_RR_BAR": 222,
   "STALE_TRIGGER": 903,
-  "STOP_TOO_WIDE": 3928,
-  "SWEEP_FLAGGED": 651
+  "STOP_TOO_WIDE": 3940,
+  "SWEEP_FLAGGED": 659
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -857,6 +857,20 @@
  ],
  "recent_sweeps": [
   {
+   "direction": "LONG",
+   "origin_label": "ASIA LOW",
+   "origin_price": 27183.8,
+   "sweep_time": "2026-12-17T23:20:00+00:00",
+   "trigger_time": "2026-12-17T23:20:00+00:00"
+  },
+  {
+   "direction": "LONG",
+   "origin_label": "ASIA LOW",
+   "origin_price": 27187.5,
+   "sweep_time": "2026-12-17T23:15:00+00:00",
+   "trigger_time": "2026-12-17T23:15:00+00:00"
+  },
+  {
    "direction": "SHORT",
    "origin_label": "NYAM HIGH",
    "origin_price": 27296.55,
@@ -925,20 +939,6 @@
    "origin_price": 27296.55,
    "sweep_time": "2026-12-17T19:20:00+00:00",
    "trigger_time": "2026-12-17T19:20:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYAM HIGH",
-   "origin_price": 27296.55,
-   "sweep_time": "2026-12-17T19:15:00+00:00",
-   "trigger_time": "2026-12-17T19:15:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYAM HIGH",
-   "origin_price": 27296.55,
-   "sweep_time": "2026-12-17T19:00:00+00:00",
-   "trigger_time": "2026-12-17T19:00:00+00:00"
   }
  ],
  "schema_version": 1,
