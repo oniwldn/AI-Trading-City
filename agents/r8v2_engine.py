@@ -418,6 +418,13 @@ class _Engine:
             "sweep_time": sweep["_start"].isoformat() if sweep else None,
             "trigger_time": trigger_time or self.trigger["_close_time"].isoformat(),
             "planned_rr": planned_rr,
+            # Plan levels on near-misses too (logging only; added
+            # 17 Dec 2026 so Saturday review can score setups the
+            # max-2-losses rule blocked — would they have won or
+            # kept losing — instead of only knowing they existed).
+            "entry": entry,
+            "stop": stop,
+            "target": target,
             "detail": detail,
             # H8-H13 research context on near-misses too (logging
             # only; entry defaults to trigger close, ratios that
@@ -1762,6 +1769,7 @@ class _Engine:
             "macro_window": self._macro_context(),
             "premium_discount": self._premium_context(
                 sign, entry, sweep_extreme, sweep_index),
+            "continuation": sequence.get("continuation"),
             "planned": {
                 "planned_rr": (
                     abs(target - entry) / width if width else None),
@@ -2199,6 +2207,264 @@ class _Engine:
         plans.sort(key=lambda item: (item[0], item[1]))
         return plans[0][2]
 
+
+    # -- Variant D continuation trigger (Andy 17 Dec 2026) ---------
+
+    def _continuation_candle(self, index, sign):
+        """Strict 5M displacement metrics or None.
+
+        Body/range >= cont_body_ratio, body >= cont_body_expansion
+        x avg body(10), close in outer cont_close_outer_fraction.
+        """
+        cfg = self.config
+        metrics = self._displacement_candle_metrics(index, sign)
+        if not metrics:
+            return None
+        if (metrics["body_points"] or 0) <= 0:
+            return None
+        if (metrics["body_ratio"] or 0) < cfg.cont_body_ratio:
+            return None
+        if (metrics["expansion_multiple"] or 0) \
+                < cfg.cont_body_expansion:
+            return None
+        if (metrics["close_location_fraction"] or 0) \
+                < 1.0 - cfg.cont_close_outer_fraction:
+            return None
+        return metrics
+
+    def _bos_level_before(self, sign, sweep_index):
+        """Last opposing 5M fractal swing before sweep (Brad BOS);
+        fallback extreme of prior 12 candles.  Mirrors _bos_context."""
+        for i in range(sweep_index - 3, 1, -1):
+            window = self.c5[i - 2:i + 3]
+            extreme = (max(c["high"] for c in window) if sign > 0
+                       else min(c["low"] for c in window))
+            price = self.c5[i]["high"] if sign > 0 else self.c5[i]["low"]
+            if price == extreme:
+                return price
+        if sweep_index > 0:
+            prior = self.c5[max(0, sweep_index - 12):sweep_index]
+            if prior:
+                return (max(c["high"] for c in prior) if sign > 0
+                        else min(c["low"] for c in prior))
+        return None
+
+    def _retraced_before(self, sign, sweep_index, disp_index,
+                         sweep_extreme):
+        """True if price retraced >= cont_no_retrace_fraction of
+        the sweep-to-leg move before the displacement candle
+        (then A/B/B2 retrace entry owns the move)."""
+        leg_extreme = None
+        retrace_extreme = None
+        for candle in self.c5[sweep_index:disp_index]:
+            extreme = candle["high"] if sign > 0 else candle["low"]
+            adverse = candle["low"] if sign > 0 else candle["high"]
+            if leg_extreme is None or sign * extreme > sign * leg_extreme:
+                leg_extreme = extreme
+                retrace_extreme = None
+                continue
+            if retrace_extreme is None or \
+                    sign * adverse < sign * retrace_extreme:
+                retrace_extreme = adverse
+            leg = abs(leg_extreme - sweep_extreme)
+            if leg > 0 and retrace_extreme is not None and \
+                    abs(retrace_extreme - leg_extreme) \
+                    >= self.config.cont_no_retrace_fraction * leg:
+                return True
+        return False
+
+    def evaluate_continuation(self, sign):
+        """Variant D: sweep+reclaim -> strict 5M displacement close
+        entry, no retrace wait (Andy 17 Dec 2026 12:21).
+
+        Same context/sessions/NY A+ gate/guards as A (kind=ANDY);
+        only the trigger differs.  Entry at displacement close
+        (ask/bid) within cont_entry_fresh_minutes; stop beyond
+        displacement extreme +10 (15 floor/80 cap); target next
+        key level; RR>=2; anti-chase travelled/ADR caps.
+        """
+        cfg = self.config
+        t = self.t
+        self._flag_sweeps(sign)
+        plans = []
+        earliest = max(1, t - cfg.trigger_window_candles)
+        adr20 = self._daily_stats().get("adr20")
+        for i in range(earliest, t + 1):
+            sweep = self.c5[i]
+            sweep_extreme = sweep["low"] if sign > 0 else sweep["high"]
+            for origin in self.origins(sign, sweep["_start"]):
+                origin_o = sign * origin["price"]
+                if sign * sweep_extreme > origin_o - \
+                        cfg.sweep_min_depth_points:
+                    continue
+                close_back = sign * sweep["close"] > origin_o or (
+                    i + 1 <= t and sign * self.c5[i + 1]["close"] > origin_o)
+                if not close_back:
+                    continue
+                bos_level = self._bos_level_before(sign, i)
+                last_disp = min(i + cfg.displacement_window_candles, t)
+                for d in range(i, last_disp + 1):
+                    candle = self.c5[d]
+                    age = (self.now - candle["_close_time"]
+                           ).total_seconds() / 60.0
+                    if age > cfg.cont_entry_fresh_minutes or age < 0:
+                        continue
+                    if sign * candle["close"] <= origin_o:
+                        continue
+                    metrics = self._continuation_candle(d, sign)
+                    if metrics is None:
+                        continue
+                    bos = bos_level is not None and \
+                        sign * (candle["close"] - bos_level) > 0
+                    beyond_origin = sign * (
+                        candle["close"] - origin["price"])
+                    if not bos and beyond_origin \
+                            < cfg.cont_bos_origin_points:
+                        self._audit(
+                            "CONTINUATION_NO_BOS", sign, origin, sweep,
+                            detail=(f"beyond origin "
+                                    f"{beyond_origin:.1f}pts, no BOS"),
+                            trigger_time=candle["_close_time"].isoformat())
+                        continue
+                    if self._retraced_before(sign, i, d, sweep_extreme):
+                        self._audit(
+                            "CONTINUATION_RETRACED", sign, origin, sweep,
+                            detail=">=20% retrace before displacement; "
+                                   "retrace variants own the move",
+                            trigger_time=candle["_close_time"].isoformat())
+                        continue
+                    entry = _f(candle.get("ask_close")) if sign > 0 \
+                        else _f(candle.get("bid_close"))
+                    if entry is None:
+                        entry = candle["close"] + sign * self.spread / 2.0
+                    disp_extreme = candle["low"] if sign > 0 \
+                        else candle["high"]
+                    stop = disp_extreme - sign * cfg.cont_stop_buffer_points
+                    width = abs(entry - stop)
+                    if width < cfg.stop_floor_points:
+                        stop = entry - sign * cfg.stop_floor_points
+                        width = cfg.stop_floor_points
+                    key_levels = [
+                        (label, price)
+                        for label, price in self.dol_candidates(sign, entry)
+                        if label.startswith(("ASIA", "PD", "PW"))]
+                    if not key_levels:
+                        self._audit("NO_DOL", sign, origin, sweep,
+                                    entry=entry, stop=stop,
+                                    trigger_time=candle[
+                                        "_close_time"].isoformat())
+                        continue
+                    dol_label, target = key_levels[0]
+                    planned_rr = abs(target - entry) / width if width else None
+                    if width > cfg.stop_cap_points:
+                        self._audit(
+                            "STOP_TOO_WIDE", sign, origin, sweep,
+                            detail=f"width {width:.1f}pts",
+                            planned_rr=planned_rr, entry=entry,
+                            stop=stop, target=target,
+                            trigger_time=candle["_close_time"].isoformat())
+                        continue
+                    floor = cfg.min_planned_rr if sign > 0 \
+                        else cfg.short_min_planned_rr
+                    if planned_rr is None or planned_rr < floor:
+                        self._audit(
+                            "RR_FLOOR" if sign > 0 else "SHORT_RR_BAR",
+                            sign, origin, sweep, planned_rr=planned_rr,
+                            entry=entry, stop=stop, target=target,
+                            trigger_time=candle["_close_time"].isoformat())
+                        continue
+                    origin_to_target = sign * (target - origin["price"])
+                    travelled = (beyond_origin / origin_to_target
+                                 if origin_to_target > 0 else None)
+                    if travelled is not None and travelled \
+                            > cfg.cont_max_travelled_fraction:
+                        self._audit(
+                            "CONTINUATION_CHASE", sign, origin, sweep,
+                            detail=(f"travelled {travelled:.0%} of "
+                                    f"origin->target"),
+                            planned_rr=planned_rr, entry=entry,
+                            stop=stop, target=target,
+                            trigger_time=candle["_close_time"].isoformat())
+                        continue
+                    leg_points = sign * (entry - sweep_extreme)
+                    if adr20 and leg_points \
+                            > cfg.cont_max_leg_adr_fraction * adr20:
+                        self._audit(
+                            "CONTINUATION_LEG_TOO_FAR", sign, origin,
+                            sweep,
+                            detail=(f"leg {leg_points:.1f}pts > "
+                                    f"{cfg.cont_max_leg_adr_fraction}"
+                                    f"xADR20 {adr20:.1f}"),
+                            planned_rr=planned_rr, entry=entry,
+                            stop=stop, target=target,
+                            trigger_time=candle["_close_time"].isoformat())
+                        continue
+                    origin_zone = self.zone_entry(
+                        sign, origin["price"], sweep["_start"])
+                    leg_minutes = (
+                        candle["_close_time"] - sweep["_start"]
+                    ).total_seconds() / 60.0
+                    continuation = {
+                        **metrics,
+                        "bos": bos,
+                        "bos_level": bos_level,
+                        "beyond_origin_points": beyond_origin,
+                        "travelled_fraction": travelled,
+                        "leg_points": leg_points,
+                        "leg_adr20_fraction": (
+                            leg_points / adr20 if adr20 else None),
+                        "adr20_points": adr20,
+                        "points_per_minute": (
+                            leg_points / leg_minutes
+                            if leg_minutes else None),
+                        "displacement_extreme": disp_extreme,
+                        "entry_style": "DISPLACEMENT_CLOSE",
+                    }
+                    sequence = {
+                        "sweep_index": i,
+                        "sweep_time": sweep["_start"].isoformat(),
+                        "sweep_extreme": sweep_extreme,
+                        "confirmation_index": d,
+                        "confirmation_time": candle["_start"].isoformat(),
+                        "origin_label": origin["label"],
+                        "origin_price": origin["price"],
+                        "zone": origin_zone,
+                        "origin_zone": origin_zone,
+                        "origin_zone_grade": (
+                            origin_zone["grade"] if origin_zone else "NONE"),
+                        "entry_model_kind": "CONTINUATION_DISPLACEMENT",
+                        "displacement_confirmed": True,
+                        "stop_anchor": "DISPLACEMENT_EXTREME_10",
+                        "sweep_peak": sweep_extreme,
+                        "leg_extreme": candle["high"] if sign > 0
+                        else candle["low"],
+                        "retrace_extreme": None,
+                        "entry_trigger_time": candle[
+                            "_close_time"].isoformat(),
+                        "dol_label": dol_label,
+                        "dol_cluster": [dol_label],
+                        "trigger_time": candle["_close_time"].isoformat(),
+                        "continuation": continuation,
+                    }
+                    plan = self._finish_plan(
+                        sign, origin, sweep, entry, stop, target,
+                        dol_label, target, [dol_label], origin_zone,
+                        sweep_extreme, sequence,
+                        trigger_close_time=candle["_close_time"],
+                        fresh_minutes=cfg.cont_entry_fresh_minutes)
+                    if plan:
+                        plan["entry_model"] = "continuation_displacement"
+                        plan["labels"] = list(plan["labels"]) + [
+                            "CONTINUATION_TRIGGER", "NO_RETRACE",
+                            f"ORIGIN_ZONE_{sequence['origin_zone_grade']}"]
+                        plans.append((
+                            _ORIGIN_PRIORITY.get(origin["label"], 9),
+                            candle["_close_time"], plan))
+        if not plans:
+            return None
+        plans.sort(key=lambda item: (item[0], item[1]))
+        return plans[0][2]
+
     def _retrace_trigger_1m(self, sign, origin, sweep, sweep_extreme,
                             displacement_close):
         """First 1m retrace-reversal trigger after displacement.
@@ -2581,8 +2847,12 @@ def evaluate_r8v2(snapshot, context=None, config=DEFAULT_R8V2_CONFIG):
     plan = None
     # Long primary first; short mirror second (Andy variants).
     for sign in (1, -1):
-        plan = engine.evaluate_andy(sign) if config.kind == "ANDY" \
-            else engine.evaluate_comparator(sign)
+        if getattr(config, "entry_style", "RETRACE_1M") == "CONTINUATION":
+            plan = engine.evaluate_continuation(sign)
+        elif config.kind == "ANDY":
+            plan = engine.evaluate_andy(sign)
+        else:
+            plan = engine.evaluate_comparator(sign)
         if plan:
             break
     if plan:

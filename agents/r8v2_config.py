@@ -21,6 +21,14 @@ Pre-registered shadow variants (never pooled):
   V2.1-B2 Andy entries (same as A/B), no partial, breakeven at
           first external level in path (James video step 5;
           added 13 Dec pre-first-session, B itself unmutated).
+  V2.1-D  Continuation trigger (Andy 17 Dec 2026 12:21, ceiling
+          raised to 5 for a genuinely different trigger): same
+          sweep+reclaim context/sessions/NY A+ as A, but entry on
+          a strict 5M displacement close (body/range>=0.65,
+          body>=1.8x avg(10), close outer 20%, BOS or >=25pts
+          beyond origin) with NO >=20% retrace yet; stop beyond
+          displacement extreme +10, next key level, RR>=2,
+          anti-chase caps.  Full position to target like A.
 
 PHASE 2 (Mon 14 Dec 2026, Andy's direction, shadow day 1):
 (1) A/B/B2 entry window extended from Asia-only to Asia AND
@@ -67,13 +75,14 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation"
 
 
 @dataclass(frozen=True)
 class R8V2Config:
     variant: str = "V2.1-A"
-    kind: str = "ANDY"            # ANDY (A/B) or COMPARATOR (C)
+    kind: str = "ANDY"            # ANDY (A/B/B2/D) or COMPARATOR (C)
+    entry_style: str = "RETRACE_1M"  # RETRACE_1M (A/B/B2) or CONTINUATION (D)
 
     # --- DOL map plumbing (structure-agnostic) ---
     swing_lookback_4h: int = 300
@@ -177,6 +186,20 @@ class R8V2Config:
     entry_fresh_minutes: int = 35  # retrospective 1m catch-up window
     no_chase_r: float = 0.25
 
+    # --- Variant D continuation trigger (Andy 17 Dec 2026) ---
+    # Numeric thresholds from ICT-guide consensus (James/Brad
+    # publish none; see continuation-variant-research-2026-12-17).
+    # Deliberately stricter than the loose retrace displacement.
+    cont_body_ratio: float = 0.65        # body >= 65% of range
+    cont_body_expansion: float = 1.80    # body >= 1.8x avg body(10)
+    cont_close_outer_fraction: float = 0.20  # close in outer 20%
+    cont_bos_origin_points: float = 25.0  # or BOS beyond swing
+    cont_no_retrace_fraction: float = 0.20  # >=20% retrace -> A owns it
+    cont_entry_fresh_minutes: int = 15   # entry <=15m after disp close
+    cont_stop_buffer_points: float = 10.0  # beyond displacement extreme
+    cont_max_travelled_fraction: float = 0.60  # origin->target travelled
+    cont_max_leg_adr_fraction: float = 0.25   # leg <= 0.25x ADR20
+
 
 DEFAULT_R8V2_CONFIG = R8V2Config()
 
@@ -190,4 +213,7 @@ VARIANTS = {
     "V2.1-C": replace(
         DEFAULT_R8V2_CONFIG, variant="V2.1-C", kind="COMPARATOR",
         target_mode="FIXED_R", min_planned_rr=0.0),
+    "V2.1-D": replace(
+        DEFAULT_R8V2_CONFIG, variant="V2.1-D",
+        entry_style="CONTINUATION"),
 }

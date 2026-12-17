@@ -316,7 +316,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNotNone(result["trade_plan"])
         self.assertEqual(result["trade_plan"]["phase"],
-                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip")
+                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation")
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertNotIn("LONDON_WOULD_BE", reasons)
 
@@ -330,7 +330,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("OUT_OF_SESSION", reasons)
         for event in result["audit_events"]:
             self.assertEqual(event["phase"],
-                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip")
+                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation")
 
     def _shifted_to_ny(self, snap, now, hours=15):
         """Move only the sweep/trigger sequence to Tue 01:05
@@ -498,6 +498,125 @@ class ComparatorTests(unittest.TestCase):
             abs(plan["dol_price"] - plan["entry"]),
             1.2 * plan["stop_width_points"])
 
+
+
+class VariantDContinuationTests(unittest.TestCase):
+    """Variant D (Andy 17 Dec 2026): strict displacement-close
+    continuation entry, no retrace wait, 5th variant."""
+
+    def _d_scenario(self):
+        snap, now = scenario()
+        # Real ADR20 ~850pts; synthetic daily ranges are tiny, so
+        # widen them or the 0.25xADR leg cap blocks by construction.
+        snap["Daily"] = [
+            candle(datetime.fromisoformat(c["time"]), c["open"],
+                   c["high"] + 400, c["low"] - 400, c["close"])
+            for c in snap["Daily"]]
+        return snap, now
+
+    def test_variant_d_triggers_on_displacement_close(self):
+        snap, now = self._d_scenario()
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-D"])
+        plan = result["trade_plan"]
+        self.assertIsNotNone(plan, result["audit_events"])
+        self.assertEqual(plan["variant"], "V2.1-D")
+        self.assertEqual(plan["direction"], "LONG")
+        self.assertEqual(plan["entry_model"], "continuation_displacement")
+        self.assertIn("CONTINUATION_TRIGGER", plan["labels"])
+        self.assertIn("NO_RETRACE", plan["labels"])
+        self.assertTrue(plan["phase"].endswith("+variant-d-continuation"))
+        # Entry at strict displacement close; stop beyond its
+        # extreme +10 (26932-10), target next key level Asia High.
+        self.assertAlmostEqual(plan["entry"], 26960.1)
+        self.assertAlmostEqual(plan["stop"], 26922.0)
+        self.assertAlmostEqual(plan["target"], 27120.0)
+        self.assertGreaterEqual(plan["planned_rr"], 2.0)
+        cont = plan["factor_metrics"]["continuation"]
+        self.assertGreaterEqual(cont["body_ratio"], 0.65)
+        self.assertGreaterEqual(cont["expansion_multiple"], 1.8)
+        self.assertGreaterEqual(cont["close_location_fraction"], 0.8)
+
+    def test_variant_d_weak_candle_no_trigger(self):
+        snap, now = self._d_scenario()
+        trig = at(10, 5)
+        snap["5M"][-2] = candle(trig - timedelta(minutes=5),
+                                26935, 26950, 26932, 26945)
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-D"])
+        self.assertIsNone(result["trade_plan"])
+
+    def test_variant_d_retrace_excluded(self):
+        snap, now = self._d_scenario()
+        trig = at(10, 5)
+        snap["5M"][-3:] = [
+            candle(trig - timedelta(minutes=15),
+                   26940, 26942, 26915, 26935),   # sweep
+            candle(trig - timedelta(minutes=10),
+                   26935, 26995, 26932, 26975),   # leg up
+            candle(trig - timedelta(minutes=5),
+                   26975, 26980, 26965, 26970),   # >=20% retrace
+        ]
+        snap["5M"].append(candle(trig, 26965, 27000, 26962, 26995))
+        result = evaluate_r8v2(
+            snap, context={"now": now + timedelta(minutes=5)},
+            config=VARIANTS["V2.1-D"])
+        self.assertIsNone(result["trade_plan"], result["audit_events"])
+        reasons = [e["reason"] for e in result["audit_events"]]
+        self.assertIn("CONTINUATION_RETRACED", reasons)
+
+    def test_variant_d_rr_floor_blocks(self):
+        snap, now = self._d_scenario()
+        for i, c in enumerate(snap["5M"]):
+            if c["high"] > 27020:  # cap Asia High -> nearer target
+                snap["5M"][i] = candle(
+                    datetime.fromisoformat(c["time"]),
+                    min(c["open"], 27010), 27020,
+                    min(c["low"], 26990), min(c["close"], 27010))
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-D"])
+        self.assertIsNone(result["trade_plan"])
+        events = [e for e in result["audit_events"]
+                  if e["reason"] == "RR_FLOOR"]
+        self.assertTrue(events, result["audit_events"])
+        self.assertLess(events[0]["planned_rr"], 2.0)
+        self.assertIsNotNone(events[0].get("entry"))
+
+    def test_variant_d_ny_a_plus_gate(self):
+        snap, now = self._d_scenario()
+        def shifted(rows):
+            return [candle(datetime.fromisoformat(c["time"])
+                           + timedelta(hours=15),
+                           c["open"], c["high"], c["low"], c["close"])
+                    for c in rows]
+        snap["5M"] = snap["5M"][:-3] + shifted(snap["5M"][-3:])
+        snap["1M"] = shifted(snap["1M"])
+        result = evaluate_r8v2(
+            snap, context={"now": now + timedelta(hours=15)},
+            config=VARIANTS["V2.1-D"])
+        plan = result["trade_plan"]
+        self.assertIsNotNone(plan, result["audit_events"])
+        self.assertIn("NY_A_PLUS", plan["labels"])
+        self.assertTrue(plan["ny_a_plus"]["is_a_plus"])
+
+    def test_variant_d_loss_counts_toward_city_stop(self):
+        # D is a different entry event: its loss counts separately
+        # in losses_today (city stops after 2, Andy 17 Dec).
+        now = at(20, 0)
+        t1 = at(1, 0).astimezone(timezone.utc).isoformat()
+        rows = [
+            {"record_type": "signal", "signal_id": "d1",
+             "variant": "V2.1-D", "direction": "LONG", "entry": 26960.1,
+             "stop": 26922.0, "target": 27120.0,
+             "trigger_time": t1, "opened_at": t1},
+            {"record_type": "outcome", "signal_id": "d1",
+             "variant": "V2.1-D", "outcome_r": -1.05, "closed_at": t1},
+        ]
+        self.assertEqual(losses_today(rows, now), 1)
+        self.assertEqual(
+            guards_for_variant(rows, "V2.1-A", now)["losses_today"], 1)
+        self.assertEqual(
+            guards_for_variant(rows, "V2.1-D", now)["losses_today"], 1)
 
 class JournalManagementTests(unittest.TestCase):
     def test_partial_and_breakeven_outcome(self):

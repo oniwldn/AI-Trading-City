@@ -108,8 +108,9 @@ VARIANT_LABELS = {
     "V2.1-B": "B · ANDY + PARTIAL/BE @ +2R",
     "V2.1-B2": "B2 · ANDY + BE @ EXTERNAL LEVEL",
     "V2.1-C": "C · PURE-R8 1:1 COMPARATOR",
+    "V2.1-D": "D · CONTINUATION TRIGGER",
 }
-VARIANT_KEYS = ("V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-C")
+VARIANT_KEYS = ("V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-C", "V2.1-D")
 FACTOR_NAMES = {
     "H1": "H1 displacement quality", "H2": "H2 direction context",
     "H3": "H3 entry precision", "H4": "H4 stop width",
@@ -567,7 +568,7 @@ def _render_demo_fresh(cfg, demo_closed, demo_stats):
             "data/archive/legacy-demo-2026-12-12/ and count nowhere. "
             "Nothing records here while Mordor is off/on hold — the "
             "living record is the shadow journal above.")
-        cols = st.columns(4)
+        cols = st.columns(len(VARIANT_KEYS))
         cols[0].metric("TOTAL", demo_stats.get("total", 0))
         cols[1].metric("OPEN", demo_stats.get("open", 0))
         cols[2].metric("WINS / LOSSES",
@@ -723,7 +724,8 @@ def render_nasdaq(cfg):
         ((summary or {}).get("variants") or {}).get(v, {}).get(
             "total_r") or 0 for v in VARIANT_KEYS)
     agents = {}
-    agent_keys = {"V2.1-A": "market", "V2.1-B": "structure", "V2.1-C": "liquidity"}
+    agent_keys = {"V2.1-A": "market", "V2.1-B": "structure",
+                  "V2.1-C": "liquidity", "V2.1-D": "continuation"}
     for variant, key in agent_keys.items():
         state = variant_states.get(variant) or {}
         agents[key] = {
@@ -820,7 +822,7 @@ def render_nasdaq(cfg):
         "war_council": {
             "state": "WATCHING",
             "decision": "SHADOW WATCH",
-            "summary": "Three variants watch the same market. "
+            "summary": "Five variants watch the same market. "
                        "Nothing trades.",
             "long_votes": sum(
                 1 for s in (summary or {}).get("recent_signals") or []
@@ -885,7 +887,7 @@ def render_nasdaq(cfg):
 
     # Variant cards.
     st.markdown("### 👁️ SHADOW VARIANTS · PRE-REGISTERED, NEVER POOLED")
-    cols = st.columns(4)
+    cols = st.columns(len(VARIANT_KEYS))
     for col, variant in zip(cols, VARIANT_KEYS):
         bucket = ((summary or {}).get("variants") or {}).get(variant) or {}
         state = (variant_states.get(variant) or {}).get("state") or "—"

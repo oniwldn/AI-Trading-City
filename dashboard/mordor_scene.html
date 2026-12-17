@@ -219,7 +219,7 @@
     <div class="war-gate-reason" id="warGateReason">Waiting for sweep + displacement at a marked origin.</div>
     </div>
     <div class="council-decision" id="councilDecision">NO CONSENSUS</div>
-    <div class="council-summary" id="councilSummary">Three variants watch the same market. Nothing trades.</div>
+    <div class="council-summary" id="councilSummary">Five variants watch the same market. Nothing trades.</div>
     <div id="councilAgents"></div>
     <div class="council-counts"><span>LONG SIGNALS <b id="longVotes">0</b></span><span>SHORT SIGNALS <b id="shortVotes">0</b></span></div>
     <div class="council-confidence" id="councilConfidence">EVIDENCE SAMPLE · 0%</div>
@@ -249,7 +249,7 @@
     <div id="historicalContinuations">—</div>
     <div class="historical-note" id="historicalObservation">Historical evidence describes prior development only.</div>
     </div>
-    <div id="legend"><b>THE DISTRICTS</b> · VARIANT A · VARIANT B · VARIANT C · DOL MAP · FACTORS · JOURNAL</div>
+    <div id="legend"><b>THE DISTRICTS</b> · VARIANT A · VARIANT B · VARIANT C · VARIANT D · DOL MAP · FACTORS · JOURNAL</div>
     </div>
     <div id="vignette"></div>
     __LIVE_TRADE_PANEL__
@@ -498,13 +498,16 @@
     }
 
     // Districts
+    // Seven districts (Variant D continuation tower added
+    // 17 Dec 2026, Andy): angles redistributed evenly.
     const districts=[
      {name:"VARIANT A",key:"market",angle:.25,r:53,h:31},
-     {name:"VARIANT B",key:"structure",angle:1.30,r:55,h:38},
-     {name:"VARIANT C",key:"liquidity",angle:2.35,r:54,h:34},
-     {name:"DOL MAP",key:"fvg",angle:3.40,r:56,h:29},
-     {name:"FACTORS",key:"risk",angle:4.45,r:53,h:42},
-     {name:"JOURNAL",key:"journal",angle:5.50,r:55,h:32}
+     {name:"VARIANT B",key:"structure",angle:1.15,r:55,h:38},
+     {name:"VARIANT C",key:"liquidity",angle:2.05,r:54,h:34},
+     {name:"VARIANT D · CONTINUATION",key:"continuation",angle:2.94,r:54,h:36},
+     {name:"DOL MAP",key:"fvg",angle:3.84,r:56,h:29},
+     {name:"FACTORS",key:"risk",angle:4.74,r:53,h:42},
+     {name:"JOURNAL",key:"journal",angle:5.64,r:55,h:32}
     ];
 
     districts.forEach((d,idx)=>{
@@ -543,7 +546,7 @@
      towerTopFires.push({g,outer,inner,light,embers:emberGroup,phase:Math.random()*6.28});
     }
 
-    // Six AI district towers.
+    // Seven AI district towers.
     districts.forEach(d=>{
      const x=Math.sin(d.angle)*d.r,z=Math.cos(d.angle)*d.r;
      createTowerTopFire(x,z,d.h+9.5,1.0);
@@ -1442,7 +1445,7 @@
     const council=DATA.war_council||{};
     setText("councilState",council.state||"WAIT");
     setText("councilDecision",council.decision||"NO CONSENSUS");
-    setText("councilSummary",council.summary||"Three variants watch the same market. Nothing trades.");
+    setText("councilSummary",council.summary||"Five variants watch the same market. Nothing trades.");
     setText("longVotes",council.long_votes??0);
     setText("shortVotes",council.short_votes??0);
     setText("councilConfidence",`EVIDENCE SAMPLE · ${council.confidence??0}%`);
@@ -1453,7 +1456,7 @@
     setText("councilVerdictState",council.verdict_state||"AWAITING EVIDENCE");
     setText("councilVerdictReason",council.verdict_reason||"Shadow observation only — nothing trades.");
     const councilAgents=document.getElementById("councilAgents");
-    const councilNames={market:"__HUD_CELL1_LABEL__ FULL-TO-DOL",structure:"VARIANT B · ANDY + PARTIAL",liquidity:"__HUD_CELL3_LABEL__",fvg:"DOL MAP",risk:"FACTOR WATCH H1–H13",journal:"SHADOW JOURNAL"};
+    const councilNames={market:"__HUD_CELL1_LABEL__ FULL-TO-DOL",structure:"VARIANT B · ANDY + PARTIAL",liquidity:"__HUD_CELL3_LABEL__",continuation:"VARIANT D · CONTINUATION",fvg:"DOL MAP",risk:"FACTOR WATCH H1–H18",journal:"SHADOW JOURNAL"};
     const tradeStudy=DATA.trade_study||{};
     const tradeStudyBox=document.getElementById("tradeStudyBox");
     const tradeStudyScore=document.getElementById("tradeStudyScore");
