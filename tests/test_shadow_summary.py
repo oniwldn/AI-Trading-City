@@ -114,3 +114,43 @@ class ShadowSummaryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LiveTickTests(unittest.TestCase):
+    def test_build_live_tick_open_and_last_closed(self):
+        from execution.shadow_summary import build_live_tick
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "shadow.jsonl"
+            rows = [
+                {"record_type": "signal", "signal_id": "SH-1",
+                 "variant": "V2.1-A", "direction": "SHORT",
+                 "entry": 26503.4, "stop": 26564.9,
+                 "target": 26225.8, "planned_rr": 4.51,
+                 "origin_label": "ASIA HIGH",
+                 "trigger_time": "2026-12-17T03:03:00+00:00"},
+                {"record_type": "signal", "signal_id": "SH-0",
+                 "variant": "V2.1-B2", "direction": "LONG",
+                 "entry": 26000.0, "stop": 25950.0,
+                 "target": 26100.0},
+                {"record_type": "outcome", "signal_id": "SH-0",
+                 "outcome_r": -1.05,
+                 "closed_at": "2026-12-17T00:20:00+00:00"},
+            ]
+            log.write_text("\n".join(json.dumps(r) for r in rows))
+            tick = build_live_tick(
+                log, live_price={"bid": 26480.0},
+                now=datetime(2026, 12, 17, tzinfo=timezone.utc))
+            self.assertEqual(len(tick["open_signals"]), 1)
+            self.assertEqual(
+                tick["open_signals"][0]["signal_id"], "SH-1")
+            self.assertEqual(tick["live_price"]["bid"], 26480.0)
+            self.assertEqual(
+                tick["last_closed_signal"]["outcome_r"], -1.05)
+
+    def test_summary_carries_live_price(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "shadow.jsonl"
+            log.write_text("")
+            summary = build_summary(
+                log, live_price={"bid": 26480.0, "ask": 26482.0})
+            self.assertEqual(summary["live_price"]["bid"], 26480.0)

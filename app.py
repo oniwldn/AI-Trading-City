@@ -482,7 +482,18 @@ def _scene_html(cfg, city_data):
     html = html.replace(
         "__CITY_EXTRA_CLASS__",
         "trade-open" if panel else "")
-    html = html.replace("__LIVE_TICK_URL__", json.dumps(""))
+    # Live updater URLs (Andy, 17 Dec): scene JS polls these
+    # every 20s and rewrites banner/tower in place.  Gold tower
+    # gets empty URLs (Nasdaq tick must never show there).
+    if cfg.get("key") == "gold":
+        tick_url = summary_url = ""
+    else:
+        tick_url = ("https://raw.githubusercontent.com/oniwldn/"
+                    "AI-Trading-City/master/data/live_tick.json")
+        summary_url = SHADOW_SUMMARY_URL
+    html = html.replace("__LIVE_TICK_URL__", json.dumps(tick_url))
+    html = html.replace("__SHADOW_SUMMARY_URL__",
+                        json.dumps(summary_url))
     html = html.replace("__LAVA_ACCENT__", cfg["lava_accent"])
     html = html.replace("__TOWER_LIVE_LABEL__",
                         f"{cfg['live_label']} · LIVE PRICE")

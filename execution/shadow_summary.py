@@ -29,6 +29,7 @@ from execution import shadow_journal
 
 REPO_SLUG = "oniwldn/AI-Trading-City"
 REMOTE_PATH = "data/shadow_summary.json"
+TICK_REMOTE_PATH = "data/live_tick.json"
 DEFAULT_HELPER = "~/workspace/custom-connectors/custom.github/bin/github.py"
 PUBLISH_INTERVAL_SECONDS = 900
 VARIANT_ORDER = ("V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-C", "V2.1-D")
@@ -91,7 +92,8 @@ def _signal_row(signal, outcome=None):
 
 
 def build_summary(log_path=shadow_journal.DEFAULT_SHADOW_LOG,
-                  last_poll_at=None, poll_status=None, now=None):
+                  last_poll_at=None, poll_status=None, now=None,
+                  live_price=None):
     """Build the compact dashboard summary from the shadow journal."""
     now = now or datetime.now(timezone.utc)
     records = shadow_journal.read_records(log_path)
@@ -171,6 +173,7 @@ def build_summary(log_path=shadow_journal.DEFAULT_SHADOW_LOG,
         "last_poll_at": last_poll_at,
         "poll_status": poll_status,
         "shadow_on": True,
+        "live_price": live_price,
         "variants": variants,
         "open_signals": open_rows,
         "recent_signals": list(reversed(recent)),
@@ -220,18 +223,18 @@ def _run_helper(method, path, body=None):
                 pass
 
 
-def publish_summary(summary, helper_runner=None):
-    """PUT data/shadow_summary.json via the GitHub helper.
+def publish_json(payload, remote_path, message, helper_runner=None):
+    """PUT a JSON file to the repo via the GitHub helper.
 
     Returns (ok, detail).  Never raises.
     """
     run = helper_runner or _run_helper
-    content = json.dumps(summary, indent=1, sort_keys=True) + "\n"
+    content = json.dumps(payload, indent=1, sort_keys=True) + "\n"
     try:
         sha = None
         try:
             existing = run(
-                "get", f"/repos/{REPO_SLUG}/contents/{REMOTE_PATH}")
+                "get", f"/repos/{REPO_SLUG}/contents/{remote_path}")
             sha = (existing or {}).get("sha")
             remote_b64 = (existing or {}).get("content") or ""
             remote_text = base64.b64decode(
@@ -241,17 +244,66 @@ def publish_summary(summary, helper_runner=None):
         except Exception:
             sha = None  # file may not exist yet; PUT creates it
         body = {
-            "message": "Shadow summary update: data/shadow_summary.json",
+            "message": message,
             "content": base64.b64encode(
                 content.encode("utf-8")).decode("ascii"),
             "branch": "master",
         }
         if sha:
             body["sha"] = sha
-        run("put", f"/repos/{REPO_SLUG}/contents/{REMOTE_PATH}", body)
+        run("put", f"/repos/{REPO_SLUG}/contents/{remote_path}", body)
         return True, "published"
     except Exception as exc:  # dashboard freshness must never break polling
         return False, str(exc)[:200]
+
+
+def publish_summary(summary, helper_runner=None):
+    return publish_json(
+        summary, REMOTE_PATH,
+        "Shadow summary update: data/shadow_summary.json",
+        helper_runner=helper_runner)
+
+
+def build_live_tick(log_path=shadow_journal.DEFAULT_SHADOW_LOG,
+                    live_price=None, now=None):
+    """Small live-tick payload the scene JS polls (Andy, 17 Dec).
+
+    Published about once a minute while a shadow trade is open so
+    the live trade banner + tower interior update in place without
+    a page refresh.  Display only; no secrets, no orders.
+    """
+    now = now or datetime.now(timezone.utc)
+    records = shadow_journal.read_records(log_path)
+    outcomes = {r.get("signal_id") for r in records
+                if r.get("record_type") == "outcome"}
+    open_rows = [
+        _signal_row(r) for r in records
+        if r.get("record_type") == "signal"
+        and r.get("signal_id") not in outcomes]
+    recent = [r for r in records if r.get("record_type") == "signal"]
+    outcome_rows = {
+        r.get("signal_id"): r for r in records
+        if r.get("record_type") == "outcome"}
+    last_closed = None
+    for signal in reversed(recent):
+        outcome = outcome_rows.get(signal.get("signal_id"))
+        if outcome is not None:
+            last_closed = _signal_row(signal, outcome)
+            break
+    return {
+        "schema_version": 1,
+        "generated_at": now.isoformat(),
+        "live_price": live_price,
+        "open_signals": open_rows,
+        "last_closed_signal": last_closed,
+    }
+
+
+def publish_live_tick(tick, helper_runner=None):
+    return publish_json(
+        tick, TICK_REMOTE_PATH,
+        "Live tick update: data/live_tick.json",
+        helper_runner=helper_runner)
 
 
 class SummaryPublisher:
@@ -279,17 +331,20 @@ class SummaryPublisher:
         except Exception:
             pass
 
-    def maybe_publish(self, poll_status=None, now=None, force=False):
+    def maybe_publish(self, poll_status=None, now=None, force=False,
+                      live_price=None):
         """Publish if due.  Returns (published, detail).  Never raises."""
         now = now or datetime.now(timezone.utc)
         try:
             summary = build_summary(
                 self.log_path, last_poll_at=now.isoformat(),
-                poll_status=poll_status, now=now)
+                poll_status=poll_status, now=now,
+                live_price=live_price)
             state = self._read_state()
             signature = list(_counts_signature(summary))
             last_at = state.get("last_published_at")
-            due = force or signature != state.get("signature")
+            due = (force or signature != state.get("signature")
+                   or bool(summary.get("open_signals")))
             if not due and last_at:
                 try:
                     elapsed = (now - datetime.fromisoformat(

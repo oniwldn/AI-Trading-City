@@ -118,3 +118,26 @@ def get_nasdaq_snapshot():
     _CACHE["snapshot"] = snapshot
     _CACHE["fetched_at"] = now
     return snapshot
+
+
+def get_latest_price(instrument="NAS100_USD"):
+    """Latest bid/ask from the in-progress 1M candle (lightweight).
+
+    Used by the evaluator's once-a-minute live-tick publish while a
+    shadow trade is open, so the dashboard banner/tower can update
+    without a page refresh.  Same helper/surrogate path; no token.
+    """
+    rows = _fetch_candles("M1", 2, instrument=instrument)
+    parsed = [normalise_candle(row) for row in rows]
+    parsed.sort(key=lambda c: c["raw_timestamp"])
+    if not parsed:
+        raise RuntimeError("no usable M1 candles for latest price")
+    last = parsed[-1]
+    return {
+        "bid": last["bid_close"],
+        "ask": last["ask_close"],
+        "spread": last["ask_close"] - last["bid_close"],
+        "utc_time": last["utc_time"],
+        "raw_timestamp": last["raw_timestamp"],
+        "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
+    }

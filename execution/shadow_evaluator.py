@@ -38,7 +38,8 @@ from zoneinfo import ZoneInfo
 from agents.magnets import parse_candle_time
 from agents.r8v2_config import DEFAULT_R8V2_CONFIG, VARIANTS
 from execution import shadow_journal
-from execution.shadow_summary import SummaryPublisher
+from execution.shadow_summary import (
+    SummaryPublisher, build_live_tick, publish_live_tick)
 
 BRISBANE = ZoneInfo("Australia/Brisbane")
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -238,6 +239,12 @@ class ShadowEvaluator:
             SummaryPublisher(log_path=log_path) if engine is None
             else None)
         self.backoff_seconds = 0
+        self._last_price = None
+        self._tick_was_open = False
+        # Live-tick publisher (Andy, 17 Dec): once a minute while a
+        # shadow trade is open, so the dashboard banner/tower update
+        # in place.  Only the live evaluator publishes.
+        self.tick_publisher = publish_live_tick if engine is None else None
 
     def _news_events(self, now):
         """(events, source, stale) — provenance logged with H8."""
@@ -278,6 +285,14 @@ class ShadowEvaluator:
             if not snapshot:
                 failures += 1
                 continue
+            price = snapshot.get("current_price") or {}
+            if isinstance(price.get("bid"), (int, float)):
+                self._last_price = {
+                    "bid": price.get("bid"), "ask": price.get("ask"),
+                    "spread": price.get("spread"),
+                    "utc_time": price.get("utc_time"),
+                    "source": snapshot.get("source"),
+                }
 
             # Resolve open shadow signals for this tower first.
             candles_5m = snapshot.get("5M") or []
@@ -365,7 +380,9 @@ class ShadowEvaluator:
         try:
             if self.summary_publisher is not None:
                 self.summary_publisher.maybe_publish(
-                    poll_status="OK", now=now)
+                    poll_status="OK", now=now,
+                    live_price=self._last_price)
+            self._publish_tick(now=now, fetch_price=False)
         except Exception:
             pass  # publishing must never disturb polling/logging
         return {
@@ -375,6 +392,33 @@ class ShadowEvaluator:
             "audit_events": audit_logged,
             "failures": failures,
         }
+
+    def _publish_tick(self, now=None, fetch_price=True):
+        """Publish data/live_tick.json while a trade is open.
+
+        Also publishes one final flat tick after a trade closes so
+        the dashboard never shows a stale open trade.  Never raises;
+        display freshness must not disturb polling/logging.
+        """
+        if self.tick_publisher is None:
+            return False
+        try:
+            now = now or self.now_fn()
+            is_open = bool(shadow_journal.open_signals(self.log_path))
+            if not is_open and not self._tick_was_open:
+                return False
+            price = self._last_price
+            if fetch_price and is_open:
+                from execution.shadow_feed import get_latest_price
+                price = get_latest_price()
+                self._last_price = price
+            tick = build_live_tick(
+                self.log_path, live_price=price, now=now)
+            ok, _detail = self.tick_publisher(tick)
+            self._tick_was_open = is_open
+            return ok
+        except Exception:
+            return False
 
     def run(self, max_iterations=None):
         """Poll loop.  Not started by this build; Andy's go required."""
@@ -390,7 +434,15 @@ class ShadowEvaluator:
             wait = self.interval_seconds
             if status["status"] == "FEED_FAILURE":
                 wait = max(wait, status["backoff_seconds"])
-            self.sleep(wait)
+            # Sleep in <=60s chunks, publishing a live tick each
+            # minute while a shadow trade is open (Andy, 17 Dec).
+            remaining = wait
+            while remaining > 0:
+                chunk = min(60, remaining)
+                self.sleep(chunk)
+                remaining -= chunk
+                if remaining > 0:
+                    self._publish_tick(fetch_price=True)
         return {"status": "DONE"}
 
 

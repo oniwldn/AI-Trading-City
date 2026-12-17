@@ -252,7 +252,7 @@
     <div id="legend"><b>THE DISTRICTS</b> · VARIANT A · VARIANT B · VARIANT C · VARIANT D · DOL MAP · FACTORS · JOURNAL</div>
     </div>
     <div id="vignette"></div>
-    __LIVE_TRADE_PANEL__
+    <div id="liveTradeMount">__LIVE_TRADE_PANEL__</div>
     <button id="eyeEnterBtn" class="__EYE_ENTER_CLASS__" type="button" title="Click the Eye to enter the tower">👁 CLICK THE EYE · ENTER THE TOWER</button>
     __TOWER_INTERIOR__
     <script>
@@ -273,6 +273,162 @@
     document.getElementById("towerExitBtn")?.addEventListener("click",function(e){e.stopPropagation();window.setTowerInterior(false);});
     document.addEventListener("keydown",function(e){if(e.key==="Escape")window.setTowerInterior(false);});
     try{if(sessionStorage.getItem("mordorTowerInterior")==="1")window.setTowerInterior(true);}catch(_){}
+    </script>
+    <script>
+    // Live trade banner + tower interior updater (Andy, 17 Dec
+    // 2026): polls the published live tick + shadow summary every
+    // 20s and rewrites ONLY the banner/tower DOM in place — no
+    // page refresh, 3D camera untouched.  Independent of the 3D
+    // scene so it works even if WebGL fails.  Phone widths keep
+    // the numbers banner only; the tower stays hidden by CSS and
+    // the open-guard above.
+    (function(){
+      var TICK_URL=__LIVE_TICK_URL__;
+      var SUMMARY_URL=__SHADOW_SUMMARY_URL__;
+      if(!TICK_URL&&!SUMMARY_URL)return;
+      var SHORT={"V2.1-A":"A","V2.1-B":"B","V2.1-B2":"B2","V2.1-C":"C","V2.1-D":"D"};
+      var ORDER=["V2.1-A","V2.1-B","V2.1-B2","V2.1-C","V2.1-D"];
+      function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+      function fmt(v){return (typeof v==="number"&&isFinite(v))?v.toLocaleString("en-AU",{minimumFractionDigits:1,maximumFractionDigits:1}):"—";}
+      function num(v){return (typeof v==="number"&&isFinite(v))?v:null;}
+      function bneTime(iso){try{return new Intl.DateTimeFormat("en-AU",{timeZone:"Australia/Brisbane",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}).format(new Date(iso))+" BNE";}catch(_){return "";}}
+      function dedupe(signals,price){
+        var panels={},order=[];
+        (signals||[]).forEach(function(sig){
+          if(!sig||typeof sig!=="object")return;
+          var dir=String(sig.direction||"").toUpperCase();
+          var entry=num(sig.entry),stop=num(sig.stop),target=num(sig.target);
+          if((dir!=="LONG"&&dir!=="SHORT")||entry==null||stop==null||target==null||entry===stop)return;
+          var key=[dir,entry,stop,target,sig.opened_at||sig.trigger_time].join("|");
+          if(!panels[key]){panels[key]={direction:dir,entry:entry,stop:stop,target:target,variants:[],origin_label:sig.origin_label,target_label:sig.dol_label,session:sig.session,planned_rr:num(sig.planned_rr)};order.push(key);}
+          var p=panels[key];
+          if(sig.variant&&p.variants.indexOf(sig.variant)<0)p.variants.push(sig.variant);
+          if(p.planned_rr==null)p.planned_rr=num(sig.planned_rr);
+        });
+        return order.map(function(key){
+          var p=panels[key];
+          p.variants.sort(function(a,b){return ORDER.indexOf(a)-ORDER.indexOf(b);});
+          p.variant_label=p.variants.map(function(v){return SHORT[v]||v;}).join("/")||"—";
+          p.risk=Math.abs(p.entry-p.stop);
+          if(p.planned_rr==null&&p.risk)p.planned_rr=Math.abs(p.target-p.entry)/p.risk;
+          p.price=price;p.live_r=null;p.progress=null;p.entry_pct=null;p.to_target=null;p.to_stop=null;
+          var span=p.target-p.stop;
+          if(span)p.entry_pct=Math.min(100,Math.max(0,(p.entry-p.stop)/span*100));
+          if(price!=null&&p.risk){
+            var sign=p.direction==="LONG"?1:-1;
+            p.live_r=sign*(price-p.entry)/p.risk;
+            if(span)p.progress=Math.min(100,Math.max(0,(price-p.stop)/span*100));
+            p.to_target=sign*(p.target-price);p.to_stop=sign*(price-p.stop);
+          }
+          return p;
+        });
+      }
+      function liveBits(t){
+        if(t.live_r==null)return {text:"LIVE R —",cls:"lt-flat"};
+        return {text:(t.live_r>=0?"+":"")+t.live_r.toFixed(2)+"R LIVE",cls:t.live_r>=0?"lt-up":"lt-down"};
+      }
+      function barHtml(t,extra){
+        if(t.progress==null)return "";
+        var lb=liveBits(t);
+        var tick=t.entry_pct!=null?'<span class="lt-entry-tick" style="left:'+t.entry_pct.toFixed(1)+'%"></span>':"";
+        return '<div class="lt-bar '+(extra||"")+'"><span class="lt-fill '+lb.cls+'" style="width:'+t.progress.toFixed(1)+'%"></span>'+tick+'</div><div class="lt-bar-labels"><span>STOP</span><span>ENTRY</span><span>TARGET</span></div>';
+      }
+      function panelHtml(trades,priceLabel){
+        if(!trades.length)return "";
+        var cards=trades.map(function(t){
+          var lb=liveBits(t),arrow=t.direction==="LONG"?"▲":"▼";
+          var target=fmt(t.target)+(t.target_label?" · "+esc(t.target_label):"");
+          var sub=[t.origin_label,t.session].filter(Boolean).map(esc).join(" · ")||"SHADOW ENTRY";
+          var now=t.price!=null?"NOW "+fmt(t.price)+(priceLabel?" · "+esc(priceLabel):""):"PRICE —";
+          var planned=t.planned_rr!=null?"PLANNED "+t.planned_rr.toFixed(2)+"R":"PLANNED —";
+          return '<div class="lt-card lt-'+t.direction.toLowerCase()+'"><div class="lt-head"><span class="lt-title">'+arrow+" "+t.direction+" · VARIANT "+esc(t.variant_label)+'</span><span class="lt-live '+lb.cls+'">'+lb.text+'</span></div><div class="lt-sub">'+sub+' · SHADOW ONLY · LIVE</div><div class="lt-grid"><div><span>ENTRY</span><b>'+fmt(t.entry)+'</b></div><div><span>STOP</span><b class="lt-down">'+fmt(t.stop)+'</b></div><div><span>TARGET</span><b class="lt-up">'+target+'</b></div><div><span>'+planned+'</span><b>'+now+'</b></div></div>'+barHtml(t,"")+'</div>';
+        }).join("");
+        return '<div id="liveTradePanel" aria-label="Open shadow trade">'+cards+'</div>';
+      }
+      function chartSvg(t){
+        var lo=Math.min(t.stop,t.target),hi=Math.max(t.stop,t.target),span=(hi-lo)||1;
+        function y(price){return 12+(hi-price)/span*116;}
+        var rows=[["TARGET",t.target,"#2ecc71"],["ENTRY",t.entry,"#ffb347"],["STOP",t.stop,"#ff6b5e"]].map(function(r){
+          return '<line x1="46" x2="292" y1="'+y(r[1]).toFixed(1)+'" y2="'+y(r[1]).toFixed(1)+'" stroke="'+r[2]+'" stroke-width="1.6" stroke-dasharray="5 3"/><text x="42" y="'+(y(r[1])+3).toFixed(1)+'" fill="'+r[2]+'" font-size="8" text-anchor="end" letter-spacing="1">'+r[0]+'</text><text x="296" y="'+(y(r[1])+3).toFixed(1)+'" fill="'+r[2]+'" font-size="8">'+fmt(r[1])+'</text>';
+        }).join("");
+        var marker="";
+        if(t.price!=null){var cy=Math.min(132,Math.max(8,y(t.price)));marker='<circle cx="170" cy="'+cy.toFixed(1)+'" r="5" fill="#ffe0a3" stroke="#ff5a16" stroke-width="2"/><text x="182" y="'+(cy+3).toFixed(1)+'" fill="#ffe0a3" font-size="9" font-weight="bold">NOW '+fmt(t.price)+'</text>';}
+        return '<svg class="ti-chart" viewBox="0 0 340 140" role="img" aria-label="Trade levels chart"><rect x="46" y="6" width="246" height="128" fill="rgba(20,10,5,.65)" stroke="rgba(190,120,70,.4)"/>'+rows+marker+'</svg>';
+      }
+      function towerBodyHtml(trades,priceLabel,lastClosed){
+        if(!trades.length){
+          var closed="";
+          if(lastClosed&&lastClosed.closed_at){
+            var out=num(lastClosed.outcome_r);
+            closed='<div class="ti-closed">LAST TRADE CLOSED · '+esc(lastClosed.direction||"")+' VARIANT '+esc(SHORT[lastClosed.variant]||lastClosed.variant||"—")+' · '+(out!=null?(out>=0?"+":"")+out.toFixed(2)+"R":"closed")+'</div>';
+          }
+          return '<div class="ti-flat"><div class="ti-flat-title">NO OPEN TRADE</div><div class="ti-flat-sub">THE EYE WATCHES · SHADOW WATCHING FOR THE NEXT SWEEP</div>'+closed+'</div>';
+        }
+        return trades.map(function(t){
+          var lb=liveBits(t),arrow=t.direction==="LONG"?"▲":"▼";
+          var target=fmt(t.target)+(t.target_label?" · "+esc(t.target_label):"");
+          var planned=t.planned_rr!=null?t.planned_rr.toFixed(2)+"R":"—";
+          var now=fmt(t.price)+(t.price!=null&&priceLabel?" · "+esc(priceLabel):"");
+          var room=(t.to_target!=null&&t.to_stop!=null)?'<div class="ti-room">'+fmt(Math.abs(t.to_stop))+' pts to stop · '+fmt(Math.abs(t.to_target))+' pts to target</div>':"";
+          var sub=[t.origin_label,t.session].filter(Boolean).map(esc).join(" · ")||"SHADOW ENTRY";
+          return '<div class="ti-trade ti-'+t.direction.toLowerCase()+'"><div class="ti-trade-head"><span>'+arrow+" "+t.direction+" · VARIANT "+esc(t.variant_label)+'</span><span class="ti-live '+lb.cls+'">'+lb.text+'</span></div><div class="ti-sub">'+sub+' · SHADOW ONLY · NO TRADE PLACED · LIVE</div>'+chartSvg(t)+'<div class="ti-grid"><div><span>ENTRY</span><b>'+fmt(t.entry)+'</b></div><div><span>STOP</span><b class="lt-down">'+fmt(t.stop)+'</b></div><div><span>TARGET</span><b class="lt-up">'+target+'</b></div><div><span>PLANNED</span><b>'+planned+'</b></div><div><span>NOW</span><b>'+now+'</b></div><div><span>RISK</span><b>'+fmt(t.risk)+' pts</b></div></div>'+room+barHtml(t,"ti-bar")+'</div>';
+        }).join("");
+      }
+      function fresh(iso,maxAgeS){
+        var t=Date.parse(iso||"");return isFinite(t)&&(Date.now()-t)<maxAgeS*1000;
+      }
+      function applyState(openSignals,price,priceIso,lastClosed){
+        var priceLabel=priceIso?bneTime(priceIso):"";
+        var trades=dedupe(openSignals,price);
+        var mount=document.getElementById("liveTradeMount");
+        if(mount)mount.innerHTML=panelHtml(trades,priceLabel);
+        var city=document.getElementById("city");
+        if(city)city.classList.toggle("trade-open",trades.length>0);
+        var overlay=document.getElementById("nazgulOverlay");
+        if(overlay)overlay.classList.toggle("trade-open",trades.length>0);
+        var interior=document.getElementById("towerInterior");
+        if(interior){
+          var data=interior.querySelector(".ti-data");
+          if(data)data.innerHTML=towerBodyHtml(trades,priceLabel,lastClosed);
+          interior.classList.toggle("ti-trade-open",trades.length>0);
+          interior.classList.toggle("ti-flat",trades.length===0);
+        }
+        if(price!=null){
+          var lp=document.getElementById("livePrice");if(lp)lp.textContent=fmt(price);
+          var rp=document.getElementById("railPrice");if(rp)rp.textContent=fmt(price);
+          var lt=document.getElementById("liveTime");if(lt&&priceLabel)lt.textContent=priceLabel.replace(" BNE","");
+        }
+      }
+      async function fetchJson(url){
+        var r=await fetch(url+"?t="+Date.now(),{cache:"no-store"});
+        if(!r.ok)throw new Error("HTTP "+r.status);
+        return r.json();
+      }
+      async function poll(){
+        var tick=null,summary=null;
+        try{if(TICK_URL)tick=await fetchJson(TICK_URL);}catch(_){}
+        try{if(SUMMARY_URL)summary=await fetchJson(SUMMARY_URL);}catch(_){}
+        if(!tick&&!summary)return;
+        // Newest open-signal source wins; stale tick never
+        // resurrects a closed trade.
+        var tickFresh=tick&&fresh(tick.generated_at,240);
+        var sumFresh=summary&&fresh(summary.generated_at,1200);
+        var useTick=tickFresh&&(!summary||Date.parse(tick.generated_at)>=Date.parse(summary.generated_at||0));
+        var openSignals=useTick?(tick.open_signals||[]):(summary?(summary.open_signals||[]):[]);
+        var lastClosed=(useTick&&tick.last_closed_signal)||(summary&&summary.recent_signals||[]).filter(function(r){return r&&r.closed_at;})[0]||null;
+        var price=null,priceIso=null;
+        var candidates=[];
+        if(tickFresh&&tick.live_price)candidates.push([tick.live_price.bid,tick.live_price.utc_time||tick.generated_at]);
+        if(summary&&summary.live_price)candidates.push([summary.live_price.bid,summary.live_price.utc_time||summary.generated_at]);
+        candidates=candidates.filter(function(c){return num(c[0])!=null&&fresh(c[1],900);});
+        candidates.sort(function(a,b){return Date.parse(b[1])-Date.parse(a[1]);});
+        if(candidates.length){price=candidates[0][0];priceIso=candidates[0][1];}
+        if(!useTick&&!sumFresh&&price==null)return;
+        applyState(openSignals,price,priceIso,lastClosed);
+      }
+      poll();
+      setInterval(poll,20000);
+    })();
     </script>
     <div id="nazgulOverlay" class="naz-__NAZGUL_MODE__ __NAZGUL_EXTRA_CLASS__" aria-label="Nazgûl entry animation">
       <div id="nazgulFlare"></div>
@@ -1430,8 +1586,8 @@
     }
     populateHistoricalPattern();
     updateWarCouncilGate();
-    pollLiveTick();
-    setInterval(pollLiveTick,500);
+    // Live tick polling lives in the standalone updater above
+    // (20s, banner + tower + HUD price, no page refresh).
 
     // The 3D Cathedral deliberately does NOT force Streamlit page reloads.
     // Live ticks arrive through the lightweight local bridge above, so the
