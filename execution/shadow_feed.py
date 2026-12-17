@@ -115,6 +115,27 @@ def get_nasdaq_snapshot():
         snapshot["spx500_5m"] = []
         snapshot["spx500_source"] = None
         snapshot["spx500_error"] = str(exc)[:200]
+    # H13 inverse-bias context (Andy 17 Dec 18:56, logging only):
+    # OANDA practice has no VIX or DXY instrument (verified
+    # against the account instrument list, 121 instruments).
+    # DXY is replicated synthetically from its six official
+    # basket pairs/weights; failure never blocks the shadow.
+    snapshot["dxy_components"] = {}
+    snapshot["dxy_source"] = None
+    snapshot["dxy_error"] = None
+    try:
+        for instrument in ("EUR_USD", "USD_JPY", "GBP_USD",
+                           "USD_CAD", "USD_SEK", "USD_CHF"):
+            rows = _fetch_candles("M5", 400, instrument=instrument)
+            parsed = [normalise_candle(row) for row in rows]
+            parsed.sort(key=lambda c: c["raw_timestamp"])
+            snapshot["dxy_components"][instrument] = parsed
+        snapshot["dxy_source"] = (
+            "synthetic DXY from OANDA practice FX basket "
+            "(official ICE weights)")
+    except Exception as exc:
+        snapshot["dxy_components"] = {}
+        snapshot["dxy_error"] = str(exc)[:200]
     _CACHE["snapshot"] = snapshot
     _CACHE["fetched_at"] = now
     return snapshot

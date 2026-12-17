@@ -121,7 +121,12 @@ def load_manual_events(project_root) -> list:
     events = []
     try:
         with open(path, newline="", encoding="utf-8") as handle:
-            for row in csv.DictReader(handle):
+            # Skip comment lines: the commented example row was
+            # being parsed as a real event (stale CPI 10 Dec was
+            # that example, not a maintained calendar -- 17 Dec).
+            rows = [line for line in handle
+                    if not line.lstrip().startswith("#")]
+            for row in csv.DictReader(rows):
                 title = (row.get("title") or "").strip()
                 when_text = f"{(row.get('date') or '').strip()} {(row.get('time') or '').strip()}"
                 try:
@@ -186,8 +191,11 @@ def get_high_impact_events(project_root, now: datetime | None = None) -> dict:
 
     manual = load_manual_events(project_root)
     if manual:
+        # Manual fallback is only current while it still holds a
+        # future event; an all-past file is stale, never current.
+        stale = max(e["when_utc"] for e in manual) < now
         return {"events": high_impact_usd(manual), "source": "manual",
-                "fetched_at": now_epoch, "stale": False}
+                "fetched_at": now_epoch, "stale": stale}
 
     return {"events": [], "source": "unavailable", "fetched_at": now_epoch, "stale": True}
 

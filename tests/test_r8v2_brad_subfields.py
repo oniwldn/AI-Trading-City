@@ -30,7 +30,7 @@ class BradSubfieldTests(unittest.TestCase):
         self.assertAlmostEqual(plan["stop"], 26900.0)
         self.assertAlmostEqual(plan["target"], 27120.0)
         metrics = plan["factor_metrics"]
-        self.assertEqual(metrics["schema_version"], 12)
+        self.assertEqual(metrics["schema_version"], 13)
         bos = metrics["bos_confirmation"]
         for key in ("bos_confirmed", "v_reaction", "bos",
                     "bos_level", "bos_timeframe",

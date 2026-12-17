@@ -445,6 +445,10 @@ class _Engine:
             # Bias-compass verdict (Andy 17 Dec 18:48); set on
             # BIAS_COUNTER_WEAK near-misses, else None.
             "bias_compass": bias_compass,
+            # VWAP/day-type/structure logging (Andy 17 Dec 18:53).
+            "vwap_daytype": self._vwap_daytype_context(
+                sign,
+                entry if entry is not None else self.trigger["close"]),
         }
         key = (reason, event["direction"], event["origin_label"],
                round(event["origin_price"] or 0, 2), event["sweep_time"])
@@ -752,6 +756,337 @@ class _Engine:
                 or (sign < 0 and position == "ABOVE_VALUE")),
         }
 
+    # -- VWAP + day-type + structure bias (Andy 17 Dec 18:53) -----
+    # Logging only; never gates.  Sub-fields of H2 direction
+    # context (not a 19th factor): session/daily VWAP on OANDA
+    # tick volume (CFD tick count, not traded volume -- same
+    # caveat as volume profile), day-type classifier forming
+    # intraday, daily-bias vote, HH/HL structure bias beside the
+    # EMA cloud.  Saturday judges; compass source unchanged.
+
+    def _vwap_rows(self, start, end=None):
+        return [
+            c for c in self.c5
+            if c.get("_start") is not None
+            and start <= c["_start"].astimezone(BRISBANE)
+            and c["_start"] <= self.trigger["_start"]
+            and (end is None
+                 or c["_start"].astimezone(BRISBANE) < end)
+        ]
+
+    @staticmethod
+    def _vwap_of(rows):
+        """(vwap, method, total_weight) typical-price VWAP."""
+        if not rows:
+            return None, None, 0.0
+        total_vol = sum(_f(c.get("tick_volume"), 0) or 0 for c in rows)
+        weighted = 0.0
+        weight = 0.0
+        for c in rows:
+            typical = (c["high"] + c["low"] + c["close"]) / 3.0
+            w = ((_f(c.get("tick_volume"), 0) or 0)
+                 if total_vol > 0 else 1.0)
+            weighted += typical * w
+            weight += w
+        if weight <= 0:
+            return None, None, 0.0
+        return (weighted / weight,
+                "TICK_VOLUME" if total_vol > 0 else "EQUAL_WEIGHT",
+                weight)
+
+    def _vwap_anchor(self, name, start, end, price, sign):
+        rows = self._vwap_rows(start, end)
+        vwap, method, weight = self._vwap_of(rows)
+        if vwap is None:
+            return {"anchor": name, "available": False, "bars": 0}
+        # Slope: VWAP now vs VWAP 6 bars (30m) ago.
+        slope = slope_per_hour = None
+        if len(rows) > 6:
+            earlier, _, _ = self._vwap_of(rows[:-6])
+            if earlier is not None:
+                slope = vwap - earlier
+                slope_per_hour = slope * 2.0
+        # Share of closes above the running VWAP.
+        above = 0
+        run_w = run_wv = 0.0
+        total_vol = sum(_f(c.get("tick_volume"), 0) or 0 for c in rows)
+        for c in rows:
+            typical = (c["high"] + c["low"] + c["close"]) / 3.0
+            w = ((_f(c.get("tick_volume"), 0) or 0)
+                 if total_vol > 0 else 1.0)
+            run_w += w
+            run_wv += typical * w
+            if run_w > 0 and c["close"] > run_wv / run_w:
+                above += 1
+        distance = price - vwap if price is not None else None
+        return {
+            "anchor": name,
+            "available": True,
+            "anchor_start_brisbane": start.isoformat(),
+            "vwap": vwap,
+            "method": method,
+            "bars": len(rows),
+            "total_weight": weight,
+            "price": price,
+            "price_minus_vwap_points": distance,
+            "price_minus_vwap_atr15": (
+                distance / self.atr15
+                if distance is not None and self.atr15 else None),
+            "price_minus_vwap_atr1h": (
+                distance / self.atr1h
+                if distance is not None and self.atr1h else None),
+            "position": (
+                "ABOVE" if distance is not None and distance > 0 else
+                "BELOW" if distance is not None and distance < 0 else
+                "AT" if distance is not None else None),
+            "aligned_with_direction": (
+                bool(sign * distance > 0)
+                if distance is not None else None),
+            "slope_30m_points": slope,
+            "slope_points_per_hour": slope_per_hour,
+            "pct_closes_above_vwap": above / len(rows),
+        }
+
+    def _structure_bias(self, candles, sign):
+        """HH/HL vs LH/LL swing structure (fractal 2/2, confirmed
+        swings only -- no lookahead beyond closed candles)."""
+        out = {
+            "bias": "UNKNOWN", "agreement": "NEUTRAL",
+            "swing_highs": [], "swing_lows": [],
+            "high_sequence": None, "low_sequence": None,
+            "last_close": candles[-1]["close"] if candles else None,
+            "close_beyond_last_swing_high": None,
+            "close_beyond_last_swing_low": None,
+            "candles_used": len(candles),
+        }
+        if len(candles) < 7:
+            return out
+        highs, lows = [], []
+        for i in range(2, len(candles) - 2):
+            window = candles[i - 2:i + 3]
+            if candles[i]["high"] == max(c["high"] for c in window) \
+                    and sum(1 for c in window
+                            if c["high"] == candles[i]["high"]) == 1:
+                highs.append(candles[i])
+            if candles[i]["low"] == min(c["low"] for c in window) \
+                    and sum(1 for c in window
+                            if c["low"] == candles[i]["low"]) == 1:
+                lows.append(candles[i])
+        out["swing_highs"] = [
+            {"price": c["high"],
+             "time": c["_start"].isoformat() if c.get("_start") else None}
+            for c in highs[-2:]]
+        out["swing_lows"] = [
+            {"price": c["low"],
+             "time": c["_start"].isoformat() if c.get("_start") else None}
+            for c in lows[-2:]]
+        if len(highs) >= 2:
+            out["high_sequence"] = (
+                "HH" if highs[-1]["high"] > highs[-2]["high"] else
+                "LH" if highs[-1]["high"] < highs[-2]["high"] else "EH")
+        if len(lows) >= 2:
+            out["low_sequence"] = (
+                "HL" if lows[-1]["low"] > lows[-2]["low"] else
+                "LL" if lows[-1]["low"] < lows[-2]["low"] else "EL")
+        if out["high_sequence"] == "HH" and out["low_sequence"] == "HL":
+            out["bias"] = "BULLISH"
+        elif out["high_sequence"] == "LH" \
+                and out["low_sequence"] == "LL":
+            out["bias"] = "BEARISH"
+        elif out["high_sequence"] or out["low_sequence"]:
+            out["bias"] = "MIXED"
+        wanted = "BULLISH" if sign > 0 else "BEARISH"
+        opposite = "BEARISH" if sign > 0 else "BULLISH"
+        out["agreement"] = (
+            "AGREE" if out["bias"] == wanted else
+            "AGAINST" if out["bias"] == opposite else "NEUTRAL")
+        if highs:
+            out["close_beyond_last_swing_high"] = bool(
+                candles[-1]["close"] > highs[-1]["high"])
+        if lows:
+            out["close_beyond_last_swing_low"] = bool(
+                candles[-1]["close"] < lows[-1]["low"])
+        return out
+
+    def _vwap_daytype_context(self, sign, price):
+        """VWAP anchors + day-type + daily-bias classifier +
+        structure bias.  Logging only (Andy 17 Dec 18:53)."""
+        if self.session_day is None or self.trigger is None:
+            return {"available": False}
+        day = self.session_day
+        asia_start = datetime.combine(day, dtime(9, 0), tzinfo=BRISBANE)
+        london_start = datetime.combine(
+            day, dtime(18, 0), tzinfo=BRISBANE)
+        ny_start = datetime.combine(
+            day + timedelta(days=1), dtime(0, 30), tzinfo=BRISBANE)
+        local = self.trigger_local
+        if dtime(9, 0) <= local.time() < dtime(18, 0):
+            session_name, session_start = "ASIA", asia_start
+        elif local.time() >= dtime(18, 0) or local.time() < dtime(0, 30):
+            session_name, session_start = "LONDON", london_start
+        elif local.time() < dtime(7, 0):
+            session_name = "NEW_YORK"
+            session_start = ny_start - timedelta(days=1) \
+                if local.date() == day else ny_start
+        else:
+            session_name, session_start = "OTHER", asia_start
+        anchors = {
+            "daily": self._vwap_anchor(
+                "DAILY_SESSION_0900", asia_start, None, price, sign),
+            "asia": self._vwap_anchor(
+                "ASIA", asia_start, london_start, price, sign),
+            "london": self._vwap_anchor(
+                "LONDON", london_start, ny_start, price, sign),
+            "new_york": self._vwap_anchor(
+                "NEW_YORK", ny_start, None, price, sign),
+        }
+        session_vwap = self._vwap_anchor(
+            session_name, session_start, None, price, sign)
+
+        structure_1h = self._structure_bias(self.c1h, sign)
+        structure_4h = self._structure_bias(self.c4h, sign)
+        biases = [structure_4h["bias"], structure_1h["bias"]]
+        if biases[0] == biases[1] and biases[0] in ("BULLISH", "BEARISH"):
+            structure_combined = biases[0]
+        elif "BULLISH" in biases and "BEARISH" in biases:
+            structure_combined = "CONFLICT"
+        elif "BULLISH" in biases or "BEARISH" in biases:
+            structure_combined = (
+                "BULLISH" if "BULLISH" in biases else "BEARISH")
+        else:
+            structure_combined = "NEUTRAL"
+
+        # Day-type forming intraday (session day from Asia open).
+        rows = self._vwap_rows(asia_start)
+        stats = self._daily_stats()
+        adr20 = stats["adr20"]
+        day_type = {
+            "label": "NEUTRAL", "forming": len(rows) < 12,
+            "bars": len(rows), "adr20_points": adr20,
+        }
+        trend_direction = 0
+        if len(rows) >= 4:
+            open_ = rows[0]["open"]
+            last_close = rows[-1]["close"]
+            day_high = max(c["high"] for c in rows)
+            day_low = min(c["low"] for c in rows)
+            day_range = day_high - day_low
+            net = last_close - open_
+            efficiency = abs(net) / day_range if day_range else 0.0
+            close_location = (
+                (last_close - day_low) / day_range if day_range else None)
+            pct_above_open = (
+                sum(1 for c in rows if c["close"] > open_) / len(rows))
+            pct_above_vwap = anchors["daily"].get("pct_closes_above_vwap")
+            or_high = self._window_extreme(
+                day, dtime(9, 0), dtime(9, 30), -1)
+            or_low = self._window_extreme(
+                day, dtime(9, 0), dtime(9, 30), 1)
+            or_break = None
+            if or_high is not None and or_low is not None:
+                if last_close > or_high:
+                    or_break = "UP"
+                elif last_close < or_low:
+                    or_break = "DOWN"
+            direction = 1 if net > 0 else -1 if net < 0 else 0
+            score = 0
+            criteria = {}
+            if direction:
+                criteria["efficiency_ge_0_5"] = efficiency >= 0.50
+                criteria["range_ge_0_5_adr"] = bool(
+                    adr20 and day_range >= 0.50 * adr20)
+                criteria["close_outer_quartile"] = bool(
+                    close_location is not None and (
+                        close_location >= 0.75 if direction > 0
+                        else close_location <= 0.25))
+                one_side = (
+                    pct_above_vwap if direction > 0 else
+                    1 - pct_above_vwap if pct_above_vwap is not None
+                    else None)
+                criteria["one_side_vwap_ge_0_7"] = bool(
+                    one_side is not None and one_side >= 0.70)
+                criteria["structure_1h_agrees"] = (
+                    structure_1h["bias"] == (
+                        "BULLISH" if direction > 0 else "BEARISH"))
+                criteria["or_breakout_accepted"] = (
+                    or_break == ("UP" if direction > 0 else "DOWN"))
+                score = (
+                    2 * criteria["efficiency_ge_0_5"]
+                    + sum(v for k, v in criteria.items()
+                          if k != "efficiency_ge_0_5"))
+            day_type.update({
+                "session_open": open_, "last_close": last_close,
+                "net_move_points": net,
+                "net_move_adr20": net / adr20 if adr20 else None,
+                "range_points": day_range,
+                "range_adr20": day_range / adr20 if adr20 else None,
+                "directional_efficiency": efficiency,
+                "close_location_fraction": close_location,
+                "pct_closes_above_open": pct_above_open,
+                "pct_closes_above_daily_vwap": pct_above_vwap,
+                "opening_range_high": or_high,
+                "opening_range_low": or_low,
+                "opening_range_break": or_break,
+                "trend_score": score,
+                "trend_criteria": criteria,
+            })
+            if len(rows) >= 12 and direction and score >= 4 \
+                    and adr20 and abs(net) >= 0.25 * adr20:
+                day_type["label"] = (
+                    "TREND_UP" if direction > 0 else "TREND_DOWN")
+                trend_direction = direction
+            elif len(rows) >= 12 and efficiency <= 0.25 \
+                    and (not adr20 or day_range <= 0.60 * adr20):
+                day_type["label"] = "RANGE"
+
+        # Daily-bias classifier vote (logging only; compass still
+        # reads the EMA combined trend until evidence says move).
+        combined = self._combined_trend(
+            sign, price if price is not None else self.trigger["close"],
+            self.trigger["close"])
+        votes = {}
+        votes["day_type"] = 2 * trend_direction
+        ema_trend = combined["combined_trend"]
+        votes["ema_combined"] = (
+            2 if ema_trend == "BULLISH"
+            and combined["combined_strength"] == "BOTH_AGREE" else
+            1 if ema_trend == "BULLISH" else
+            -2 if ema_trend == "BEARISH"
+            and combined["combined_strength"] == "BOTH_AGREE" else
+            -1 if ema_trend == "BEARISH" else 0)
+        votes["structure"] = (
+            1 if structure_combined == "BULLISH" else
+            -1 if structure_combined == "BEARISH" else 0)
+        daily_pos = anchors["daily"].get("position")
+        votes["daily_vwap_position"] = (
+            1 if daily_pos == "ABOVE" else
+            -1 if daily_pos == "BELOW" else 0)
+        vote_total = sum(votes.values())
+        daily_bias = (
+            "LONG" if vote_total >= 2 else
+            "SHORT" if vote_total <= -2 else "NEUTRAL")
+        return {
+            "available": True,
+            "session": session_name,
+            "vwap": {**anchors, "session": session_vwap},
+            "day_type": day_type,
+            "daily_bias": {
+                "bias": daily_bias,
+                "vote_total": vote_total,
+                "votes": votes,
+                "ema_combined_trend": ema_trend,
+                "structure_combined": structure_combined,
+                "aligned_with_direction": (
+                    daily_bias == ("LONG" if sign > 0 else "SHORT")
+                    if daily_bias != "NEUTRAL" else None),
+            },
+            "structure_bias": {
+                "combined": structure_combined,
+                "trend_1h": structure_1h,
+                "trend_4h": structure_4h,
+            },
+        }
+
     def _zone_metrics(self, sign, origin, zone, sweep_index,
                       sweep_extreme):
         if not zone:
@@ -928,6 +1263,7 @@ class _Engine:
             "concordance": None,
         }
         if not closed or self.session_day is None:
+            out["inverse_bias"] = self._inverse_bias_context(sign, closed)
             return out
         asia_open = datetime.combine(
             self.session_day, dtime(9, 0), tzinfo=BRISBANE)
@@ -970,6 +1306,120 @@ class _Engine:
             out["concordance"] = "DISCORDANT"
         elif any(a is not None for a in agrees):
             out["concordance"] = "MIXED"
+        out["inverse_bias"] = self._inverse_bias_context(sign, closed)
+        return out
+
+    def _inverse_bias_context(self, sign, es_closed):
+        """H13 inverse-bias sub-fields (Andy 17 Dec 18:56):
+        VIX/DXY move inverse to Nasdaq.  OANDA practice has no
+        VIX/DXY instrument (verified 17 Dec), so DXY is the
+        official ICE basket replicated from its six FX pairs,
+        and the vol read is ES realised volatility -- labelled
+        a proxy, never presented as VIX.  Logging only."""
+        out = {
+            "vix": {
+                "available": False,
+                "reason": "no VIX instrument on OANDA practice",
+                "proxy": "ES realised volatility (not VIX)",
+            },
+            "dxy": {"available": False,
+                    "source": self.snapshot.get("dxy_source"),
+                    "error": self.snapshot.get("dxy_error")},
+        }
+        # ES realised-vol proxy: stdev of 5m log returns, last
+        # hour vs prior hour.
+        if len(es_closed) >= 25:
+            import math
+            closes = [c["close"] for c in es_closed]
+            rets = [math.log(closes[i] / closes[i - 1])
+                    for i in range(1, len(closes))
+                    if closes[i] > 0 and closes[i - 1] > 0]
+            def _sd(values):
+                if len(values) < 2:
+                    return None
+                mean = sum(values) / len(values)
+                return (sum((v - mean) ** 2 for v in values)
+                        / (len(values) - 1)) ** 0.5
+            vol_1h = _sd(rets[-12:])
+            vol_prior = _sd(rets[-24:-12])
+            if vol_1h is not None:
+                direction = (
+                    "RISING" if vol_prior and vol_1h > vol_prior * 1.1
+                    else "FALLING"
+                    if vol_prior and vol_1h < vol_prior * 0.9
+                    else "FLAT")
+                implied = (
+                    "SHORT" if direction == "RISING" else
+                    "LONG" if direction == "FALLING" else "NEUTRAL")
+                out["vix"].update({
+                    "proxy_available": True,
+                    "es_realised_vol_1h": vol_1h,
+                    "es_realised_vol_prior_1h": vol_prior,
+                    "proxy_direction": direction,
+                    "implied_nasdaq_bias": implied,
+                    "agree_with_direction": (
+                        implied == ("LONG" if sign > 0 else "SHORT")
+                        if implied != "NEUTRAL" else None),
+                })
+        # Synthetic DXY (ICE formula/weights).
+        components = self.snapshot.get("dxy_components") or {}
+        weights = {
+            "EUR_USD": -0.576, "USD_JPY": 0.136, "GBP_USD": -0.119,
+            "USD_CAD": 0.091, "USD_SEK": 0.042, "USD_CHF": 0.036,
+        }
+        if all(components.get(k) for k in weights) \
+                and self.session_day is not None:
+            trigger_close = self.trigger["_close_time"]
+            by_time = {}
+            for instrument, weight in weights.items():
+                rows = self._closed(components[instrument], "5M")
+                for c in rows:
+                    if c.get("_close_time") is None \
+                            or c["_close_time"] > trigger_close:
+                        continue
+                    by_time.setdefault(c["_start"], {})[instrument] = \
+                        c["close"]
+            series = []
+            for start in sorted(by_time):
+                prices = by_time[start]
+                if len(prices) < len(weights):
+                    continue
+                value = 50.14348112
+                for instrument, weight in weights.items():
+                    value *= prices[instrument] ** weight
+                series.append((start, value))
+            if len(series) >= 13:
+                asia_open = datetime.combine(
+                    self.session_day, dtime(9, 0), tzinfo=BRISBANE)
+                session = [v for t, v in series if t >= asia_open]
+                last = series[-1][1]
+                session_pct = (
+                    (last / session[0] - 1) * 100 if session else None)
+                hour_pct = (last / series[-13][1] - 1) * 100
+                def _direction(pct, threshold):
+                    if pct is None:
+                        return None
+                    return ("UP" if pct > threshold else
+                            "DOWN" if pct < -threshold else "FLAT")
+                session_dir = _direction(session_pct, 0.05)
+                implied = (
+                    "SHORT" if session_dir == "UP" else
+                    "LONG" if session_dir == "DOWN" else "NEUTRAL")
+                out["dxy"] = {
+                    "available": True,
+                    "synthetic": True,
+                    "source": self.snapshot.get("dxy_source"),
+                    "level": last,
+                    "session_return_pct": session_pct,
+                    "session_direction": session_dir,
+                    "one_hour_return_pct": hour_pct,
+                    "one_hour_direction": _direction(hour_pct, 0.02),
+                    "implied_nasdaq_bias": implied,
+                    "agree_with_direction": (
+                        implied == ("LONG" if sign > 0 else "SHORT")
+                        if implied != "NEUTRAL" else None),
+                    "bars": len(series),
+                }
         return out
 
     def _research_context(self, sign):
@@ -1653,7 +2103,7 @@ class _Engine:
             # v11 (14 Dec, Andy 23:56): NY A+-only entries;
             # v12 (14 Dec, Andy 23:59): trigger-timing loosening;
             # ny_a_plus criteria block on plans/audits.
-            "schema_version": 12,
+            "schema_version": 13,
             "labels": list(labels),
             **research,
             "displacement": {
@@ -1689,6 +2139,10 @@ class _Engine:
                 "trend_1h": context_1h,
                 "ema_reclaim_1h": context_1h.get("ema20_reclaim"),
                 "volume_profile": self._volume_profile_context(sign, entry),
+                # H2 sub-fields (Andy 17 Dec 18:53, logging only):
+                # VWAP anchors, structure bias, day-type/daily
+                # bias classifier -- not a 19th factor.
+                "vwap_daytype": self._vwap_daytype_context(sign, entry),
             },
             "entry_precision": {
                 "origin_price": origin["price"],
@@ -1861,6 +2315,31 @@ class _Engine:
             labels.append("EXTERNAL_TARGET")
         elif cluster_labels:
             labels.append("INTERNAL_TARGET")
+        # VWAP/day-type/structure labels (logging only, 17 Dec).
+        vd = self._vwap_daytype_context(
+            sign, entry if entry is not None else self.trigger["close"])
+        if vd.get("available"):
+            label_day = vd["day_type"]["label"]
+            if label_day in ("TREND_UP", "TREND_DOWN", "RANGE"):
+                labels.append(f"DAY_TYPE_{label_day}")
+            bias = vd["daily_bias"]["bias"]
+            if bias in ("LONG", "SHORT"):
+                labels.append(f"DAILY_BIAS_{bias}")
+            daily_vwap = vd["vwap"]["daily"]
+            if daily_vwap.get("position") in ("ABOVE", "BELOW"):
+                labels.append(f"VWAP_{daily_vwap['position']}")
+            struct = vd["structure_bias"]["combined"]
+            if struct in ("BULLISH", "BEARISH"):
+                agree = (struct == "BULLISH") == (sign > 0)
+                labels.append(
+                    "STRUCTURE_AGREE" if agree else "STRUCTURE_AGAINST")
+        # H13 inverse-bias labels (logging only, 17 Dec 18:56).
+        dxy = (self._research_context(sign)["es"]
+               .get("inverse_bias") or {}).get("dxy") or {}
+        if dxy.get("agree_with_direction") is True:
+            labels.append("DXY_AGREE")
+        elif dxy.get("agree_with_direction") is False:
+            labels.append("DXY_AGAINST")
         quality = {"SECOND_SWEEP", "HTF_FVG_DEPTH", "ASIA_RANGE"}
         if len(quality & set(labels)) >= 2:
             labels.append("V2_A_PLUS")

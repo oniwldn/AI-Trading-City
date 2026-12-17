@@ -209,7 +209,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now},
             config=VARIANTS["V2.1-A"])["trade_plan"]
         metrics = plan["factor_metrics"]
-        self.assertEqual(metrics["schema_version"], 12)
+        self.assertEqual(metrics["schema_version"], 13)
         trigger = metrics["displacement"]["trigger"]
         self.assertAlmostEqual(trigger["body_ratio"], 15 / 52)
         self.assertIsNotNone(trigger["expansion_multiple"])
@@ -316,7 +316,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNotNone(result["trade_plan"])
         self.assertEqual(result["trade_plan"]["phase"],
-                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass")
+                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging")
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertNotIn("LONDON_WOULD_BE", reasons)
 
@@ -330,7 +330,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("OUT_OF_SESSION", reasons)
         for event in result["audit_events"]:
             self.assertEqual(event["phase"],
-                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass")
+                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging")
 
     def _shifted_to_ny(self, snap, now, hours=15):
         """Move only the sweep/trigger sequence to Tue 01:05
@@ -525,7 +525,7 @@ class VariantDContinuationTests(unittest.TestCase):
         self.assertEqual(plan["entry_model"], "continuation_displacement")
         self.assertIn("CONTINUATION_TRIGGER", plan["labels"])
         self.assertIn("NO_RETRACE", plan["labels"])
-        self.assertTrue(plan["phase"].endswith("+variant-d-continuation+bias-compass"))
+        self.assertTrue(plan["phase"].endswith("+variant-d-continuation+bias-compass+vwap-daytype-logging"))
         # Entry at strict displacement close; stop beyond its
         # extreme +10 (26932-10), target next key level Asia High.
         self.assertAlmostEqual(plan["entry"], 26960.1)
@@ -663,7 +663,7 @@ class BiasCompassTests(unittest.TestCase):
         self.assertEqual(compass["combined_agreement"], "AGAINST")
         self.assertEqual(compass["combined_trend"], "BEARISH")
         self.assertFalse(compass["criteria"]["planned_rr_ge_3"])
-        self.assertTrue(event["phase"].endswith("+bias-compass"))
+        self.assertTrue(event["phase"].endswith("+bias-compass+vwap-daytype-logging"))
 
     def test_counter_bias_strong_allowed(self):
         # Same counter-bias long, but Asia High / PDH / prior-week
@@ -720,6 +720,200 @@ class BiasCompassTests(unittest.TestCase):
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertNotIn("BIAS_COUNTER_WEAK", reasons)
 
+class VwapDaytypeTests(unittest.TestCase):
+    """VWAP + day-type + structure bias (Andy 17 Dec 18:53):
+    logging only, H2 sub-fields, never gates."""
+
+    def test_vwap_daytype_fields_on_plan_and_audit(self):
+        snap, now = scenario()
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-A"])
+        plan = result["trade_plan"]
+        self.assertIsNotNone(plan, result["audit_events"])
+        # Logging only: frozen plan unchanged.
+        self.assertAlmostEqual(plan["entry"], 26960.1)
+        vd = plan["factor_metrics"]["direction_context"]["vwap_daytype"]
+        self.assertTrue(vd["available"])
+        self.assertEqual(vd["session"], "ASIA")
+        daily = vd["vwap"]["daily"]
+        self.assertTrue(daily["available"])
+        self.assertEqual(daily["method"], "TICK_VOLUME")
+        self.assertGreater(daily["bars"], 4)
+        self.assertAlmostEqual(
+            daily["price_minus_vwap_points"],
+            plan["entry"] - daily["vwap"])
+        self.assertIn(daily["position"], ("ABOVE", "BELOW", "AT"))
+        self.assertIsNotNone(daily["pct_closes_above_vwap"])
+        self.assertIn("slope_30m_points", daily)
+        self.assertTrue(vd["vwap"]["session"]["available"])
+        self.assertIn(vd["day_type"]["label"],
+                      ("TREND_UP", "TREND_DOWN", "RANGE", "NEUTRAL"))
+        self.assertIn("directional_efficiency", vd["day_type"])
+        self.assertIn(vd["daily_bias"]["bias"],
+                      ("LONG", "SHORT", "NEUTRAL"))
+        self.assertIn("votes", vd["daily_bias"])
+        self.assertIn(vd["structure_bias"]["combined"],
+                      ("BULLISH", "BEARISH", "CONFLICT", "NEUTRAL"))
+        self.assertIn("high_sequence",
+                      vd["structure_bias"]["trend_1h"])
+        self.assertTrue(
+            plan["phase"].endswith("+vwap-daytype-logging"))
+        # Audit events carry it too (sweep flags scoreable).
+        self.assertTrue(result["audit_events"])
+        for event in result["audit_events"]:
+            self.assertIn("vwap_daytype", event)
+            self.assertTrue(event["vwap_daytype"]["available"])
+
+    def test_trend_day_and_structure_bias(self):
+        # Steady Asia grind up all session: trend day + bullish
+        # structure should be labelled, entry still fires.
+        snap, now = scenario(trigger_hour=14, trigger_minute=5)
+        five = []
+        t = at(0, 30)
+        while t < at(7, 0):
+            five.append(candle(t, 26480, 26490, 26460, 26482))
+            t += timedelta(minutes=5)
+        price = 26500.0
+        t = at(9, 0)
+        while t < at(13, 50):
+            five.append(candle(t, price, price + 18, price - 4,
+                               price + 14))
+            price += 14
+            t += timedelta(minutes=5)
+        # Sweep Asia Low (session low ~26496) then displacement.
+        five.append(candle(at(13, 50), price, price + 6, 26490,
+                           price - 10))
+        five.append(candle(at(13, 55), price - 10, price + 40,
+                           price - 14, price + 30))
+        five.append(candle(at(14, 5), price + 30, price + 60,
+                           price + 8, price + 40))
+        snap["5M"] = five
+        snap["1M"] = [
+            candle(at(13, 56), price - 10, price + 40, price - 14,
+                   price + 30),
+            candle(at(14, 3), price + 30, price + 60, price + 28,
+                   price + 55),
+            candle(at(14, 4), price + 40, price + 58, price + 15,
+                   price + 20),
+            candle(at(14, 5), price + 5, price + 45, price + 3,
+                   price + 35),
+        ]
+        # 1H HH/HL staircase.
+        # Rising zigzag: fractal swing highs/lows step up (HH/HL).
+        snap["1H"] = []
+        for i in range(30):
+            base = 26000 + 40 * (i // 5) + (0, 30, 60, 30, 0)[i % 5]
+            snap["1H"].append(candle(
+                at(0) - timedelta(hours=30 - i),
+                base, base + 10, base - 10, base))
+        snap["current_price"] = {
+            "bid": price + 40, "ask": price + 40.1, "spread": 0.1}
+        result = evaluate_r8v2(
+            snap, context={"now": at(14, 10)},
+            config=VARIANTS["V2.1-A"])
+        events = result["audit_events"]
+        self.assertTrue(events, result)
+        vd = events[0]["vwap_daytype"]
+        self.assertEqual(vd["day_type"]["label"], "TREND_UP", vd)
+        self.assertEqual(vd["daily_bias"]["bias"], "LONG", vd)
+        self.assertEqual(
+            vd["structure_bias"]["trend_1h"]["bias"], "BULLISH", vd)
+        self.assertEqual(
+            vd["structure_bias"]["trend_1h"]["high_sequence"], "HH")
+        self.assertEqual(
+            vd["structure_bias"]["trend_1h"]["low_sequence"], "HL")
+        self.assertEqual(vd["vwap"]["daily"]["position"], "ABOVE")
+
+    def test_news_manual_comments_and_stale(self):
+        from execution.news_calendar import (
+            get_high_impact_events, load_manual_events)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "data").mkdir()
+            (root / "data" / "news_events.csv").write_text(
+                "title,country,date,time,impact,forecast,previous\n"
+                "# CPI m/m,USD,2026-12-10,13:30,High,0.3%,0.2%\n"
+                "Core PCE Price Index m/m,USD,2026-12-23,13:30,"
+                "High,0.3%,0.3%\n")
+            events = load_manual_events(root)
+            self.assertEqual(len(events), 1)
+            self.assertEqual(events[0]["title"],
+                             "Core PCE Price Index m/m")
+            result = get_high_impact_events(
+                root, now=datetime(2026, 12, 17, 9, 0,
+                                   tzinfo=timezone.utc))
+            # Feed unreachable in tests or manual: either way the
+            # commented CPI example must never appear.
+            titles = [e["title"] for e in result["events"]]
+            self.assertNotIn("# CPI m/m", titles)
+            # All-past manual file reads stale.
+            (root / "data" / "news_events.csv").write_text(
+                "title,country,date,time,impact,forecast,previous\n"
+                "CPI m/m,USD,2026-12-10,13:30,High,0.3%,0.2%\n")
+            import execution.news_calendar as nc
+            original = nc.fetch_calendar_xml
+            nc.fetch_calendar_xml = lambda *a, **k: None
+            nc._CACHE.update(
+                {"events": [], "fetched_at": 0.0,
+                 "source": "unavailable"})
+            try:
+                result = get_high_impact_events(
+                    root, now=datetime(2026, 12, 17, 9, 0,
+                                       tzinfo=timezone.utc))
+            finally:
+                nc.fetch_calendar_xml = original
+                nc._CACHE.update(
+                    {"events": [], "fetched_at": 0.0,
+                     "source": "unavailable"})
+            self.assertEqual(result["source"], "manual")
+            self.assertTrue(result["stale"])
+
+
+    def test_inverse_bias_synthetic_dxy(self):
+        # No VIX/DXY instrument on OANDA practice: DXY replicated
+        # from basket, VIX honestly unavailable + ES vol proxy.
+        snap, now = scenario()
+        components = {}
+        bases = {"EUR_USD": 1.07, "USD_JPY": 162.0, "GBP_USD": 1.27,
+                 "USD_CAD": 1.44, "USD_SEK": 10.6, "USD_CHF": 0.87}
+        for instrument, base in bases.items():
+            rows = []
+            t = at(0, 30)
+            i = 0
+            while t <= at(10, 5):
+                # EUR/GBP fall, USD pairs rise: DXY up all session.
+                drift = (-0.0001 if instrument in
+                         ("EUR_USD", "GBP_USD") else 0.0001) * base * i
+                price = base + drift
+                rows.append(candle(t, price, price * 1.0001,
+                                   price * 0.9999, price))
+                t += timedelta(minutes=5)
+                i += 1
+            components[instrument] = rows
+        snap["dxy_components"] = components
+        snap["dxy_source"] = "synthetic test"
+        snap["spx500_5m"] = [
+            candle(at(0, 30) + timedelta(minutes=5 * i),
+                   6000 + i, 6005 + i, 5995 + i, 6002 + i)
+            for i in range(120)]
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-A"])
+        plan = result["trade_plan"]
+        self.assertIsNotNone(plan, result["audit_events"])
+        inverse = plan["factor_metrics"]["es_concordance"]["inverse_bias"]
+        self.assertFalse(inverse["vix"]["available"])
+        self.assertTrue(inverse["vix"]["proxy_available"])
+        dxy = inverse["dxy"]
+        self.assertTrue(dxy["available"], dxy)
+        self.assertTrue(dxy["synthetic"])
+        self.assertEqual(dxy["session_direction"], "UP", dxy)
+        self.assertEqual(dxy["implied_nasdaq_bias"], "SHORT")
+        self.assertFalse(dxy["agree_with_direction"])  # long entry
+        self.assertIn("DXY_AGAINST", plan["labels"])
+        # Logging only: plan unchanged.
+        self.assertAlmostEqual(plan["entry"], 26960.1)
+
+
 class JournalManagementTests(unittest.TestCase):
     def test_partial_and_breakeven_outcome(self):
         signal = {
@@ -751,7 +945,7 @@ class JournalManagementTests(unittest.TestCase):
                 {**plan, "tower": "nasdaq"}, log, now=now)
             self.assertTrue(created)
             self.assertEqual(
-                record["factor_metrics"]["schema_version"], 12)
+                record["factor_metrics"]["schema_version"], 13)
             shadow_journal.log_outcome({
                 "signal_id": record["signal_id"],
                 "variant": "V2.1-A", "tower": "nasdaq",

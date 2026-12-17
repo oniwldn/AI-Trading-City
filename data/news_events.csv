@@ -4,5 +4,11 @@ title,country,date,time,impact,forecast,previous
 # in-app cache is stale. Add rows by hand; never invent an event, forecast
 # or time — copy them from the official calendar (Forex Factory).
 # date: YYYY-MM-DD | time: HH:MM 24-hour UTC | impact: High only (same
-# high-impact USD filter as the feed). Example row (not real — delete before use):
-# CPI m/m,USD,2026-12-10,13:30,High,0.3%,0.2%
+# high-impact USD filter as the feed).
+# Verified 17 Dec 2026 against Forex Factory calendar mirrors / agency
+# schedules: Unemployment Claims Thu 17 + 24 Dec 13:30 UTC (8:30am ET);
+# Core PCE Price Index m/m + Final GDP q/q Wed 23 Dec 13:30 UTC.
+Unemployment Claims,USD,2026-12-17,13:30,High,195K,193K
+Core PCE Price Index m/m,USD,2026-12-23,13:30,High,0.3%,0.3%
+Final GDP q/q,USD,2026-12-23,13:30,High,4.3%,4.3%
+Unemployment Claims,USD,2026-12-24,13:30,High,,193K

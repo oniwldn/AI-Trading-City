@@ -65,6 +65,18 @@ KNOWN_LABELS = (
     "PREMIUM_ENTRY",
     "DISCOUNT_ENTRY",
     "CONTINUATION",
+    # VWAP/day-type/structure (Andy 17 Dec 18:53; logging only).
+    "DAY_TYPE_TREND_UP",
+    "DAY_TYPE_TREND_DOWN",
+    "DAY_TYPE_RANGE",
+    "DAILY_BIAS_LONG",
+    "DAILY_BIAS_SHORT",
+    "VWAP_ABOVE",
+    "VWAP_BELOW",
+    "STRUCTURE_AGREE",
+    "STRUCTURE_AGAINST",
+    "DXY_AGREE",
+    "DXY_AGAINST",
 )
 
 
