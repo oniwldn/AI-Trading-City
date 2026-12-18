@@ -26,7 +26,7 @@ import sys
 import threading
 import time
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -1461,6 +1461,91 @@ def render_journal():
         st.warning("Journal file (JOURNAL.md) could not be read.")
 
 
+def render_lite():
+    """Phone-lite dashboard: numbers only, no 3D scene or live evaluation.
+
+    Reached via ?lite=1. Reads only the published shadow summary so it
+    loads fast on a phone. Desktop view is untouched.
+    """
+    st.markdown(
+        "<style>.stApp{background:#050403;color:#cfc6bb}"
+        ".block-container{padding:0.6rem 0.8rem;max-width:640px;font-size:17px;line-height:1.55}""button{min-height:52px;width:100%;font-size:17px}"
+        "h3{color:#ffd9a0}</style>", unsafe_allow_html=True)
+    summary = _fetch_shadow_summary() or {}
+    now = _brisbane_now()
+    st.markdown("### 👁️ MORDOR LITE")
+    st.caption(f"{now:%a %d %b %H:%M} Brisbane · {_session_label(now)} · "
+               "shadow only, nothing trades · Mordor off")
+    live = summary.get("live_price") or {}
+    bid = live.get("bid") if isinstance(live, dict) else live
+    st.markdown(f"**US100 {_fmt(bid)}** · last poll "
+                f"{summary.get('last_poll_at') or '—'} · "
+                f"{summary.get('poll_status') or '—'}")
+    if st.button("↻ Refresh", key="refresh_lite"):
+        _fetch_shadow_summary.clear()
+        st.rerun()
+
+    open_signals = summary.get("open_signals") or []
+    st.markdown(f"#### Open shadow trades ({len(open_signals)})")
+    if not open_signals:
+        st.write("None — city is watching.")
+    for sig in open_signals:
+        st.write(
+            f"- **{sig.get('variant')} {sig.get('direction')}** "
+            f"entry {_fmt(sig.get('entry'))} · stop "
+            f"{_fmt(sig.get('stop'))} · target "
+            f"{_fmt(sig.get('target') or sig.get('dol_price'))} "
+            f"({sig.get('dol_label') or '—'}) · planned "
+            f"{_fmt(sig.get('planned_rr'), 2)}R")
+
+    st.markdown("#### Variants")
+    for variant in VARIANT_KEYS:
+        st.write(f"- **{VARIANT_LABELS[variant]}** — "
+                 f"{_variant_line(summary, variant)}")
+
+    recent = summary.get("recent_signals") or []
+    day_start = now.replace(hour=9, minute=0, second=0, microsecond=0)
+    if now < day_start:
+        day_start -= timedelta(days=1)
+    todays = []
+    for sig in recent:
+        closed = sig.get("closed_at")
+        if not closed:
+            continue
+        try:
+            when = datetime.fromisoformat(
+                str(closed).replace("Z", "+00:00")).astimezone(BRISBANE_TZ)
+        except Exception:
+            continue
+        if when >= day_start and isinstance(sig.get("outcome_r"),
+                                            (int, float)):
+            todays.append((when, sig))
+    st.markdown("#### Today (from 9am Brisbane)")
+    if not todays:
+        st.write("No closed shadow trades yet today.")
+    for when, sig in sorted(todays):
+        st.write(f"- {when:%H:%M} {sig.get('variant')} "
+                 f"{sig.get('direction')} **{sig['outcome_r']:+.2f}R**")
+
+    sweeps = summary.get("recent_sweeps") or []
+    st.markdown("#### Recent sweeps")
+    if not sweeps:
+        st.write("None recorded.")
+    for sweep in sweeps[:8]:
+        st.write(f"- {sweep.get('origin_label')} "
+                 f"{_fmt(sweep.get('origin_price'))} — looking "
+                 f"{sweep.get('direction')}")
+
+    st.markdown("#### Recent signals")
+    for sig in recent[:10]:
+        outcome = sig.get("outcome_r")
+        tail = (f" → {outcome:+.2f}R"
+                if isinstance(outcome, (int, float)) else " → open")
+        st.write(f"- {sig.get('variant')} {sig.get('direction')} "
+                 f"@ {_fmt(sig.get('entry'))}{tail}")
+    st.caption("Full city (desktop): remove ?lite=1 from the address.")
+
+
 from data import gold_source as _gold_source
 from data import nasdaq_source as _nasdaq_source
 
@@ -1480,6 +1565,10 @@ GOLD_TOWER = {
     "demo_log": "demo_trades_xauusd.csv",
     "get_market_snapshot": _gold_source.get_market_snapshot,
 }
+
+if str(st.query_params.get("lite", "")).lower() in ("1", "true", "yes"):
+    render_lite()
+    st.stop()
 
 _tab_nasdaq, _tab_gold, _tab_journal = st.tabs(
     ["NASDAQ TOWER · US100", "GOLD TOWER · XAU/USD", "📖 JOURNAL"])
