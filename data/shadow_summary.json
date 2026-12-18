@@ -1,18 +1,18 @@
 {
  "counts": {
-  "near_miss": 7847,
+  "near_miss": 7876,
   "open": 0,
   "outcomes": 23,
   "signals": 23
  },
- "generated_at": "2026-12-18T00:55:32.896700+00:00",
- "last_poll_at": "2026-12-18T00:55:32.896700+00:00",
+ "generated_at": "2026-12-18T01:13:24.149310+00:00",
+ "last_poll_at": "2026-12-18T01:13:24.149310+00:00",
  "live_price": {
-  "ask": 27227.6,
-  "bid": 27224.8,
+  "ask": 27154.8,
+  "bid": 27152.0,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
-  "utc_time": "2026-12-18T00:55:00+00:00"
+  "utc_time": "2026-12-18T01:10:00+00:00"
  },
  "near_miss_counts": {
   "CONTINUATION_NO_BOS": 3,
@@ -21,19 +21,19 @@
   "MAX_LOSSES_DAY": 10,
   "MAX_TRADES_DAY": 89,
   "NO_1H_FVG_ZONE": 162,
-  "NO_5M_FVG": 333,
+  "NO_5M_FVG": 335,
   "NO_DOL_ROOM": 35,
   "NO_FVG_ZONE": 12,
   "NO_RETRACE": 218,
   "NY_NOT_A_PLUS": 26,
   "OPEN_SIGNAL": 33,
   "OUT_OF_SESSION": 154,
-  "RR_FLOOR": 854,
+  "RR_FLOOR": 858,
   "SHORT_CAP": 12,
-  "SHORT_RR_BAR": 222,
+  "SHORT_RR_BAR": 223,
   "STALE_TRIGGER": 903,
-  "STOP_TOO_WIDE": 4088,
-  "SWEEP_FLAGGED": 679
+  "STOP_TOO_WIDE": 4100,
+  "SWEEP_FLAGGED": 689
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -858,6 +858,20 @@
  "recent_sweeps": [
   {
    "direction": "SHORT",
+   "origin_label": "ASIA HIGH",
+   "origin_price": 27236.5,
+   "sweep_time": "2026-12-18T01:00:00+00:00",
+   "trigger_time": "2026-12-18T01:00:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "ASIA HIGH",
+   "origin_price": 27235.5,
+   "sweep_time": "2026-12-18T00:55:00+00:00",
+   "trigger_time": "2026-12-18T00:55:00+00:00"
+  },
+  {
+   "direction": "SHORT",
    "origin_label": "NYAM HIGH",
    "origin_price": 27296.55,
    "sweep_time": "2026-12-17T21:50:00+00:00",
@@ -925,20 +939,6 @@
    "origin_price": 27162.2,
    "sweep_time": "2026-12-17T23:35:00+00:00",
    "trigger_time": "2026-12-17T23:35:00+00:00"
-  },
-  {
-   "direction": "LONG",
-   "origin_label": "ASIA LOW",
-   "origin_price": 27183.8,
-   "sweep_time": "2026-12-17T23:20:00+00:00",
-   "trigger_time": "2026-12-17T23:20:00+00:00"
-  },
-  {
-   "direction": "LONG",
-   "origin_label": "ASIA LOW",
-   "origin_price": 27187.5,
-   "sweep_time": "2026-12-17T23:15:00+00:00",
-   "trigger_time": "2026-12-17T23:15:00+00:00"
   }
  ],
  "schema_version": 1,
