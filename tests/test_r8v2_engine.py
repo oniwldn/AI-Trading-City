@@ -13,6 +13,8 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
+from dataclasses import replace
+
 from agents.r8v2_config import VARIANTS
 from agents.r8v2_engine import evaluate_r8v2
 from execution import shadow_journal
@@ -317,7 +319,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNotNone(result["trade_plan"])
         self.assertEqual(result["trade_plan"]["phase"],
-                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner")
+                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused")
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertNotIn("LONDON_WOULD_BE", reasons)
 
@@ -331,7 +333,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("OUT_OF_SESSION", reasons)
         for event in result["audit_events"]:
             self.assertEqual(event["phase"],
-                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner")
+                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused")
 
     def _shifted_to_ny(self, snap, now, hours=15):
         """Move only the sweep/trigger sequence to Tue 01:05
@@ -349,10 +351,14 @@ class AndyVariantTests(unittest.TestCase):
 
     def test_ny_a_plus_entry(self):
         # NY A+ (Andy 14 Dec 23:56): zone present + RR>=2.5 = A+.
+        # Entries paused by default 19 Dec; unpaused config proves
+        # the A+ path still works when Andy re-enables it.
         snap, now = scenario(with_zone=True)
         snap, now = self._shifted_to_ny(snap, now)
         result = evaluate_r8v2(
-            snap, context={"now": now}, config=VARIANTS["V2.1-A"])
+            snap, context={"now": now},
+            config=replace(VARIANTS["V2.1-A"],
+                           ny_entries_paused=False))
         plan = result["trade_plan"]
         self.assertIsNotNone(plan, result["audit_events"])
         self.assertIn("NY_A_PLUS", plan["labels"])
@@ -364,17 +370,36 @@ class AndyVariantTests(unittest.TestCase):
             plan["ny_a_plus"]["criteria"]["planned_rr_ge_2_5"])
 
     def test_ny_not_a_plus_audited_no_signal(self):
-        # No origin zone: at most RR criterion -> NY_NOT_A_PLUS.
+        # No origin zone: at most RR criterion -> NY_NOT_A_PLUS
+        # (unpaused config; paused default audits NY_PAUSED).
         snap, now = scenario(with_zone=False)
         snap, now = self._shifted_to_ny(snap, now)
         result = evaluate_r8v2(
-            snap, context={"now": now}, config=VARIANTS["V2.1-A"])
+            snap, context={"now": now},
+            config=replace(VARIANTS["V2.1-A"],
+                           ny_entries_paused=False))
         self.assertIsNone(result["trade_plan"])
         events = [e for e in result["audit_events"]
                   if e["reason"] == "NY_NOT_A_PLUS"]
         self.assertTrue(events, result["audit_events"])
         self.assertFalse(events[0]["ny_a_plus"]["is_a_plus"])
         self.assertIn("criteria", events[0]["ny_a_plus"])
+
+    def test_ny_paused_audited_with_plan_levels(self):
+        # Andy 19 Dec 2026: NY entries paused, logging kept.
+        # Even an A+ setup audits NY_PAUSED, no signal.
+        snap, now = scenario(with_zone=True)
+        snap, now = self._shifted_to_ny(snap, now)
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-A"])
+        self.assertIsNone(result["trade_plan"])
+        events = [e for e in result["audit_events"]
+                  if e["reason"] == "NY_PAUSED"]
+        self.assertTrue(events, result["audit_events"])
+        self.assertTrue(events[0]["ny_a_plus"]["is_a_plus"])
+        for key in ("entry", "stop", "target", "planned_rr"):
+            self.assertIsNotNone(events[0].get(key), key)
+        self.assertTrue(events[0]["phase"].endswith("+ny-paused"))
 
     def test_ny_settle_and_polling_window(self):
         # 00:30-00:45 settle: no entries; polling covers NY window.
@@ -587,7 +612,7 @@ class VariantDContinuationTests(unittest.TestCase):
         self.assertEqual(plan["entry_model"], "continuation_displacement")
         self.assertIn("CONTINUATION_TRIGGER", plan["labels"])
         self.assertIn("NO_RETRACE", plan["labels"])
-        self.assertTrue(plan["phase"].endswith("+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner"))
+        self.assertTrue(plan["phase"].endswith("+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused"))
         # Entry at strict displacement close; stop beyond its
         # extreme +10 (26932-10), target next key level Asia High.
         self.assertAlmostEqual(plan["entry"], 26960.1)
@@ -655,7 +680,8 @@ class VariantDContinuationTests(unittest.TestCase):
         snap["1M"] = shifted(snap["1M"])
         result = evaluate_r8v2(
             snap, context={"now": now + timedelta(hours=15)},
-            config=VARIANTS["V2.1-D"])
+            config=replace(VARIANTS["V2.1-D"],
+                           ny_entries_paused=False))
         plan = result["trade_plan"]
         self.assertIsNotNone(plan, result["audit_events"])
         self.assertIn("NY_A_PLUS", plan["labels"])
@@ -725,7 +751,7 @@ class BiasCompassTests(unittest.TestCase):
         self.assertEqual(compass["combined_agreement"], "AGAINST")
         self.assertEqual(compass["combined_trend"], "BEARISH")
         self.assertFalse(compass["criteria"]["planned_rr_ge_3"])
-        self.assertTrue(event["phase"].endswith("+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner"))
+        self.assertTrue(event["phase"].endswith("+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused"))
 
     def test_counter_bias_strong_allowed(self):
         # Same counter-bias long, but Asia High / PDH / prior-week
@@ -819,7 +845,7 @@ class VwapDaytypeTests(unittest.TestCase):
         self.assertIn("high_sequence",
                       vd["structure_bias"]["trend_1h"])
         self.assertTrue(
-            plan["phase"].endswith("+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner"))
+            plan["phase"].endswith("+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused"))
         # Audit events carry it too (sweep flags scoreable).
         self.assertTrue(result["audit_events"])
         for event in result["audit_events"]:
@@ -1093,7 +1119,7 @@ class VariantETightStopTests(unittest.TestCase):
         self.assertLess(e["stop_width_points"], a["stop_width_points"])
         self.assertGreater(e["planned_rr"], a["planned_rr"])
         self.assertIn("TIGHT_STOP", e["labels"])
-        self.assertTrue(e["phase"].endswith("+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner"))
+        self.assertTrue(e["phase"].endswith("+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused"))
 
     def test_variant_e_counts_once_with_a_in_net(self):
         now = at(20, 0)

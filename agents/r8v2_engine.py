@@ -2848,6 +2848,16 @@ class _Engine:
             ny_a_plus = self._ny_a_plus(
                 sign, origin, zone, sequence, sweep_extreme,
                 entry, target, planned_rr, labels_pre)
+            if self.config.ny_entries_paused:
+                self._audit(
+                    "NY_PAUSED", sign, origin, sweep,
+                    detail=(f"NY entries paused (Andy 19 Dec 2026); "
+                            f"A+ score {ny_a_plus['score']}/"
+                            f"{ny_a_plus['min_criteria']} criteria "
+                            f"{ny_a_plus['criteria']}"),
+                    planned_rr=planned_rr, entry=entry, stop=stop,
+                    target=target, ny_a_plus=ny_a_plus)
+                return None
             if not ny_a_plus["is_a_plus"]:
                 self._audit(
                     "NY_NOT_A_PLUS", sign, origin, sweep,

@@ -75,7 +75,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused"
 
 
 @dataclass(frozen=True)
@@ -150,6 +150,10 @@ class R8V2Config:
     ny_entry_start: tuple = (0, 45)
     ny_entry_end: tuple = (7, 0)
     ny_a_plus_min_criteria: int = 2
+    # Andy 19 Dec 2026 09:01: pause NY entries (week: NY A+ 0/2,
+    # -2.10R vs Asia+London +0.97R on A); keep logging NY_PAUSED
+    # audits with plan levels + A+ score for Saturday scoring.
+    ny_entries_paused: bool = True
     ny_a_plus_min_rr: float = 2.5
     comparator_asia_end: tuple = (17, 45)
     comparator_london_start: tuple = (18, 15)
