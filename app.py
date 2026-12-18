@@ -1485,6 +1485,43 @@ def render_lite():
         _fetch_shadow_summary.clear()
         st.rerun()
 
+    # Live trade banner (Andy, 18 Dec): numbers only, ticks in place
+    # by polling the published live_tick.json — no 3D scene/canvas.
+    components.html(
+        """
+<div id="lite-banner" style="font-family:system-ui,sans-serif;
+ background:linear-gradient(180deg,#1a0f06,#0d0b0a);border:1px solid #7a4a22;
+ border-radius:10px;padding:12px 14px;color:#cfc6bb;font-size:17px;
+ line-height:1.5">👁️ Live banner loading…</div>
+<script>
+const TICK="https://raw.githubusercontent.com/oniwldn/AI-Trading-City/master/data/live_tick.json";
+const fmt=(v,d=1)=>(v==null||isNaN(v))?"—":Number(v).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+async function tick(){
+ try{
+  const r=await fetch(TICK+"?t="+Date.now(),{cache:"no-store"});
+  const d=await r.json();
+  const lp=d.live_price||{}; const bid=(typeof lp==="object")?(lp.bid??lp.price):lp;
+  const open=d.open_signals||[];
+  let h="<b>US100 "+fmt(bid)+"</b> · live banner · shadow only";
+  if(!open.length){h+="<br>No open shadow trade — city watching.";}
+  for(const s of open){
+   const dir=(s.direction||"").toUpperCase();
+   const risk=Math.abs(s.entry-s.stop);
+   let liveR=null;
+   if(bid!=null&&risk>0){liveR=((dir==="LONG"?bid-s.entry:s.entry-bid)/risk);}
+   const col=liveR==null?"#cfc6bb":(liveR>=0?"#7ee787":"#ff7b72");
+   h+="<br><b>"+(s.variant||"")+" "+dir+"</b> entry "+fmt(s.entry)+
+      " · stop "+fmt(s.stop)+" · target "+fmt(s.target||s.dol_price)+
+      " ("+(s.dol_label||"—")+") · planned "+fmt(s.planned_rr,2)+"R"+
+      (liveR==null?"":" · <b style='color:"+col+"'>"+(liveR>=0?"+":"")+liveR.toFixed(2)+"R live</b>");
+  }
+  document.getElementById("lite-banner").innerHTML=h;
+ }catch(e){/* keep last banner */}
+}
+tick(); setInterval(tick,20000);
+</script>
+""", height=150, scrolling=False)
+
     open_signals = summary.get("open_signals") or []
     st.markdown(f"#### Open shadow trades ({len(open_signals)})")
     if not open_signals:
@@ -1543,7 +1580,8 @@ def render_lite():
                 if isinstance(outcome, (int, float)) else " → open")
         st.write(f"- {sig.get('variant')} {sig.get('direction')} "
                  f"@ {_fmt(sig.get('entry'))}{tail}")
-    st.caption("Full city (desktop): remove ?lite=1 from the address.")
+    st.caption("Full 3D city: add ?full=1 to the address. "
+               "Phones get this lite view automatically.")
 
 
 from data import gold_source as _gold_source
@@ -1566,7 +1604,21 @@ GOLD_TOWER = {
     "get_market_snapshot": _gold_source.get_market_snapshot,
 }
 
-if str(st.query_params.get("lite", "")).lower() in ("1", "true", "yes"):
+def _is_mobile_ua():
+    """True for phone browsers (Andy, 18 Dec: Chrome app/bookmark
+    strips ?lite=1, so phones must get lite by default)."""
+    try:
+        ua = str(st.context.headers.get("User-Agent", "")).lower()
+    except Exception:
+        return False
+    return any(token in ua for token in (
+        "iphone", "android", "mobile", "ipod"))
+
+
+_qp = st.query_params
+_lite_param = str(_qp.get("lite", "")).lower() in ("1", "true", "yes")
+_full_param = str(_qp.get("full", "")).lower() in ("1", "true", "yes")
+if _lite_param or (_is_mobile_ua() and not _full_param):
     render_lite()
     st.stop()
 
