@@ -75,14 +75,16 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop"
 
 
 @dataclass(frozen=True)
 class R8V2Config:
     variant: str = "V2.1-A"
     kind: str = "ANDY"            # ANDY (A/B/B2/D) or COMPARATOR (C)
-    entry_style: str = "RETRACE_1M"  # RETRACE_1M (A/B/B2) or CONTINUATION (D)
+    entry_style: str = "RETRACE_1M"  # RETRACE_1M (A/B/B2/E) or CONTINUATION (D)
+    stop_anchor: str = "SWEEP_PEAK"  # SWEEP_PEAK (A/B/B2) or RETRACE_EXTREME (E, Andy 18 Dec)
+    tight_stop_buffer_points: float = 10.0  # E: beyond retrace extreme
 
     # --- DOL map plumbing (structure-agnostic) ---
     swing_lookback_4h: int = 300
@@ -238,4 +240,12 @@ VARIANTS = {
     "V2.1-D": replace(
         DEFAULT_R8V2_CONFIG, variant="V2.1-D",
         entry_style="CONTINUATION"),
+    # Andy 18 Dec 2026 10:12 voice: Variant E tight-stop test,
+    # ceiling raised to 6. Same entries/triggers/sessions/compass/
+    # net-3R as A; stop beyond retrace extreme +10 (floor15 cap80)
+    # instead of sweep peak +15, so trades A blocks on stop width
+    # can fit RR>=2 to next key level. Judged separately, bar=A.
+    "V2.1-E": replace(
+        DEFAULT_R8V2_CONFIG, variant="V2.1-E",
+        stop_anchor="RETRACE_EXTREME"),
 }

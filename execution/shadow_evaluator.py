@@ -112,7 +112,7 @@ def _entry_event_key(sig, outcome):
             sig.get("trigger_time") or sig.get("opened_at"),
             sig.get("direction"),
             round(sig.get("entry") or 0, 2),
-            round(sig.get("stop") or 0, 2),
+            # stop excluded: E shares A entry, tighter stop (18 Dec)
             round(sig.get("target") or 0, 2),
         )
     return ("signal", outcome.get("signal_id"))
@@ -146,7 +146,7 @@ def _closed_events(rows, now):
 # shared A/B/B2 entry (Andy-primary, full position); C/D are
 # separate events via their own entry/target in the key.
 _REPRESENTATIVE_ORDER = ("V2.1-A", "V2.1-B2", "V2.1-B",
-                         "V2.1-C", "V2.1-D")
+                         "V2.1-C", "V2.1-D", "V2.1-E")
 
 
 def daily_net_r(rows, now):

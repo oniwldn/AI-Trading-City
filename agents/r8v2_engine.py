@@ -2717,7 +2717,12 @@ class _Engine:
                               if sign > 0 else
                               max(c["high"] for c in peak_rows)) \
                     if peak_rows else sweep_extreme
-                stop = sweep_peak - sign * cfg.sweep_stop_buffer_points
+                if cfg.stop_anchor == "RETRACE_EXTREME" and \
+                        retrace_extreme is not None:
+                    stop = retrace_extreme - sign * \
+                        cfg.tight_stop_buffer_points
+                else:
+                    stop = sweep_peak - sign * cfg.sweep_stop_buffer_points
                 width = abs(entry - stop)
                 if width < cfg.stop_floor_points:
                     stop = entry - sign * cfg.stop_floor_points
@@ -2762,7 +2767,7 @@ class _Engine:
                         origin_zone["grade"] if origin_zone else "NONE"),
                     "entry_model_kind": "SWEEP_1M_RETRACE",
                     "displacement_confirmed": displacement_confirmed,
-                    "stop_anchor": "SWEEP_PEAK_15",
+                    "stop_anchor": ("RETRACE_EXTREME_10" if cfg.stop_anchor == "RETRACE_EXTREME" else "SWEEP_PEAK_15"),
                     "sweep_peak": sweep_peak,
                     "leg_extreme": leg_extreme,
                     "retrace_extreme": retrace_extreme,
@@ -2779,7 +2784,9 @@ class _Engine:
                     fresh_minutes=cfg.entry_fresh_minutes)
                 if plan:
                     plan["labels"] = list(plan["labels"]) + [
-                        "CONTINUATION", "RETRACE_1M",
+                        "CONTINUATION", "RETRACE_1M"] + (
+                        ["TIGHT_STOP"] if cfg.stop_anchor ==
+                         "RETRACE_EXTREME" else []) + [
                         f"ORIGIN_ZONE_{sequence['origin_zone_grade']}"]
                     plans.append((
                         _ORIGIN_PRIORITY.get(origin["label"], 9),

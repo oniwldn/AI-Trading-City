@@ -317,7 +317,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNotNone(result["trade_plan"])
         self.assertEqual(result["trade_plan"]["phase"],
-                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r")
+                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop")
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertNotIn("LONDON_WOULD_BE", reasons)
 
@@ -331,7 +331,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("OUT_OF_SESSION", reasons)
         for event in result["audit_events"]:
             self.assertEqual(event["phase"],
-                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r")
+                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop")
 
     def _shifted_to_ny(self, snap, now, hours=15):
         """Move only the sweep/trigger sequence to Tue 01:05
@@ -587,7 +587,7 @@ class VariantDContinuationTests(unittest.TestCase):
         self.assertEqual(plan["entry_model"], "continuation_displacement")
         self.assertIn("CONTINUATION_TRIGGER", plan["labels"])
         self.assertIn("NO_RETRACE", plan["labels"])
-        self.assertTrue(plan["phase"].endswith("+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r"))
+        self.assertTrue(plan["phase"].endswith("+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop"))
         # Entry at strict displacement close; stop beyond its
         # extreme +10 (26932-10), target next key level Asia High.
         self.assertAlmostEqual(plan["entry"], 26960.1)
@@ -725,7 +725,7 @@ class BiasCompassTests(unittest.TestCase):
         self.assertEqual(compass["combined_agreement"], "AGAINST")
         self.assertEqual(compass["combined_trend"], "BEARISH")
         self.assertFalse(compass["criteria"]["planned_rr_ge_3"])
-        self.assertTrue(event["phase"].endswith("+bias-compass+vwap-daytype-logging+daily-net-stop-3r"))
+        self.assertTrue(event["phase"].endswith("+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop"))
 
     def test_counter_bias_strong_allowed(self):
         # Same counter-bias long, but Asia High / PDH / prior-week
@@ -819,7 +819,7 @@ class VwapDaytypeTests(unittest.TestCase):
         self.assertIn("high_sequence",
                       vd["structure_bias"]["trend_1h"])
         self.assertTrue(
-            plan["phase"].endswith("+vwap-daytype-logging+daily-net-stop-3r"))
+            plan["phase"].endswith("+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop"))
         # Audit events carry it too (sweep flags scoreable).
         self.assertTrue(result["audit_events"])
         for event in result["audit_events"]:
@@ -1074,3 +1074,41 @@ class ShadowGateTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VariantETightStopTests(unittest.TestCase):
+    """Variant E (Andy 18 Dec 2026 10:12): A entries, stop beyond
+    retrace extreme +10 instead of sweep peak +15."""
+
+    def test_variant_e_tighter_stop_same_entry(self):
+        snap, now = scenario()
+        a = evaluate_r8v2(snap, context={"now": now},
+                          config=VARIANTS["V2.1-A"])["trade_plan"]
+        e = evaluate_r8v2(snap, context={"now": now},
+                          config=VARIANTS["V2.1-E"])["trade_plan"]
+        self.assertIsNotNone(a); self.assertIsNotNone(e)
+        self.assertEqual(e["variant"], "V2.1-E")
+        self.assertAlmostEqual(e["entry"], a["entry"])
+        self.assertAlmostEqual(e["target"], a["target"])
+        self.assertLess(e["stop_width_points"], a["stop_width_points"])
+        self.assertGreater(e["planned_rr"], a["planned_rr"])
+        self.assertIn("TIGHT_STOP", e["labels"])
+        self.assertTrue(e["phase"].endswith("+variant-e-tight-stop"))
+
+    def test_variant_e_counts_once_with_a_in_net(self):
+        now = at(20, 0)
+        t1 = at(10, 0).astimezone(timezone.utc).isoformat()
+        rows = []
+        for vid, var, stop in (("a1", "V2.1-A", 26900.0),
+                               ("e1", "V2.1-E", 26940.0)):
+            rows.append({"record_type": "signal", "signal_id": vid,
+                         "variant": var, "direction": "LONG",
+                         "entry": 26960.0, "stop": stop,
+                         "target": 27120.0, "trigger_time": t1,
+                         "opened_at": t1})
+            rows.append({"record_type": "outcome", "signal_id": vid,
+                         "variant": var, "outcome_r": -1.05,
+                         "closed_at": t1})
+        from execution.shadow_evaluator import daily_net_r
+        self.assertEqual(daily_net_r(rows, now), -1.05)
+        self.assertEqual(losses_today(rows, now), 1)

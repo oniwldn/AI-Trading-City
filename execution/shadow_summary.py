@@ -32,7 +32,7 @@ REMOTE_PATH = "data/shadow_summary.json"
 TICK_REMOTE_PATH = "data/live_tick.json"
 DEFAULT_HELPER = "~/workspace/custom-connectors/custom.github/bin/github.py"
 PUBLISH_INTERVAL_SECONDS = 900
-VARIANT_ORDER = ("V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-C", "V2.1-D")
+VARIANT_ORDER = ("V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-C", "V2.1-D", "V2.1-E")
 
 
 def _round(value, digits=3):

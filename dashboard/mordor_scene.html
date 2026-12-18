@@ -249,7 +249,7 @@
     <div id="historicalContinuations">—</div>
     <div class="historical-note" id="historicalObservation">Historical evidence describes prior development only.</div>
     </div>
-    <div id="legend"><b>THE DISTRICTS</b> · VARIANT A · VARIANT B · VARIANT C · VARIANT D · DOL MAP · FACTORS · JOURNAL</div>
+    <div id="legend"><b>THE DISTRICTS</b> · VARIANT A · VARIANT B · VARIANT C · VARIANT D · VARIANT E · DOL MAP · FACTORS · JOURNAL</div>
     </div>
     <div id="vignette"></div>
     <div id="liveTradeMount">__LIVE_TRADE_PANEL__</div>
@@ -286,8 +286,8 @@
       var TICK_URL=__LIVE_TICK_URL__;
       var SUMMARY_URL=__SHADOW_SUMMARY_URL__;
       if(!TICK_URL&&!SUMMARY_URL)return;
-      var SHORT={"V2.1-A":"A","V2.1-B":"B","V2.1-B2":"B2","V2.1-C":"C","V2.1-D":"D"};
-      var ORDER=["V2.1-A","V2.1-B","V2.1-B2","V2.1-C","V2.1-D"];
+      var SHORT={"V2.1-A":"A","V2.1-B":"B","V2.1-B2":"B2","V2.1-C":"C","V2.1-D":"D","V2.1-E":"E"};
+      var ORDER=["V2.1-A","V2.1-B","V2.1-B2","V2.1-C","V2.1-D","V2.1-E"];
       function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
       function fmt(v){return (typeof v==="number"&&isFinite(v))?v.toLocaleString("en-AU",{minimumFractionDigits:1,maximumFractionDigits:1}):"—";}
       function num(v){return (typeof v==="number"&&isFinite(v))?v:null;}
@@ -654,16 +654,17 @@
     }
 
     // Districts
-    // Seven districts (Variant D continuation tower added
-    // 17 Dec 2026, Andy): angles redistributed evenly.
+    // Eight districts (Variant E tight-stop tower added
+    // 18 Dec 2026, Andy): angles redistributed evenly.
     const districts=[
      {name:"VARIANT A",key:"market",angle:.25,r:53,h:31},
-     {name:"VARIANT B",key:"structure",angle:1.15,r:55,h:38},
-     {name:"VARIANT C",key:"liquidity",angle:2.05,r:54,h:34},
-     {name:"VARIANT D · CONTINUATION",key:"continuation",angle:2.94,r:54,h:36},
-     {name:"DOL MAP",key:"fvg",angle:3.84,r:56,h:29},
-     {name:"FACTORS",key:"risk",angle:4.74,r:53,h:42},
-     {name:"JOURNAL",key:"journal",angle:5.64,r:55,h:32}
+     {name:"VARIANT B",key:"structure",angle:1.04,r:55,h:38},
+     {name:"VARIANT C",key:"liquidity",angle:1.82,r:54,h:34},
+     {name:"VARIANT D · CONTINUATION",key:"continuation",angle:2.61,r:54,h:36},
+     {name:"VARIANT E · TIGHT STOP",key:"tightstop",angle:3.39,r:54,h:33},
+     {name:"DOL MAP",key:"fvg",angle:4.18,r:56,h:29},
+     {name:"FACTORS",key:"risk",angle:4.96,r:53,h:42},
+     {name:"JOURNAL",key:"journal",angle:5.75,r:55,h:32}
     ];
 
     districts.forEach((d,idx)=>{
@@ -1612,7 +1613,7 @@
     setText("councilVerdictState",council.verdict_state||"AWAITING EVIDENCE");
     setText("councilVerdictReason",council.verdict_reason||"Shadow observation only — nothing trades.");
     const councilAgents=document.getElementById("councilAgents");
-    const councilNames={market:"__HUD_CELL1_LABEL__ FULL-TO-DOL",structure:"VARIANT B · ANDY + PARTIAL",liquidity:"__HUD_CELL3_LABEL__",continuation:"VARIANT D · CONTINUATION",fvg:"DOL MAP",risk:"FACTOR WATCH H1–H18",journal:"SHADOW JOURNAL"};
+    const councilNames={market:"__HUD_CELL1_LABEL__ FULL-TO-DOL",structure:"VARIANT B · ANDY + PARTIAL",liquidity:"__HUD_CELL3_LABEL__",continuation:"VARIANT D · CONTINUATION",tightstop:"VARIANT E · TIGHT STOP",fvg:"DOL MAP",risk:"FACTOR WATCH H1–H18",journal:"SHADOW JOURNAL"};
     const tradeStudy=DATA.trade_study||{};
     const tradeStudyBox=document.getElementById("tradeStudyBox");
     const tradeStudyScore=document.getElementById("tradeStudyScore");
