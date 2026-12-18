@@ -1523,7 +1523,7 @@ def render_lite():
     st.markdown("#### Today (from 9am Brisbane)")
     if not todays:
         st.write("No closed shadow trades yet today.")
-    for when, sig in sorted(todays):
+    for when, sig in sorted(todays, key=lambda item: item[0]):
         st.write(f"- {when:%H:%M} {sig.get('variant')} "
                  f"{sig.get('direction')} **{sig['outcome_r']:+.2f}R**")
 
