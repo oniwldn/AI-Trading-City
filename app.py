@@ -1493,8 +1493,8 @@ def render_lite():
     # by polling the published live_tick.json — no 3D scene/canvas.
     components.html(
         """
-<style>*{box-sizing:border-box}html,body{margin:0;padding:0;width:100%;
- max-width:100vw;overflow-x:hidden}
+<style>*{box-sizing:border-box}html,body{margin:0;padding:0 0 6px;width:100%;
+ max-width:100vw;overflow-x:hidden;overflow-y:visible;height:auto}
 .lt-bar{position:relative;height:10px;margin:6px 0 2px;border:1px solid rgba(190,120,70,.55);border-radius:5px;background:linear-gradient(90deg,rgba(255,82,82,.35),rgba(255,179,71,.25) 45%,rgba(46,204,113,.35))}
 .lt-fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:rgba(255,224,163,.55);transition:width .6s ease}
 .lt-fill.down{background:rgba(255,107,94,.55)}
@@ -1507,7 +1507,7 @@ def render_lite():
 <div id="lite-banner" style="font-family:system-ui,sans-serif;width:100%;
  max-width:100%;overflow-wrap:break-word;word-break:break-word;
  background:linear-gradient(180deg,#1a0f06,#0d0b0a);border:1px solid #7a4a22;
- border-radius:10px;padding:12px 14px;color:#cfc6bb;font-size:17px;
+ border-radius:10px;padding:12px 14px 16px;color:#cfc6bb;font-size:17px;
  line-height:1.5">👁️ Live banner loading…</div>
 <script>
 const TICK="https://raw.githubusercontent.com/oniwldn/AI-Trading-City/master/data/live_tick.json";
@@ -1596,16 +1596,35 @@ async function tick(){
   }
   document.getElementById("lite-banner").innerHTML=h;
   resize();
+  requestAnimationFrame(resize);
+  setTimeout(resize,80); setTimeout(resize,350);
  }catch(e){/* keep last banner */}
 }
+// Auto-size the iframe to the banner (Andy, 19 Dec: box cut off
+// again after the chart landed). Measure the rendered box incl.
+// border, add breathing room, and re-check whenever layout moves
+// (font swap, text autosizing, rotation) so nothing clips.
+let lastH=0;
 function resize(){
- const h=document.getElementById("lite-banner").scrollHeight+4;
+ const el=document.getElementById("lite-banner");
+ if(!el)return;
+ const h=Math.ceil(el.getBoundingClientRect().height)+22;
+ if(Math.abs(h-lastH)<2)return;
+ lastH=h;
  window.parent.postMessage({type:"streamlit:setFrameHeight",height:h},"*");
 }
 window.addEventListener("resize",resize);
+if(window.ResizeObserver){
+ const ro=new ResizeObserver(resize);
+ ro.observe(document.getElementById("lite-banner"));
+ ro.observe(document.body);
+}
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(resize);
+setInterval(resize,2000);
+resize();
 tick(); setInterval(tick,20000);
 </script>
-""", height=260 + 96 * max(1, len(summary.get("open_signals") or [])),
+""", height=300 + 180 * max(1, len(summary.get("open_signals") or [])),
         scrolling=False)
 
     open_signals = summary.get("open_signals") or []
