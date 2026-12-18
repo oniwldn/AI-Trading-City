@@ -1494,7 +1494,14 @@ def render_lite():
     components.html(
         """
 <style>*{box-sizing:border-box}html,body{margin:0;padding:0;width:100%;
- max-width:100vw;overflow-x:hidden}</style>
+ max-width:100vw;overflow-x:hidden}
+.lt-bar{position:relative;height:10px;margin:6px 0 2px;border:1px solid rgba(190,120,70,.55);border-radius:5px;background:linear-gradient(90deg,rgba(255,82,82,.35),rgba(255,179,71,.25) 45%,rgba(46,204,113,.35))}
+.lt-fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:rgba(255,224,163,.55);transition:width .6s ease}
+.lt-fill.down{background:rgba(255,107,94,.55)}
+.lt-fill.up{background:rgba(46,204,113,.55)}
+.lt-entry-tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:#ffd9a0}
+.lt-marker{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #7a4a22;transform:translate(-50%,-50%);transition:left .6s ease}
+.lt-bar-labels{display:flex;justify-content:space-between;font-size:11px;letter-spacing:1px;color:#a68a6d}</style>
 <div id="lite-banner" style="font-family:system-ui,sans-serif;width:100%;
  max-width:100%;overflow-wrap:break-word;word-break:break-word;
  background:linear-gradient(180deg,#1a0f06,#0d0b0a);border:1px solid #7a4a22;
@@ -1517,10 +1524,25 @@ async function tick(){
    let liveR=null;
    if(bid!=null&&risk>0){liveR=((dir==="LONG"?bid-s.entry:s.entry-bid)/risk);}
    const col=liveR==null?"#cfc6bb":(liveR>=0?"#7ee787":"#ff7b72");
+   const tgt=(s.target??s.dol_price);
    h+="<br><b>"+(s.variant||"")+" "+dir+"</b> entry "+fmt(s.entry)+
-      " · stop "+fmt(s.stop)+" · target "+fmt(s.target||s.dol_price)+
+      " · stop "+fmt(s.stop)+" · target "+fmt(tgt)+
       " ("+(s.dol_label||"—")+") · planned "+fmt(s.planned_rr,2)+"R"+
       (liveR==null?"":" · <b style='color:"+col+"'>"+(liveR>=0?"+":"")+liveR.toFixed(2)+"R live</b>");
+   // Live stop→entry→target progress bar (Andy, 18 Dec), same
+   // design as the city popup: gradient track, fill to live price,
+   // entry tick, price marker moving on each 20s tick.
+   const span=tgt-s.stop;
+   if(bid!=null&&span){
+    const clamp=v=>Math.min(100,Math.max(0,v));
+    const prog=clamp((bid-s.stop)/span*100);
+    const entryPct=clamp((s.entry-s.stop)/span*100);
+    const cls=liveR==null?"":(liveR>=0?"up":"down");
+    h+='<div class="lt-bar"><span class="lt-fill '+cls+'" style="width:'+prog.toFixed(1)+'%"></span>'+
+       '<span class="lt-entry-tick" style="left:'+entryPct.toFixed(1)+'%"></span>'+
+       '<span class="lt-marker" style="left:'+prog.toFixed(1)+'%"></span></div>'+
+       '<div class="lt-bar-labels"><span>STOP '+fmt(s.stop)+'</span><span>ENTRY '+fmt(s.entry)+'</span><span>TARGET '+fmt(tgt)+'</span></div>';
+   }
   }
   document.getElementById("lite-banner").innerHTML=h;
   resize();
@@ -1533,7 +1555,7 @@ function resize(){
 window.addEventListener("resize",resize);
 tick(); setInterval(tick,20000);
 </script>
-""", height=110 + 56 * max(1, len(summary.get("open_signals") or [])),
+""", height=110 + 96 * max(1, len(summary.get("open_signals") or [])),
         scrolling=False)
 
     open_signals = summary.get("open_signals") or []
