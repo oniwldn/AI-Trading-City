@@ -103,6 +103,42 @@ def _ema_series(values, period):
     return out
 
 
+_KEY_PREFIXES = ("ASIA", "PD", "PW")
+_EXTENDED_PREFIXES = ("PM", "PQ", "ATH", "ATL", "ROUND")
+
+
+def select_trend_target(candidates, entry, width, sign, floor,
+                        max_rr, adr20, max_adr_fraction):
+    """Furthest mapped level clearing RR floor within caps.
+
+    candidates: [(label, price)] beyond entry, nearest first.
+    Returns (label, price) or None.  Caps (Andy 18 Dec design):
+    planned RR <= max_rr and travel <= max_adr_fraction x ADR20
+    when ADR20 known — extension aims through levels on trend
+    days, it does not chase blue sky.
+    """
+    best = None
+    fallback = None
+    for label, price in candidates:
+        distance = sign * (price - entry)
+        if distance <= 0 or not width:
+            continue
+        rr = distance / width
+        if rr < floor:
+            continue
+        if adr20 and distance > max_adr_fraction * adr20:
+            continue
+        if fallback is None:
+            fallback = (label, price)
+        if rr <= max_rr:
+            best = (label, price)  # nearest-first: last qualifying
+    # Tight stops (E) can make the first clearing level >max_rr
+    # (17 Dec Asia long: ROUND 26,500 = 4.9R on a 35pt stop);
+    # the ADR travel cap is the anti-chase guard, so fall back
+    # to the nearest clearing level rather than blocking.
+    return best or fallback
+
+
 class _Engine:
     def __init__(self, snapshot, context, config):
         self.snapshot = snapshot if isinstance(snapshot, dict) else {}
@@ -303,6 +339,54 @@ class _Engine:
                 before=None if sweep_start >= window_end else sweep_start)
             if price is not None:
                 found.append((f"{label} {side}", price))
+        # Extended origins (Andy 18 Dec): PM/PQ/ATH/ATL from prior
+        # daily + round numbers, known before any sweep.  Priority
+        # below session/PD/NY origins (dedupe keeps those labels).
+        if prior and self.config.trend_extension_enabled:
+            def _period(rows):
+                return (max(c["high"] for c in rows),
+                        min(c["low"] for c in rows)) if rows else (None, None)
+            dated_prior = [
+                (c["_start"].astimezone(BRISBANE).date(), c)
+                for c in prior]
+            month_start = day.replace(day=1)
+            pm_end = month_start - timedelta(days=1)
+            pm_start = pm_end.replace(day=1)
+            q_start = day.replace(
+                month=((day.month - 1) // 3) * 3 + 1, day=1)
+            pq_end = q_start - timedelta(days=1)
+            pq_start = pq_end.replace(
+                month=((pq_end.month - 1) // 3) * 3 + 1, day=1)
+            for label, rows in (
+                    ("PM", [c for d, c in dated_prior
+                            if pm_start <= d <= pm_end]),
+                    ("PQ", [c for d, c in dated_prior
+                            if pq_start <= d <= pq_end]),
+                    ("AT", prior)):
+                high, low = _period(rows)
+                price = low if sign > 0 else high
+                if price is not None:
+                    name = ("ATL" if sign > 0 else "ATH") \
+                        if label == "AT" else \
+                        f"{label}{'L' if sign > 0 else 'H'}"
+                    found.append((name, price))
+        # Round-number origin on the swept side, nearest two.
+        reference = origin_ref = None
+        sweep_rows = [c for c in self.c5
+                      if c.get("_start") is not None
+                      and c["_start"] < sweep_start] \
+            if self.config.trend_extension_enabled else []
+        if sweep_rows:
+            reference = sweep_rows[-1]["close"]
+            base = int(reference // 500) * 500
+            rounds = [float(base + off)
+                      for off in range(-1500, 2000, 500)]
+            side_rounds = [r for r in rounds
+                           if (r < reference if sign > 0
+                               else r > reference)]
+            side_rounds.sort(key=lambda r: abs(r - reference))
+            for r in side_rounds[:2]:
+                found.append((f"ROUND {r:,.0f}", r))
         # Dedupe near-identical prices, keeping the priority label.
         found.sort(key=lambda item: _ORIGIN_PRIORITY.get(item[0], 9))
         unique = []
@@ -348,7 +432,7 @@ class _Engine:
                 or self._zone_from(self._fvgs_15m, "15M", sign,
                                    origin_price, sweep_start))
 
-    def dol_candidates(self, sign, entry):
+    def dol_candidates(self, sign, entry, include_extended=False):
         """Opposing-liquidity candidates beyond entry (label, price)."""
         day = self.session_day
         side = "HIGH" if sign > 0 else "LOW"
@@ -380,7 +464,9 @@ class _Engine:
         for level in (self._dol_map or {}).get("levels") or []:
             if level.get("side") != side or not level.get("untapped"):
                 continue
-            if level.get("kind") not in ("SWING", "EQ"):
+            kinds = ("SWING", "EQ", "EXTENDED", "ROUND") \
+                if include_extended else ("SWING", "EQ")
+            if level.get("kind") not in kinds:
                 continue
             found.append((level["label"], level["price"]))
         beyond = [
@@ -402,6 +488,91 @@ class _Engine:
             if abs(price - nearest) <= tolerance
         ]
         return (nearest_label, nearest), cluster
+
+    def _trend_aligned(self, sign, entry):
+        """(aligned, day_type_label, daily_bias) for extension gate.
+
+        Only TREND_UP/DOWN in entry direction AND daily-bias
+        classifier agreeing (Andy 18 Dec).  Cached per sign.
+        """
+        cache = getattr(self, "_trend_aligned_cache", None)
+        if cache is None:
+            cache = self._trend_aligned_cache = {}
+        if sign not in cache:
+            vd = self._vwap_daytype_context(sign, entry)
+            day_label = ((vd.get("day_type") or {}).get("label")
+                         if vd.get("available") else None)
+            bias = ((vd.get("daily_bias") or {}).get("bias")
+                    if vd.get("available") else None)
+            aligned = (
+                day_label == ("TREND_UP" if sign > 0 else "TREND_DOWN")
+                and bias == ("LONG" if sign > 0 else "SHORT"))
+            cache[sign] = (aligned, day_label, bias)
+        return cache[sign]
+
+    def _select_target(self, sign, entry, width):
+        """(dol_label, target, info) or (None, None, info).
+
+        Normal days: next key level only (ASIA/PD/PW), extended
+        levels never become nearest.  Trend+bias aligned: furthest
+        mapped level (key + extended) clearing the RR floor
+        within caps; nearest key level logged as breakeven point.
+        No key level at all: nearest extended level (blue-sky
+        mend) so NO_DOL only when the map is truly empty.
+        """
+        cfg = self.config
+        floor = cfg.min_planned_rr if sign > 0 \
+            else cfg.short_min_planned_rr
+        candidates = self.dol_candidates(
+            sign, entry,
+            include_extended=cfg.trend_extension_enabled)
+        key_levels = [(label, price) for label, price in candidates
+                      if label.startswith(_KEY_PREFIXES)]
+        extended = [(label, price) for label, price in candidates
+                    if label.startswith(_EXTENDED_PREFIXES)]
+        info = {"trend_target_extended": False,
+                "nearest_level": None, "day_type": None,
+                "daily_bias": None, "floor": floor,
+                "trend_aligned": False, "runner_levels": []}
+        if not key_levels and not extended:
+            return None, None, info
+        nearest = key_levels[0] if key_levels else extended[0]
+        info["nearest_level"] = {"label": nearest[0],
+                                 "price": nearest[1]}
+        aligned, day_label, bias = self._trend_aligned(sign, entry) \
+            if cfg.trend_extension_enabled else (False, None, None)
+        info["day_type"] = day_label
+        info["daily_bias"] = bias
+        info["trend_aligned"] = aligned
+        if aligned:
+            adr20 = self._daily_stats().get("adr20")
+            pool = sorted(key_levels + extended,
+                          key=lambda item: sign * item[1])
+            ladder = []
+            for label, price in pool:
+                if adr20 and sign * (price - entry) > \
+                        cfg.trend_runner_max_adr_fraction * adr20:
+                    continue
+                if any(abs(price - kept["price"]) <= 5.0
+                       for kept in ladder):
+                    continue
+                ladder.append({"label": label, "price": price})
+            info["runner_levels"] = ladder[
+                :cfg.trend_runner_max_extensions + 1]
+        if aligned and width:
+            pool = sorted(key_levels + extended,
+                          key=lambda item: sign * item[1])
+            chosen = select_trend_target(
+                pool, entry, width, sign, floor,
+                cfg.trend_target_max_rr,
+                self._daily_stats().get("adr20"),
+                cfg.trend_target_max_adr_fraction)
+            if chosen and sign * (chosen[1] - nearest[1]) > 0:
+                info["trend_target_extended"] = True
+                return chosen[0], chosen[1], info
+            if chosen:
+                return chosen[0], chosen[1], info
+        return nearest[0], nearest[1], info
 
     # -- shared helpers ----------------------------------------------
 
@@ -1975,14 +2146,16 @@ class _Engine:
         # the draw; internal = only EQ/HTF-gap/opening-gap/15M
         # swing (liquidity swept on the way, Brad's warning).
         external = [lv for lv in near
-                    if lv.get("kind") in ("SESSION", "PREV_DAY")
+                    if lv.get("kind") in ("SESSION", "PREV_DAY",
+                                          "EXTENDED", "ROUND")
                     or (lv.get("kind") == "SWING"
                         and lv.get("timeframe") in ("1H", "4H"))]
         external_labels = sorted(
             {lv["label"] for lv in external}
             | {label for label in cluster
                if label.startswith(("ASIA", "LONDON", "NY", "PD",
-                                    "PW", "RTH"))})
+                                    "PW", "RTH", "PM", "PQ",
+                                    "ATH", "ATL", "ROUND"))})
         return {
             "target_classification": (
                 "EXTERNAL" if external_labels else "INTERNAL"),
@@ -2570,6 +2743,27 @@ class _Engine:
         labels = self._labels(sign, origin, zone, sequence["sweep_index"],
                               cluster_labels, sweep_extreme,
                               sequence=sequence, entry=entry)
+        if sequence.get("trend_target_extended"):
+            labels = labels + ["TREND_TARGET_EXTENDED"]
+        trend_runner = None
+        if sequence.get("trend_aligned") and \
+                self.config.variant in ("V2.1-A", "V2.1-B", "V2.1-D", "V2.1-E"):
+            labels = labels + ["TREND_RUNNER"]
+            # Cap at trading-day end: next 09:00 Brisbane.
+            local_trigger = trigger_close.astimezone(BRISBANE)
+            cap = datetime.combine(
+                local_trigger.date(), dtime(9, 0), tzinfo=BRISBANE)
+            if cap <= local_trigger:
+                cap += timedelta(days=1)
+            trend_runner = {
+                "enabled": True,
+                "levels": sequence.get("runner_levels") or [],
+                "cap_time": cap.isoformat(),
+                "max_extensions":
+                    self.config.trend_runner_max_extensions,
+                "trail_buffer_points":
+                    self.config.trend_runner_trail_buffer_points,
+            }
         if ny_a_plus:
             labels = labels + ["NY_A_PLUS"]
         # Bias compass (Andy 17 Dec 18:48): counter-bias Andy-variant
@@ -2623,8 +2817,19 @@ class _Engine:
             "opened_at": trigger_close.isoformat(),
             "labels": labels,
             "be_mode": self.config.be_mode,
-            "be_external_level": self._be_external_level(
-                sign, entry, target),
+            # Trend extension: nearest key level is B2's BE
+            # trigger (Andy 18 Dec); B partial/BE +2R unchanged,
+            # A/D/E full to extended target.
+            "be_external_level": (
+                sequence.get("nearest_level")
+                if sequence.get("trend_target_extended")
+                and self.config.be_mode == "EXTERNAL_LEVEL"
+                and sequence.get("nearest_level")
+                else self._be_external_level(sign, entry, target)),
+            "trend_target_extended": bool(
+                sequence.get("trend_target_extended")),
+            "nearest_level": sequence.get("nearest_level"),
+            "trend_runner": trend_runner,
             "partial_fraction": self.config.partial_fraction,
             "partial_r": self.config.partial_r
             if self.config.partial_fraction else None,
@@ -2731,24 +2936,23 @@ class _Engine:
                     self._audit("STOP_TOO_WIDE", sign, origin, sweep,
                                 detail=f"width {width:.1f}pts")
                     continue
-                # Target = NEXT key level only (Asia/PD/PW H/L),
-                # never through it to further levels (Andy 14 Dec).
-                key_levels = [
-                    (label, price)
-                    for label, price in self.dol_candidates(sign, entry)
-                    if label.startswith(("ASIA", "PD", "PW"))]
-                if not key_levels:
+                # Target = NEXT key level only (Andy 14 Dec);
+                # trend+bias aligned days may extend past it to
+                # furthest mapped level clearing 1:2 within caps
+                # (Andy 18 Dec extended levels).
+                dol_label, target, target_info = self._select_target(
+                    sign, entry, width)
+                if target is None:
                     self._audit("NO_DOL", sign, origin, sweep)
                     continue
-                dol_label, target = key_levels[0]
                 cluster = [dol_label]
                 planned_rr = abs(target - entry) / width
-                floor = cfg.min_planned_rr if sign > 0 \
-                    else cfg.short_min_planned_rr
+                floor = target_info["floor"]
                 if planned_rr < floor:
                     self._audit(
                         "RR_FLOOR" if sign > 0 else "SHORT_RR_BAR",
-                        sign, origin, sweep, planned_rr=planned_rr)
+                        sign, origin, sweep, planned_rr=planned_rr,
+                        entry=entry, stop=stop, target=target)
                     continue
                 origin_zone = self.zone_entry(
                     sign, origin["price"], sweep["_start"])
@@ -2775,6 +2979,13 @@ class _Engine:
                         "_close_time"].isoformat(),
                     "dol_label": dol_label,
                     "dol_cluster": cluster,
+                    "trend_target_extended":
+                        target_info["trend_target_extended"],
+                    "nearest_level": target_info["nearest_level"],
+                    "day_type": target_info["day_type"],
+                    "daily_bias": target_info["daily_bias"],
+                    "trend_aligned": target_info["trend_aligned"],
+                    "runner_levels": target_info["runner_levels"],
                     "trigger_time": entry_candle["_close_time"].isoformat(),
                 }
                 plan = self._finish_plan(
@@ -2933,17 +3144,14 @@ class _Engine:
                     if width < cfg.stop_floor_points:
                         stop = entry - sign * cfg.stop_floor_points
                         width = cfg.stop_floor_points
-                    key_levels = [
-                        (label, price)
-                        for label, price in self.dol_candidates(sign, entry)
-                        if label.startswith(("ASIA", "PD", "PW"))]
-                    if not key_levels:
+                    dol_label, target, target_info = \
+                        self._select_target(sign, entry, width)
+                    if target is None:
                         self._audit("NO_DOL", sign, origin, sweep,
                                     entry=entry, stop=stop,
                                     trigger_time=candle[
                                         "_close_time"].isoformat())
                         continue
-                    dol_label, target = key_levels[0]
                     planned_rr = abs(target - entry) / width if width else None
                     if width > cfg.stop_cap_points:
                         self._audit(
@@ -2953,8 +3161,7 @@ class _Engine:
                             stop=stop, target=target,
                             trigger_time=candle["_close_time"].isoformat())
                         continue
-                    floor = cfg.min_planned_rr if sign > 0 \
-                        else cfg.short_min_planned_rr
+                    floor = target_info["floor"]
                     if planned_rr is None or planned_rr < floor:
                         self._audit(
                             "RR_FLOOR" if sign > 0 else "SHORT_RR_BAR",
@@ -3032,6 +3239,13 @@ class _Engine:
                             "_close_time"].isoformat(),
                         "dol_label": dol_label,
                         "dol_cluster": [dol_label],
+                        "trend_target_extended":
+                            target_info["trend_target_extended"],
+                        "nearest_level": target_info["nearest_level"],
+                        "day_type": target_info["day_type"],
+                        "daily_bias": target_info["daily_bias"],
+                        "trend_aligned": target_info["trend_aligned"],
+                        "runner_levels": target_info["runner_levels"],
                         "trigger_time": candle["_close_time"].isoformat(),
                         "continuation": continuation,
                     }

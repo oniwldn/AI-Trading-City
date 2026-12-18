@@ -54,6 +54,8 @@ KNOWN_LABELS = (
     "BIAS_AGREE",
     "BIAS_AGAINST",
     "BIAS_COUNTER_STRONG",  # bias compass (Andy 17 Dec 18:48)
+    "TREND_TARGET_EXTENDED",  # extended levels (Andy 18 Dec)
+    "TREND_RUNNER",
     # H14/H15 (13 Dec 2026, pre-first-session; logging only).
     "PD_EQ_ALIGNED",
     "PD_EQ_AGAINST",
@@ -252,12 +254,15 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
     partial_fraction = signal.get("partial_fraction") or 0.0
     partial_r = signal.get("partial_r")
     be_after_r = signal.get("be_after_r")
+    _runner_pre = signal.get("trend_runner") or {}
+    _runner_on = bool(_runner_pre.get("enabled")) and \
+        signal.get("variant") in ("V2.1-A", "V2.1-B", "V2.1-D", "V2.1-E")
     partial_price = (
         entry + sign * partial_r * risk
-        if partial_fraction and partial_r else None)
+        if partial_fraction and partial_r and not _runner_on else None)
     be_price = (
         entry + sign * be_after_r * risk
-        if partial_fraction and be_after_r else None)
+        if partial_fraction and be_after_r and not _runner_on else None)
 
     mfe_r = mae_r = 0.0
     mae_at = None  # post-entry retest depth (Andy 14 Dec: logged, not gated)
@@ -269,6 +274,52 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
     be_external_taken = False
     partial_exit_price = None
     active_stop = stop
+    # Trend runner (Andy 18 Dec 10:34): A/D/E trend-aligned only
+    # (engine stamps trend_runner; B/B2/C never carry it).  As
+    # each level is reached, target extends to the next mapped
+    # level and the stop trails: breakeven first, then locks the
+    # prior level.  Cap: trading-day end (cap_time), max
+    # extensions, ladder exhausted -> TARGET_HIT at final level.
+    runner = signal.get("trend_runner") or {}
+    runner_enabled = bool(runner.get("enabled")) and \
+        signal.get("variant") in ("V2.1-A", "V2.1-B", "V2.1-D", "V2.1-E")
+    runner_levels = []
+    if runner_enabled:
+        for lv in runner.get("levels") or []:
+            price = lv.get("price") if isinstance(lv, dict) else lv
+            label = lv.get("label") if isinstance(lv, dict) else None
+            if price is not None and sign * (price - entry) > 0:
+                runner_levels.append({"label": label, "price": price})
+        runner_levels.sort(key=lambda lv: sign * lv["price"])
+    runner_cap = None
+    if runner_enabled and runner.get("cap_time"):
+        try:
+            runner_cap = datetime.fromisoformat(
+                str(runner["cap_time"]).replace("Z", "+00:00"))
+        except ValueError:
+            runner_cap = None
+    runner_max_ext = runner.get("max_extensions") or 6
+    # Runner starts aiming at the NEAREST level and extends
+    # level by level (Andy 18 Dec), even when the entry gate
+    # used the extended trend target for planned RR.
+    active_target = target
+    if runner_enabled:
+        nearest = signal.get("nearest_level") or {}
+        nearest_price = nearest.get("price") \
+            if isinstance(nearest, dict) else nearest
+        if nearest_price is not None and \
+                sign * (nearest_price - entry) > 0 and \
+                sign * (target - nearest_price) > 0:
+            active_target = nearest_price
+    runner_events = []
+    runner_extensions = 0
+    levels_reached = []  # prices, in reach order
+    trail_buffer = runner.get("trail_buffer_points")
+    trail_buffer = 10.0 if trail_buffer is None else trail_buffer
+    candle_history = []  # closed 5M mids, for FVG/displacement
+    runner_remaining = 1.0
+    runner_partials = []  # {fraction, price, at, level}
+    runner_realised_r = 0.0  # fraction-weighted
 
     for candle in candles_5m or []:
         start = candle_start(candle)
@@ -281,7 +332,7 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
             fav = (high - entry) / risk
             adv = (entry - low) / risk
             stop_hit = open_ <= active_stop or low <= active_stop
-            target_hit = open_ >= target or high >= target
+            target_hit = open_ >= active_target or high >= active_target
             dol_hit = dol_price is not None and high >= dol_price
             partial_hit = partial_price is not None and (
                 open_ >= partial_price or high >= partial_price)
@@ -297,7 +348,7 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
             fav = (entry - low) / risk
             adv = (high - entry) / risk
             stop_hit = open_ >= active_stop or high >= active_stop
-            target_hit = open_ <= target or low <= target
+            target_hit = open_ <= active_target or low <= active_target
             dol_hit = dol_price is not None and low <= dol_price
             partial_hit = partial_price is not None and (
                 open_ <= partial_price or low <= partial_price)
@@ -314,11 +365,18 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                 mae_at = start
 
         if exit_price is None:
-            if stop_hit:  # stop-first, gap fills at open
+            if runner_enabled and runner_cap is not None \
+                    and start is not None and start >= runner_cap:
+                # Trading-day cap: out at candle open, runner done.
+                exit_price = open_
+                close_reason = "TREND_RUNNER_DAY_END"
+                closed_at = start
+            elif stop_hit:  # stop-first, gap fills at open
                 gap = (direction == "LONG" and open_ <= active_stop) or \
                     (direction == "SHORT" and open_ >= active_stop)
                 exit_price = open_ if gap else active_stop
-                close_reason = ("BE_STOP_HIT" if partial_taken
+                close_reason = ("TRAILED_STOP_HIT" if runner_extensions
+                                else "BE_STOP_HIT" if partial_taken
                                 or be_external_taken else "STOP_HIT")
                 closed_at = start
             else:
@@ -334,11 +392,115 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                     be_external_taken = True
                     active_stop = entry  # B2: BE at external level
                 if target_hit:
-                    gap = (direction == "LONG" and open_ >= target) or \
-                        (direction == "SHORT" and open_ <= target)
-                    exit_price = open_ if gap else target
-                    close_reason = "TARGET_HIT"
-                    closed_at = start
+                    reached = active_target
+                    if runner_enabled:
+                        # Partial at each level: 50% first, then
+                        # 25% of remaining (Andy 18 Dec 10:36).
+                        frac = 0.50 * runner_remaining \
+                            if not runner_partials \
+                            else 0.25 * runner_remaining
+                        gap_p = (direction == "LONG"
+                                 and open_ >= reached) or \
+                            (direction == "SHORT"
+                             and open_ <= reached)
+                        partial_price_hit = open_ if gap_p else reached
+                        runner_remaining -= frac
+                        runner_realised_r += frac * sign * \
+                            (partial_price_hit - entry) / risk
+                        runner_partials.append({
+                            "fraction": frac,
+                            "price": partial_price_hit,
+                            "level": reached,
+                            "at": start.isoformat() if start else None,
+                        })
+                        runner_events.append({
+                            "type": "PARTIAL_TAKEN",
+                            "fraction": frac,
+                            "remaining": runner_remaining,
+                            "price": partial_price_hit,
+                            "level": reached,
+                            "at": start.isoformat() if start else None,
+                        })
+                    next_levels = [
+                        lv for lv in runner_levels
+                        if sign * (lv["price"] - reached) > 0] \
+                        if runner_enabled else []
+                    if next_levels and \
+                            runner_extensions < runner_max_ext:
+                        # Extend to next level; trail stop BE
+                        # first, then lock prior reached level.
+                        levels_reached.append(reached)
+                        new_target = next_levels[0]
+                        runner_extensions += 1
+                        runner_events.append({
+                            "type": "TARGET_EXTENDED",
+                            "at": start.isoformat() if start else None,
+                            "reached_level": reached,
+                            "new_target": new_target["price"],
+                            "new_target_label": new_target["label"],
+                            "extension": runner_extensions,
+                        })
+                        active_target = new_target["price"]
+                        trailed = entry if runner_extensions == 1 \
+                            else levels_reached[-2]
+                        if sign * (trailed - active_stop) > 0:
+                            active_stop = trailed
+                            runner_events.append({
+                                "type": "STOP_TRAILED",
+                                "reason": "BREAKEVEN"
+                                if runner_extensions == 1
+                                else "PRIOR_LEVEL",
+                                "at": start.isoformat()
+                                if start else None,
+                                "new_stop": active_stop,
+                                "extension": runner_extensions,
+                            })
+                    else:
+                        gap = (direction == "LONG"
+                               and open_ >= active_target) or \
+                            (direction == "SHORT"
+                             and open_ <= active_target)
+                        exit_price = open_ if gap else active_target
+                        close_reason = "TARGET_HIT"
+                        closed_at = start
+
+        # FVG / displacement trailing (Andy 18 Dec 10:35): after
+        # this candle closes, inch the stop behind the latest
+        # aligned FVG far edge / strong displacement extreme,
+        # minus buffer so a pullback into the FVG survives.
+        # Ratchet favourable only, and only once the anchor
+        # locks at least breakeven.  Applies from next candle.
+        candle_history.append(candle)
+        if runner_enabled and exit_price is None \
+                and opened_dt is not None and start is not None \
+                and start >= opened_dt and len(candle_history) >= 3:
+            anchors = []
+            c1, _c2, c3 = candle_history[-3:]
+            if sign > 0 and c3["low"] > c1["high"]:
+                anchors.append(("FVG", c1["high"] - trail_buffer))
+            if sign < 0 and c3["high"] < c1["low"]:
+                anchors.append(("FVG", c1["low"] + trail_buffer))
+            body = sign * (candle["close"] - candle["open"])
+            rng = candle["high"] - candle["low"]
+            prior_bodies = [
+                abs(c["close"] - c["open"])
+                for c in candle_history[-11:-1]]
+            if body > 0 and rng > 0 and body / rng >= 0.50 \
+                    and prior_bodies and body >= 1.20 * (
+                        sum(prior_bodies) / len(prior_bodies)):
+                extreme = candle["low"] if sign > 0 else candle["high"]
+                anchors.append(
+                    ("DISPLACEMENT", extreme - sign * trail_buffer))
+            for reason, anchor in anchors:
+                if sign * (anchor - entry) >= 0 and \
+                        sign * (anchor - active_stop) > 0:
+                    active_stop = anchor
+                    runner_events.append({
+                        "type": "STOP_TRAILED", "reason": reason,
+                        "at": start.isoformat(),
+                        "new_stop": active_stop,
+                        "extension": runner_extensions,
+                    })
 
         if not measurement_done:
             # Measurement uses the original stop, stop-first.
@@ -358,7 +520,10 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
     if exit_price is None:
         return None
     runner_r = sign * (exit_price - entry) / risk
-    if partial_taken:
+    if runner_enabled and runner_partials:
+        gross_r = runner_realised_r + runner_remaining * runner_r
+        partial_gross_r = None
+    elif partial_taken:
         partial_gross_r = sign * (partial_exit_price - entry) / risk
         gross_r = partial_fraction * partial_gross_r \
             + (1 - partial_fraction) * runner_r
@@ -397,6 +562,14 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
             abs(dol_price - entry) / risk if dol_price is not None else None
         ),
         "measurement_complete": measurement_done,
+        "trend_runner": runner_enabled,
+        "runner_extensions": runner_extensions,
+        "runner_events": runner_events,
+        "final_target": active_target,
+        "final_stop": active_stop,
+        "runner_partials": runner_partials,
+        "runner_remaining_fraction": runner_remaining
+        if runner_enabled else None,
     }
 
 

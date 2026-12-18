@@ -10,7 +10,10 @@ Levels marked, with priority (lower = stronger DOL candidate):
      most-recent completed) and PDH/PDL (+ previous-day equilibrium
      as context).  Andy's charts: 7/9 targets are Asia High/PDH.
   2  Untapped 4H/1H swing highs/lows, equal highs/lows (EQH/EQL),
-     PWH/PWL.
+     PWH/PWL, PMH/PML, PQH/PQL, all-time high/low (available
+     daily history), round numbers every 500 (Andy 18 Dec 2026
+     extended levels; extension targets/stacked/origins, never
+     the normal-day nearest target).
   3  Unfilled 4H/1H FVG edges.
   NWOG/NDOG opening-gap edges (13 Dec video blend) are marked as
   context/confluence only — never DOL targets unless Andy approves.
@@ -177,6 +180,81 @@ def _previous_day_levels(daily, now):
             "PWL", "PREV_DAY", "LOW",
             min(r["low"] for r in prior_week), 2,
             "Previous week (Brisbane)"))
+    return [lv for lv in levels if lv]
+
+
+def _extended_levels(daily, now, price):
+    """PMH/PML, PQH/PQL, ATH/ATL, round numbers (Andy 18 Dec).
+
+    Prior completed month/quarter from Brisbane-dated daily
+    candles; all-time from available daily history before today
+    (feed depth ~300 daily candles, so 'available history', not
+    literal all-time).  Untapped judged on later daily candles.
+    Round numbers every 500 within 3000pts of price; side is
+    HIGH above price / LOW below (liquidity magnet either way).
+    """
+    today = now.astimezone(BRISBANE).date()
+    dated = sorted(
+        ((row["_start"].astimezone(BRISBANE).date(), row)
+         for row in daily if row.get("_start") is not None),
+        key=lambda item: item[0])
+    prior = [(day, row) for day, row in dated if day < today]
+    levels = []
+    if prior:
+        def period_levels(label, rows, source):
+            if not rows:
+                return
+            high = max(r["high"] for _, r in rows)
+            low = min(r["low"] for _, r in rows)
+            last_day = rows[-1][0]
+            after = [r for day, r in prior if day > last_day]
+            levels.append(_level(
+                f"{label}H", "EXTENDED", "HIGH", high, 2, source,
+                untapped=not any(r["high"] > high for r in after)))
+            levels.append(_level(
+                f"{label}L", "EXTENDED", "LOW", low, 2, source,
+                untapped=not any(r["low"] < low for r in after)))
+        month_start = today.replace(day=1)
+        prev_month_end = month_start - timedelta(days=1)
+        prev_month_start = prev_month_end.replace(day=1)
+        period_levels(
+            "PM",
+            [(d, r) for d, r in prior
+             if prev_month_start <= d <= prev_month_end],
+            f"Previous month {prev_month_start:%Y-%m} (Brisbane)")
+        quarter = (today.month - 1) // 3
+        q_start_month = quarter * 3 + 1
+        q_start = today.replace(month=q_start_month, day=1)
+        prev_q_end = q_start - timedelta(days=1)
+        prev_q_start_month = ((prev_q_end.month - 1) // 3) * 3 + 1
+        prev_q_start = prev_q_end.replace(
+            month=prev_q_start_month, day=1)
+        period_levels(
+            "PQ",
+            [(d, r) for d, r in prior
+             if prev_q_start <= d <= prev_q_end],
+            f"Previous quarter from {prev_q_start.isoformat()} (Brisbane)")
+        ath = max(r["high"] for _, r in prior)
+        atl = min(r["low"] for _, r in prior)
+        levels.append(_level(
+            "ATH", "EXTENDED", "HIGH", ath, 2,
+            f"All-time high, available daily history "
+            f"({prior[0][0].isoformat()}..{prior[-1][0].isoformat()})"))
+        levels.append(_level(
+            "ATL", "EXTENDED", "LOW", atl, 2,
+            f"All-time low, available daily history "
+            f"({prior[0][0].isoformat()}..{prior[-1][0].isoformat()})"))
+    if price is not None:
+        base = int(price // 500) * 500
+        for offset in range(-3000, 3500, 500):
+            level_price = float(base + offset)
+            if level_price <= 0 or abs(level_price - price) < 1.0:
+                continue
+            levels.append(_level(
+                f"ROUND {level_price:,.0f}", "ROUND",
+                "HIGH" if level_price > price else "LOW",
+                level_price, 2,
+                "Round number (500s), Andy 18 Dec 2026"))
     return [lv for lv in levels if lv]
 
 
@@ -365,6 +443,7 @@ def build_dol_map(snapshot, now=None, config=DEFAULT_R8V2_CONFIG):
     levels = []
     levels.extend(_session_levels(candles_5m, evaluated_at))
     levels.extend(_previous_day_levels(daily, evaluated_at))
+    levels.extend(_extended_levels(daily, evaluated_at, price))
     levels.extend(_swing_levels("4H", four_hour, config))
     levels.extend(_swing_levels("1H", one_hour, config))
     levels.extend(_htf_fvg_levels("4H", four_hour, config))

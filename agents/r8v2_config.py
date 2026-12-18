@@ -75,7 +75,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target"
 
 
 @dataclass(frozen=True)
@@ -223,6 +223,42 @@ class R8V2Config:
     # variants A/B/B2/D; comparator C stays pure R8, unchanged.
     counter_bias_min_rr: float = 3.0
     counter_bias_min_stacked: int = 3
+
+    # --- Extended levels + trend-day target extension ---
+    # Andy 18 Dec 2026 10:33 (voice), per stale-levels design:
+    # PMH/PML, PQH/PQL, ATH/ATL (available history) and round
+    # numbers (500s) join the map as origins/stacked/extension
+    # targets.  Normal days: next key level only, unchanged
+    # (extended levels never become the nearest target).  Only
+    # when day-type TREND_UP/DOWN aligns with entry AND the
+    # daily-bias classifier agrees may A/B/B2/D/E aim past the
+    # nearest level to the furthest mapped level clearing
+    # RR>=floor, capped at trend_target_max_rr and one ADR20
+    # of travel; nearest level is B2's breakeven trigger.
+    # Comparator C unchanged.
+    trend_extension_enabled: bool = True  # kill switch / A-B replay
+    trend_target_max_rr: float = 4.0
+    trend_target_max_adr_fraction: float = 1.0
+    # Trend runner (Andy 18 Dec 10:34/10:36): A/B/D/E trend-aligned
+    # entries take partials at each level reached — 50% of the
+    # position at the first level, then 25% of the REMAINING
+    # position at each next level, runner remainder keeps going
+    # (B's fixed +2R partial is superseded by level partials on
+    # trend-runner trades; B2 BE-only and C unchanged).  R is
+    # fraction-weighted across partials + final exit.
+    # entries keep aiming at the next level above/below as each
+    # level is reached; stop trails breakeven first, then locks
+    # the prior level.  B partials as-is, B2 BE as-is, C none.
+    # Cap: trading-day end (09:00 Brisbane), max extensions,
+    # ladder within 2x ADR20 of entry.
+    trend_runner_max_extensions: int = 6
+    trend_runner_max_adr_fraction: float = 2.0
+    # FVG/displacement trailing (Andy 18 Dec 10:35): stop also
+    # inches behind latest aligned 5M FVG far edge / strong
+    # displacement candle extreme, buffer so a pullback INTO
+    # the FVG does not stop the runner out.  FVG = trailing
+    # support context only, never a target.  Ratchet only.
+    trend_runner_trail_buffer_points: float = 10.0
 
 
 DEFAULT_R8V2_CONFIG = R8V2Config()
