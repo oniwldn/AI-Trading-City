@@ -290,6 +290,7 @@ class ShadowEvaluator:
             else None)
         self.backoff_seconds = 0
         self._last_price = None
+        self._price_history = []
         self._tick_was_open = False
         # Live-tick publisher (Andy, 17 Dec): once a minute while a
         # shadow trade is open, so the dashboard banner/tower update
@@ -343,6 +344,16 @@ class ShadowEvaluator:
                     "utc_time": price.get("utc_time"),
                     "source": snapshot.get("source"),
                 }
+            # Recent M1 closes for the phone-lite chart (Andy,
+            # 18 Dec): last ~3h from the snapshot already fetched.
+            m1 = snapshot.get("1M") or []
+            history = [
+                [c["raw_timestamp"], round(c["bid_close"], 2)]
+                for c in m1[-180:]
+                if isinstance(c.get("raw_timestamp"), (int, float))
+                and isinstance(c.get("bid_close"), (int, float))]
+            if history:
+                self._price_history = history
 
             # Resolve open shadow signals for this tower first.
             candles_5m = snapshot.get("5M") or []
@@ -432,7 +443,9 @@ class ShadowEvaluator:
                 self.summary_publisher.maybe_publish(
                     poll_status="OK", now=now,
                     live_price=self._last_price)
-            self._publish_tick(now=now, fetch_price=False)
+            # Every poll, open or flat, so the phone-lite chart
+            # never shows a stale line (Andy, 18 Dec).
+            self._publish_tick(now=now, fetch_price=False, force=True)
         except Exception:
             pass  # publishing must never disturb polling/logging
         return {
@@ -443,27 +456,33 @@ class ShadowEvaluator:
             "failures": failures,
         }
 
-    def _publish_tick(self, now=None, fetch_price=True):
+    def _publish_tick(self, now=None, fetch_price=True, force=False):
         """Publish data/live_tick.json while a trade is open.
 
         Also publishes one final flat tick after a trade closes so
-        the dashboard never shows a stale open trade.  Never raises;
-        display freshness must not disturb polling/logging.
+        the dashboard never shows a stale open trade, and (force,
+        from each poll) a flat tick carrying recent M1 closes so
+        the phone-lite chart stays current.  Never raises; display
+        freshness must not disturb polling/logging.
         """
         if self.tick_publisher is None:
             return False
         try:
             now = now or self.now_fn()
             is_open = bool(shadow_journal.open_signals(self.log_path))
-            if not is_open and not self._tick_was_open:
+            if not is_open and not self._tick_was_open and not force:
                 return False
             price = self._last_price
             if fetch_price and is_open:
-                from execution.shadow_feed import get_latest_price
-                price = get_latest_price()
+                from execution.shadow_feed import (
+                    get_latest_price_and_history)
+                price, history = get_latest_price_and_history()
                 self._last_price = price
+                if history:
+                    self._price_history = history
             tick = build_live_tick(
-                self.log_path, live_price=price, now=now)
+                self.log_path, live_price=price, now=now,
+                price_history=self._price_history)
             ok, _detail = self.tick_publisher(tick)
             self._tick_was_open = is_open
             return ok

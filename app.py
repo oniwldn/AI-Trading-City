@@ -1501,7 +1501,9 @@ def render_lite():
 .lt-fill.up{background:rgba(46,204,113,.55)}
 .lt-entry-tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:#ffd9a0}
 .lt-marker{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #7a4a22;transform:translate(-50%,-50%);transition:left .6s ease}
-.lt-bar-labels{display:flex;justify-content:space-between;font-size:11px;letter-spacing:1px;color:#a68a6d}</style>
+.lt-bar-labels{display:flex;justify-content:space-between;font-size:11px;letter-spacing:1px;color:#a68a6d}
+.lt-chart{width:100%;height:130px;display:block;margin:8px 0 2px;background:rgba(0,0,0,.35);border:1px solid rgba(190,120,70,.35);border-radius:8px}
+.lt-chart-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;letter-spacing:1px;color:#a68a6d}</style>
 <div id="lite-banner" style="font-family:system-ui,sans-serif;width:100%;
  max-width:100%;overflow-wrap:break-word;word-break:break-word;
  background:linear-gradient(180deg,#1a0f06,#0d0b0a);border:1px solid #7a4a22;
@@ -1510,6 +1512,53 @@ def render_lite():
 <script>
 const TICK="https://raw.githubusercontent.com/oniwldn/AI-Trading-City/master/data/live_tick.json";
 const fmt=(v,d=1)=>(v==null||isNaN(v))?"—":Number(v).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
+// Lightweight live chart (Andy, 18 Dec): plain SVG line from the
+// published M1 closes, entry/stop/target lines per open trade,
+// redrawn on each 20s tick. No charting library.
+function chart(hist,open,bid){
+ const pts=hist.filter(p=>Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1]))
+               .map(p=>[Number(p[0]),Number(p[1])]);
+ if(bid!=null&&isFinite(bid)){
+  const nowS=Date.now()/1000;
+  if(!pts.length||nowS>pts[pts.length-1][0])pts.push([nowS,Number(bid)]);
+  else pts[pts.length-1][1]=Number(bid);
+ }
+ if(pts.length<2)return "";
+ const levels=[];const seen=new Set();
+ for(const s of open){
+  for(const [kind,val,col] of [["ENTRY",s.entry,"#ffd9a0"],
+      ["STOP",s.stop,"#ff7b72"],["TARGET",s.target??s.dol_price,"#7ee787"]]){
+   if(val==null||!isFinite(val))continue;
+   const key=kind+":"+Number(val).toFixed(1);
+   if(seen.has(key))continue;seen.add(key);
+   levels.push({kind,val:Number(val),col});
+  }
+ }
+ let lo=Math.min(...pts.map(p=>p[1])),hi=Math.max(...pts.map(p=>p[1]));
+ for(const l of levels){lo=Math.min(lo,l.val);hi=Math.max(hi,l.val);}
+ const pad=Math.max((hi-lo)*0.08,1);lo-=pad;hi+=pad;
+ const t0=pts[0][0],t1=Math.max(pts[pts.length-1][0],t0+60);
+ const X=t=>((t-t0)/(t1-t0)*100).toFixed(2);
+ const Y=v=>((hi-v)/(hi-lo)*100).toFixed(2);
+ const line=pts.map((p,i)=>(i?"L":"M")+X(p[0])+" "+Y(p[1])).join(" ");
+ const up=pts[pts.length-1][1]>=pts[0][1];
+ let svg='<svg class="lt-chart" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="US100 live chart">';
+ for(const l of levels){
+  svg+='<line x1="0" x2="100" y1="'+Y(l.val)+'" y2="'+Y(l.val)+'" stroke="'+l.col+
+       '" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke" opacity="0.85"/>';
+ }
+ svg+='<path d="'+line+'" fill="none" stroke="'+(up?"#7ee787":"#ff7b72")+
+      '" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>';
+ const last=pts[pts.length-1];
+ svg+='<circle cx="'+X(last[0])+'" cy="'+Y(last[1])+'" r="1.6" fill="#fff" vector-effect="non-scaling-stroke"/></svg>';
+ const mins=Math.round((t1-t0)/60);
+ let legend='<div class="lt-chart-legend"><span>US100 · last '+mins+'m</span>'+
+   '<span>HI '+fmt(hi-pad)+'</span><span>LO '+fmt(lo+pad)+'</span>';
+ for(const l of levels){
+  legend+='<span style="color:'+l.col+'">'+l.kind+' '+fmt(l.val)+'</span>';
+ }
+ return svg+legend+"</div>";
+}
 async function tick(){
  try{
   const r=await fetch(TICK+"?t="+Date.now(),{cache:"no-store"});
@@ -1517,6 +1566,7 @@ async function tick(){
   const lp=d.live_price||{}; const bid=(typeof lp==="object")?(lp.bid??lp.price):lp;
   const open=d.open_signals||[];
   let h="<b>US100 "+fmt(bid)+"</b> · live banner · shadow only";
+  h+=chart(d.price_history||[],open,bid);
   if(!open.length){h+="<br>No open shadow trade — city watching.";}
   for(const s of open){
    const dir=(s.direction||"").toUpperCase();
@@ -1555,7 +1605,7 @@ function resize(){
 window.addEventListener("resize",resize);
 tick(); setInterval(tick,20000);
 </script>
-""", height=110 + 96 * max(1, len(summary.get("open_signals") or [])),
+""", height=260 + 96 * max(1, len(summary.get("open_signals") or [])),
         scrolling=False)
 
     open_signals = summary.get("open_signals") or []

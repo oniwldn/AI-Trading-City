@@ -141,6 +141,32 @@ def get_nasdaq_snapshot():
     return snapshot
 
 
+def get_latest_price_and_history(count=180, instrument="NAS100_USD"):
+    """Latest bid/ask plus recent M1 bid closes for the lite chart.
+
+    One helper call serves both the once-a-minute live tick price
+    and the phone-lite line chart history (Andy, 18 Dec 2026).
+    Returns (price_dict, [[epoch_seconds, bid_close], ...]).
+    """
+    rows = _fetch_candles("M1", count, instrument=instrument)
+    parsed = [normalise_candle(row) for row in rows]
+    parsed.sort(key=lambda c: c["raw_timestamp"])
+    if not parsed:
+        raise RuntimeError("no usable M1 candles for latest price")
+    last = parsed[-1]
+    price = {
+        "bid": last["bid_close"],
+        "ask": last["ask_close"],
+        "spread": last["ask_close"] - last["bid_close"],
+        "utc_time": last["utc_time"],
+        "raw_timestamp": last["raw_timestamp"],
+        "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
+    }
+    history = [[c["raw_timestamp"], round(c["bid_close"], 2)]
+               for c in parsed]
+    return price, history
+
+
 def get_latest_price(instrument="NAS100_USD"):
     """Latest bid/ask from the in-progress 1M candle (lightweight).
 

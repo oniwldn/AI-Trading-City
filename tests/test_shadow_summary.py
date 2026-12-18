@@ -147,6 +147,20 @@ class LiveTickTests(unittest.TestCase):
             self.assertEqual(
                 tick["last_closed_signal"]["outcome_r"], -1.05)
 
+    def test_live_tick_carries_clean_price_history(self):
+        from execution.shadow_summary import build_live_tick
+        with tempfile.TemporaryDirectory() as tmp:
+            log = Path(tmp) / "shadow.jsonl"
+            log.write_text("")
+            history = [[300, 27200.123], [60, 27190.0],
+                        ["bad", 1], [120, None], [180, 27195.5]]
+            tick = build_live_tick(log, price_history=history)
+            self.assertEqual(
+                tick["price_history"],
+                [[60, 27190.0], [180, 27195.5], [300, 27200.12]])
+            self.assertEqual(
+                build_live_tick(log)["price_history"], [])
+
     def test_summary_carries_live_price(self):
         with tempfile.TemporaryDirectory() as tmp:
             log = Path(tmp) / "shadow.jsonl"

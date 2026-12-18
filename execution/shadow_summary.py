@@ -264,8 +264,23 @@ def publish_summary(summary, helper_runner=None):
         helper_runner=helper_runner)
 
 
+def _clean_price_history(price_history, cap=240):
+    """[[epoch, close], ...] sanitised for the lite chart."""
+    rows = []
+    for row in price_history or []:
+        try:
+            ts, close = row[0], row[1]
+        except (TypeError, IndexError):
+            continue
+        if isinstance(ts, (int, float)) and \
+                isinstance(close, (int, float)):
+            rows.append([int(ts), round(float(close), 2)])
+    rows.sort(key=lambda r: r[0])
+    return rows[-cap:]
+
+
 def build_live_tick(log_path=shadow_journal.DEFAULT_SHADOW_LOG,
-                    live_price=None, now=None):
+                    live_price=None, now=None, price_history=None):
     """Small live-tick payload the scene JS polls (Andy, 17 Dec).
 
     Published about once a minute while a shadow trade is open so
@@ -294,6 +309,7 @@ def build_live_tick(log_path=shadow_journal.DEFAULT_SHADOW_LOG,
         "schema_version": 1,
         "generated_at": now.isoformat(),
         "live_price": live_price,
+        "price_history": _clean_price_history(price_history),
         "open_signals": open_rows,
         "last_closed_signal": last_closed,
     }
