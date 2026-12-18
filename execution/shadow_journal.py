@@ -56,6 +56,10 @@ KNOWN_LABELS = (
     "BIAS_COUNTER_STRONG",  # bias compass (Andy 17 Dec 18:48)
     "TREND_TARGET_EXTENDED",  # extended levels (Andy 18 Dec)
     "TREND_RUNNER",
+    "TWO_STAGE_ENTRY",  # two-stage Asia (Andy 18 Dec 11:47)
+    "ASIA_PROVISIONAL",
+    "NY_GAP_RETEST",  # overnight NY FVG retest (Andy 18 Dec 11:49)
+    "NY_GAP_REVERSAL",
     # H14/H15 (13 Dec 2026, pre-first-session; logging only).
     "PD_EQ_ALIGNED",
     "PD_EQ_AGAINST",
@@ -202,6 +206,70 @@ def open_signals(path=DEFAULT_SHADOW_LOG):
     ]
 
 
+def _two_stage_confirmed(history, sign, adr20, session_open):
+    """TREND+bias (or provisional P2) confirmation from 5M
+    candles since 09:00 Brisbane session open. Replica of the
+    engine classifier's day-type score (efficiency weighted,
+    range, close quartile, one-side VWAP, OR break; structure
+    proxied by higher-high/higher-low halves) + VWAP-side bias.
+    Returns (confirmed, detail)."""
+    rows=[c for c in history
+          if candle_start(c) is not None
+          and session_open is not None
+          and candle_start(c)>=session_open]
+    if len(rows)<4 or not adr20:
+        return False, {"bars":len(rows)}
+    open_=rows[0]["open"]; last=rows[-1]["close"]
+    hi=max(c["high"] for c in rows); lo=min(c["low"] for c in rows)
+    rng=hi-lo; net=last-open_
+    if sign*net<=0 or rng<=0:
+        return False, {"bars":len(rows),"net":net}
+    eff=abs(net)/rng
+    close_loc=(last-lo)/rng
+    # running session VWAP (typical price x tick volume)
+    num=den=0.0; above=0
+    for c in rows:
+        tp=(c["high"]+c["low"]+c["close"])/3.0
+        vol=c.get("tick_volume") or c.get("volume") or 1
+        num+=tp*vol; den+=vol
+        if c["close"]>num/den: above+=1
+    vwap=num/den if den else None
+    pct_above=above/len(rows)
+    one_side=pct_above if sign>0 else 1-pct_above
+    or_rows=[c for c in rows
+             if (candle_start(c)-session_open).total_seconds()<1800]
+    or_break=False
+    if or_rows:
+        or_break=(last>max(c["high"] for c in or_rows) if sign>0
+                  else last<min(c["low"] for c in or_rows))
+    half=len(rows)//2
+    structure=False
+    if half>=2:
+        a,b=rows[:half],rows[half:]
+        structure=(max(c["high"] for c in b)>max(c["high"] for c in a)
+                   and min(c["low"] for c in b)>min(c["low"] for c in a)) if sign>0 else \
+                  (min(c["low"] for c in b)<min(c["low"] for c in a)
+                   and max(c["high"] for c in b)<max(c["high"] for c in a))
+    criteria={
+        "efficiency_ge_0_5": eff>=0.50,
+        "range_ge_0_5_adr": rng>=0.50*adr20,
+        "close_outer_quartile": close_loc>=0.75 if sign>0 else close_loc<=0.25,
+        "one_side_vwap_ge_0_7": one_side>=0.70,
+        "structure_agrees": structure,
+        "or_breakout": or_break}
+    score=2*criteria["efficiency_ge_0_5"]+sum(
+        v for k,v in criteria.items() if k!="efficiency_ge_0_5")
+    bias_agrees=vwap is not None and sign*(last-vwap)>0
+    full=(len(rows)>=12 and score>=4 and abs(net)>=0.25*adr20
+          and bias_agrees)
+    p2=(score>=3 and abs(net)>=0.07*adr20 and eff>=0.35
+        and bias_agrees)
+    return bool(full or p2), {"bars":len(rows),"net":net,
+        "efficiency":eff,"score":score,"criteria":criteria,
+        "vwap":vwap,"bias_agrees":bias_agrees,
+        "full_gate":full,"provisional_p2":p2}
+
+
 def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
     """Resolve a shadow signal against closed 5M candles.
 
@@ -256,7 +324,9 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
     be_after_r = signal.get("be_after_r")
     _runner_pre = signal.get("trend_runner") or {}
     _runner_on = bool(_runner_pre.get("enabled")) and \
-        signal.get("variant") in ("V2.1-A", "V2.1-B", "V2.1-D", "V2.1-E")
+        (signal.get("variant") in ("V2.1-A", "V2.1-B", "V2.1-D", "V2.1-E")
+         or (signal.get("variant") == "V2.1-B2"
+             and _runner_pre.get("two_stage")))
     partial_price = (
         entry + sign * partial_r * risk
         if partial_fraction and partial_r and not _runner_on else None)
@@ -282,7 +352,9 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
     # extensions, ladder exhausted -> TARGET_HIT at final level.
     runner = signal.get("trend_runner") or {}
     runner_enabled = bool(runner.get("enabled")) and \
-        signal.get("variant") in ("V2.1-A", "V2.1-B", "V2.1-D", "V2.1-E")
+        (signal.get("variant") in ("V2.1-A", "V2.1-B", "V2.1-D", "V2.1-E")
+         or (signal.get("variant") == "V2.1-B2"
+             and runner.get("two_stage")))
     runner_levels = []
     if runner_enabled:
         for lv in runner.get("levels") or []:
@@ -317,12 +389,25 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
     trail_buffer = runner.get("trail_buffer_points")
     trail_buffer = 10.0 if trail_buffer is None else trail_buffer
     candle_history = []  # closed 5M mids, for FVG/displacement
+    confirm_history = []  # incl. pre-entry, for two-stage verdict
     runner_remaining = 1.0
     runner_partials = []  # {fraction, price, at, level}
     runner_realised_r = 0.0  # fraction-weighted
+    two_stage_on = bool(runner.get("two_stage")) and runner_enabled
+    two_stage_detail = runner.get("two_stage_detail") or {}
+    two_stage_session_open = None
+    if two_stage_on and two_stage_detail.get("session_open"):
+        try:
+            two_stage_session_open = datetime.fromisoformat(
+                str(two_stage_detail["session_open"]).replace("Z","+00:00"))
+        except ValueError:
+            two_stage_session_open = None
+    runner_upgraded = False
+    confirm_detail = None
 
     for candle in candles_5m or []:
         start = candle_start(candle)
+        confirm_history.append(candle)
         if opened_dt is not None and start is not None and start < opened_dt:
             continue
         if direction == "LONG":
@@ -376,7 +461,9 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                     (direction == "SHORT" and open_ >= active_stop)
                 exit_price = open_ if gap else active_stop
                 close_reason = ("TRAILED_STOP_HIT" if runner_extensions
-                                or active_stop != stop
+                                or (runner_enabled
+                                    and active_stop != stop
+                                    and not be_external_taken)
                                 else "BE_STOP_HIT" if partial_taken
                                 or be_external_taken else "STOP_HIT")
                 closed_at = start
@@ -422,10 +509,42 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                             "level": reached,
                             "at": start.isoformat() if start else None,
                         })
+                    if two_stage_on and not runner_partials:
+                        pass  # partial just taken above
+                    if two_stage_on and len(runner_partials)==1 \
+                            and not runner_upgraded:
+                        # Stage 2 verdict at nearest level: runner
+                        # continues only on confirmation (history
+                        # incl. current candle).
+                        confirmed, confirm_detail = \
+                            _two_stage_confirmed(
+                                confirm_history, sign,
+                                two_stage_detail.get("adr20"),
+                                two_stage_session_open)
+                        if confirmed:
+                            runner_upgraded = True
+                            runner_events.append({
+                                "type": "RUNNER_UPGRADED",
+                                "at": start.isoformat() if start else None,
+                                "level": reached,
+                                "confirm": confirm_detail})
+                        else:
+                            runner_events.append({
+                                "type": "RUNNER_NOT_CONFIRMED",
+                                "at": start.isoformat() if start else None,
+                                "level": reached,
+                                "confirm": confirm_detail})
+                            gap = (direction == "LONG"
+                                   and open_ >= reached) or \
+                                (direction == "SHORT"
+                                 and open_ <= reached)
+                            exit_price = open_ if gap else reached
+                            close_reason = "RUNNER_NOT_CONFIRMED"
+                            closed_at = start
                     next_levels = [
                         lv for lv in runner_levels
                         if sign * (lv["price"] - reached) > 0] \
-                        if runner_enabled else []
+                        if runner_enabled and exit_price is None else []
                     if next_levels and \
                             runner_extensions < runner_max_ext:
                         # Extend to next level; trail stop BE
@@ -456,7 +575,7 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                                 "new_stop": active_stop,
                                 "extension": runner_extensions,
                             })
-                    else:
+                    elif exit_price is None:
                         gap = (direction == "LONG"
                                and open_ >= active_target) or \
                             (direction == "SHORT"
@@ -569,6 +688,11 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
         "final_target": active_target,
         "final_stop": active_stop,
         "runner_partials": runner_partials,
+        "ny_gap": signal.get("ny_gap"),
+        "ny_gap_reversal": bool((signal.get("ny_gap") or {}).get("reversal_entry")),
+        "two_stage": two_stage_on,
+        "runner_upgraded": runner_upgraded if two_stage_on else None,
+        "runner_confirm_detail": confirm_detail,
         "runner_remaining_fraction": runner_remaining
         if runner_enabled else None,
     }

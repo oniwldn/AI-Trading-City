@@ -135,3 +135,59 @@ class TrendRunnerTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class TwoStageAsiaTests(unittest.TestCase):
+    """Two-stage Asia entry + runner upgrade (Andy 18 Dec 11:47)."""
+
+    def _signal(self):
+        return {
+            "variant": "V2.1-E", "direction": "LONG",
+            "entry": 100.0, "stop": 90.0, "target": 110.6,
+            "dol_label": "ASIA HIGH", "dol_price": 110.6,
+            "nearest_level": {"label": "ASIA HIGH", "price": 110.6},
+            "opened_at": "2026-12-17T11:10:00+10:00",
+            "trend_runner": {
+                "enabled": True, "two_stage": True,
+                "two_stage_detail": {
+                    "adr20": 100.0,
+                    "session_open": "2026-12-17T09:00:00+10:00"},
+                "levels": [{"label": "ASIA HIGH", "price": 110.6},
+                           {"label": "ROUND", "price": 125.0}],
+                "cap_time": "2026-12-18T09:00:00+10:00",
+                "max_extensions": 6}}
+
+    def test_not_confirmed_closes_remainder_at_nearest(self):
+        start = datetime(2026, 12, 17, 11, 10, tzinfo=BRISBANE)
+        candles = [candle(start, 100, 111, 99, 110)]
+        out = shadow_journal.evaluate_shadow_outcome(
+            self._signal(), candles)
+        self.assertEqual(out["close_reason"], "RUNNER_NOT_CONFIRMED")
+        self.assertTrue(out["two_stage"])
+        self.assertFalse(out["runner_upgraded"])
+        types = [e["type"] for e in out["runner_events"]]
+        self.assertIn("RUNNER_NOT_CONFIRMED", types)
+        # 50% partial + remainder both at 110.6 = +1.06R gross.
+        self.assertAlmostEqual(out["gross_r"], 1.06, places=2)
+
+    def test_confirmed_upgrades_and_rides(self):
+        # Session from 09:00: steady climb, OR break, net >0.25ADR.
+        candles = []
+        price = 80.0
+        for i in range(36):  # 09:00-11:55
+            start = datetime(2026, 12, 17, 9, 0, tzinfo=BRISBANE) \
+                + timedelta(minutes=5 * i)
+            o = price; c = price + 1.0
+            candles.append(candle(start, o, c + 0.2, o - 0.2, c))
+            price = c
+        candles.append(candle(
+            datetime(2026, 12, 17, 12, 0, tzinfo=BRISBANE),
+            116, 126, 115, 125))
+        # price now 116; nearest 110.6 crossed during climb after
+        # entry 11:10 (candle ~26, close ~106... reach at ~11:35)
+        out = shadow_journal.evaluate_shadow_outcome(
+            self._signal(), candles)
+        self.assertIsNotNone(out)
+        types = [e["type"] for e in out["runner_events"]]
+        self.assertIn("RUNNER_UPGRADED", types)
+        self.assertTrue(out["runner_upgraded"])

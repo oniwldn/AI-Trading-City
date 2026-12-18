@@ -510,7 +510,37 @@ class _Engine:
             cache[sign] = (aligned, day_label, bias)
         return cache[sign]
 
-    def _select_target(self, sign, entry, width):
+    def _two_stage_veto(self, sign, entry, adr20):
+        """Early-bias veto (design Option 4): vote, compass,
+        overnight. Returns (vetoed, detail dict)."""
+        cfg=self.config
+        vd=self._vwap_daytype_context(sign, entry)
+        vote=((vd.get("daily_bias") or {}).get("vote_total")
+              if vd.get("available") else None)
+        combined=self._combined_trend(sign, entry, entry)
+        agreement=combined.get("combined_agreement")
+        overnight=None
+        if self.session_day is not None:
+            start=datetime.combine(self.session_day-timedelta(days=1),
+                dtime(18,0),tzinfo=BRISBANE)
+            end=datetime.combine(self.session_day,dtime(7,0),tzinfo=BRISBANE)
+            rows=[c for c in self.c5 if start<=c["_start"]<end]
+            if len(rows)>=2:
+                overnight=rows[-1]["close"]-rows[0]["open"]
+        reasons=[]
+        if vote is not None and sign*vote < cfg.two_stage_veto_vote:
+            reasons.append(f"bias vote {vote}")
+        if agreement=="AGAINST":
+            reasons.append("compass AGAINST")
+        if overnight is not None and adr20 and \
+                sign*overnight < -cfg.two_stage_overnight_veto_adr*adr20:
+            reasons.append(f"overnight {overnight:.0f}pts against")
+        return bool(reasons), {"bias_vote":vote,
+            "compass_agreement":agreement,
+            "overnight_net_points":overnight,
+            "veto_reasons":reasons}
+
+    def _select_target(self, sign, entry, width, trigger_time=None):
         """(dol_label, target, info) or (None, None, info).
 
         Normal days: next key level only (ASIA/PD/PW), extended
@@ -533,7 +563,8 @@ class _Engine:
         info = {"trend_target_extended": False,
                 "nearest_level": None, "day_type": None,
                 "daily_bias": None, "floor": floor,
-                "trend_aligned": False, "runner_levels": []}
+                "trend_aligned": False, "runner_levels": [],
+                "two_stage": None}
         if not key_levels and not extended:
             return None, None, info
         nearest = key_levels[0] if key_levels else extended[0]
@@ -572,9 +603,123 @@ class _Engine:
                 return chosen[0], chosen[1], info
             if chosen:
                 return chosen[0], chosen[1], info
+        # Two-stage Asia provisional (Andy 18 Dec 11:47): RR to
+        # nearest in [1.0, floor), extended clears floor within
+        # 0.5xADR, Asia 09:15-13:00, early bias not strongly
+        # against. Entry target stays nearest (level-to-level).
+        if cfg.two_stage_enabled and cfg.kind=="ANDY" and width \
+                and not aligned:
+            local=(trigger_time or self.trigger["_close_time"])\
+                .astimezone(BRISBANE)
+            nearest_rr=abs(nearest[1]-entry)/width
+            if local.weekday()<5 and dtime(*cfg.asia_entry_start)\
+                    <=local.time()<dtime(*cfg.two_stage_asia_end)\
+                    and cfg.two_stage_min_nearest_rr<=nearest_rr<floor:
+                adr20=self._daily_stats().get("adr20")
+                pool=sorted(key_levels+extended,
+                            key=lambda item: sign*item[1])
+                chosen=select_trend_target(
+                    pool,entry,width,sign,floor,
+                    cfg.trend_target_max_rr,adr20,
+                    cfg.two_stage_max_adr_fraction)
+                if chosen and sign*(chosen[1]-nearest[1])>0:
+                    vetoed,veto=self._two_stage_veto(sign,entry,adr20)
+                    ladder=[]
+                    for label,price in pool:
+                        if adr20 and sign*(price-entry)>\
+                                cfg.trend_runner_max_adr_fraction*adr20:
+                            continue
+                        if any(abs(price-k["price"])<=5.0 for k in ladder):
+                            continue
+                        ladder.append({"label":label,"price":price})
+                    info["two_stage"]={
+                        "eligible": not vetoed, "vetoed": vetoed,
+                        "veto": veto, "nearest_rr": nearest_rr,
+                        "extended_target":{"label":chosen[0],
+                                           "price":chosen[1]},
+                        "extended_rr":abs(chosen[1]-entry)/width,
+                        "adr20":adr20,
+                        "session_open":datetime.combine(
+                            local.date(),dtime(9,0),
+                            tzinfo=BRISBANE).isoformat()}
+                    if not vetoed:
+                        info["runner_levels"]=ladder[
+                            :cfg.trend_runner_max_extensions+1]
         return nearest[0], nearest[1], info
 
     # -- shared helpers ----------------------------------------------
+
+    def _ny_gap_context(self, sign, entry):
+        cache=getattr(self,"_ny_gap_cache",None)
+        if cache is None:
+            cache=self._ny_gap_cache={}
+        key=(sign,round(entry or 0))
+        if key not in cache:
+            cache[key]=self._ny_gap_context_uncached(sign,entry)
+        return cache[key]
+
+    def _ny_gap_context_uncached(self, sign, entry):
+        """Overnight NY FVG retest context (Andy 18 Dec 11:49):
+        Asia usually reverses and retests gaps left untested by
+        the overnight New York session. Logging only, no gate.
+        NY window 00:30-07:00 Brisbane on session day; 5M FVGs;
+        untested = price never traded into gap before Asia open;
+        retested_in_asia = Asia candles to trigger traded in."""
+        if self.session_day is None:
+            return {"available": False}
+        day=self.session_day
+        ny_start=datetime.combine(day,dtime(0,30),tzinfo=BRISBANE)
+        ny_end=datetime.combine(day,dtime(7,0),tzinfo=BRISBANE)
+        asia_start=datetime.combine(day,dtime(9,0),tzinfo=BRISBANE)
+        trigger_start=self.trigger["_start"] if self.trigger else asia_start
+        rows=[c for c in self.c5 if ny_start<=c["_start"]<ny_end]
+        gaps=[]
+        for i in range(1,len(rows)-1):
+            c1,c3=rows[i-1],rows[i+1]
+            if c3["low"]>c1["high"]:
+                gaps.append({"direction":"BULLISH","bottom":c1["high"],
+                    "top":c3["low"],"formed_at":rows[i]["_start"]})
+            elif c3["high"]<c1["low"]:
+                gaps.append({"direction":"BEARISH","bottom":c3["high"],
+                    "top":c1["low"],"formed_at":rows[i]["_start"]})
+        out=[]
+        for g in gaps:
+            after=[c for c in self.c5
+                   if g["formed_at"]<c["_start"]<asia_start]
+            tested_before_asia=any(
+                c["low"]<=g["top"] and c["high"]>=g["bottom"]
+                for c in after)
+            asia=[c for c in self.c5
+                  if asia_start<=c["_start"]<=trigger_start]
+            retest=[c for c in asia
+                    if c["low"]<=g["top"] and c["high"]>=g["bottom"]]
+            dist=(0.0 if g["bottom"]<=entry<=g["top"] else
+                  min(abs(entry-g["bottom"]),abs(entry-g["top"])))
+            out.append({
+                "direction":g["direction"],"bottom":g["bottom"],
+                "top":g["top"],"width":g["top"]-g["bottom"],
+                "formed_at":g["formed_at"].isoformat(),
+                "untested_before_asia":not tested_before_asia,
+                "retested_in_asia":bool(retest),
+                "retest_at":(retest[0]["_start"].isoformat()
+                             if retest else None),
+                "entry_distance_points":dist,
+                "entry_in_gap":g["bottom"]<=entry<=g["top"]})
+        untested=[g for g in out if g["untested_before_asia"]]
+        nearest=min(untested,key=lambda g:g["entry_distance_points"],
+                    default=None)
+        near=bool(nearest and nearest["entry_distance_points"]<=25.0)
+        retest=bool(nearest and nearest["retested_in_asia"])
+        # Reversal entry: Asia retested the NY gap and entry is
+        # back in the gap's direction (bounce off retest).
+        reversal=bool(retest and near and nearest and
+            ((nearest["direction"]=="BULLISH")==(sign>0)))
+        return {"available":True,"ny_window":"00:30-07:00 Brisbane",
+            "gaps_total":len(out),"untested_count":len(untested),
+            "nearest_untested":nearest,"entry_near_gap":near,
+            "retested_in_asia":retest,"reversal_entry":reversal,
+            "gaps":untested[:10]}
+
 
     def _audit(self, reason, sign, origin=None, sweep=None, detail=None,
                planned_rr=None, entry=None, stop=None, target=None,
@@ -618,6 +763,10 @@ class _Engine:
             "bias_compass": bias_compass,
             # VWAP/day-type/structure logging (Andy 17 Dec 18:53).
             "vwap_daytype": self._vwap_daytype_context(
+                sign,
+                entry if entry is not None else self.trigger["close"]),
+            # Overnight NY gap retest (Andy 18 Dec 11:49, logging).
+            "ny_gap": self._ny_gap_context(
                 sign,
                 entry if entry is not None else self.trigger["close"]),
         }
@@ -2746,9 +2895,15 @@ class _Engine:
         if sequence.get("trend_target_extended"):
             labels = labels + ["TREND_TARGET_EXTENDED"]
         trend_runner = None
-        if sequence.get("trend_aligned") and \
-                self.config.variant in ("V2.1-A", "V2.1-B", "V2.1-D", "V2.1-E"):
-            labels = labels + ["TREND_RUNNER"]
+        two_stage = sequence.get("two_stage") or {}
+        two_stage_on = bool(two_stage.get("eligible")) and \
+            self.config.variant in \
+            ("V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-D", "V2.1-E")
+        if (sequence.get("trend_aligned") and
+                self.config.variant in ("V2.1-A", "V2.1-B", "V2.1-D", "V2.1-E")) \
+                or two_stage_on:
+            labels = labels + (["TWO_STAGE_ENTRY", "ASIA_PROVISIONAL"]
+                               if two_stage_on else ["TREND_RUNNER"])
             # Cap at trading-day end: next 09:00 Brisbane.
             local_trigger = trigger_close.astimezone(BRISBANE)
             cap = datetime.combine(
@@ -2763,9 +2918,16 @@ class _Engine:
                     self.config.trend_runner_max_extensions,
                 "trail_buffer_points":
                     self.config.trend_runner_trail_buffer_points,
+                "two_stage": two_stage_on,
+                "two_stage_detail": two_stage if two_stage_on else None,
             }
         if ny_a_plus:
             labels = labels + ["NY_A_PLUS"]
+        ny_gap = self._ny_gap_context(sign, entry)
+        if ny_gap.get("retested_in_asia") and ny_gap.get("entry_near_gap"):
+            labels = labels + ["NY_GAP_RETEST"]
+            if ny_gap.get("reversal_entry"):
+                labels = labels + ["NY_GAP_REVERSAL"]
         # Bias compass (Andy 17 Dec 18:48): counter-bias Andy-variant
         # setups need the stronger grade or they audit
         # BIAS_COUNTER_WEAK with plan levels; aligned/neutral pass
@@ -2830,12 +2992,14 @@ class _Engine:
                 sequence.get("trend_target_extended")),
             "nearest_level": sequence.get("nearest_level"),
             "trend_runner": trend_runner,
+            "two_stage": two_stage if two_stage_on else None,
             "partial_fraction": self.config.partial_fraction,
             "partial_r": self.config.partial_r
             if self.config.partial_fraction else None,
             "be_after_r": self.config.be_after_r
             if self.config.partial_fraction else None,
             "ny_a_plus": ny_a_plus,
+            "ny_gap": ny_gap,
             "bias_compass": bias_compass,
             "session": "NEW_YORK" if ny_a_plus else None,
             "sequence_audit": sequence,
@@ -2941,18 +3105,25 @@ class _Engine:
                 # furthest mapped level clearing 1:2 within caps
                 # (Andy 18 Dec extended levels).
                 dol_label, target, target_info = self._select_target(
-                    sign, entry, width)
+                    sign, entry, width,
+                    trigger_time=entry_candle["_close_time"])
                 if target is None:
                     self._audit("NO_DOL", sign, origin, sweep)
                     continue
                 cluster = [dol_label]
                 planned_rr = abs(target - entry) / width
                 floor = target_info["floor"]
-                if planned_rr < floor:
+                two_stage = target_info.get("two_stage")
+                if planned_rr < floor and not (
+                        two_stage and two_stage.get("eligible")):
                     self._audit(
                         "RR_FLOOR" if sign > 0 else "SHORT_RR_BAR",
                         sign, origin, sweep, planned_rr=planned_rr,
-                        entry=entry, stop=stop, target=target)
+                        entry=entry, stop=stop, target=target,
+                        detail=(f"two-stage vetoed: "
+                                f"{two_stage['veto']['veto_reasons']}"
+                                if two_stage and two_stage.get("vetoed")
+                                else None))
                     continue
                 origin_zone = self.zone_entry(
                     sign, origin["price"], sweep["_start"])
@@ -2986,6 +3157,7 @@ class _Engine:
                     "daily_bias": target_info["daily_bias"],
                     "trend_aligned": target_info["trend_aligned"],
                     "runner_levels": target_info["runner_levels"],
+                    "two_stage": target_info.get("two_stage"),
                     "trigger_time": entry_candle["_close_time"].isoformat(),
                 }
                 plan = self._finish_plan(
@@ -3145,7 +3317,9 @@ class _Engine:
                         stop = entry - sign * cfg.stop_floor_points
                         width = cfg.stop_floor_points
                     dol_label, target, target_info = \
-                        self._select_target(sign, entry, width)
+                        self._select_target(
+                            sign, entry, width,
+                            trigger_time=candle["_close_time"])
                     if target is None:
                         self._audit("NO_DOL", sign, origin, sweep,
                                     entry=entry, stop=stop,
@@ -3162,11 +3336,19 @@ class _Engine:
                             trigger_time=candle["_close_time"].isoformat())
                         continue
                     floor = target_info["floor"]
-                    if planned_rr is None or planned_rr < floor:
+                    two_stage = target_info.get("two_stage")
+                    if planned_rr is None or (planned_rr < floor
+                            and not (two_stage
+                                     and two_stage.get("eligible"))):
                         self._audit(
                             "RR_FLOOR" if sign > 0 else "SHORT_RR_BAR",
                             sign, origin, sweep, planned_rr=planned_rr,
                             entry=entry, stop=stop, target=target,
+                            detail=(f"two-stage vetoed: "
+                                    f"{two_stage['veto']['veto_reasons']}"
+                                    if two_stage
+                                    and two_stage.get("vetoed")
+                                    else None),
                             trigger_time=candle["_close_time"].isoformat())
                         continue
                     origin_to_target = sign * (target - origin["price"])
@@ -3246,6 +3428,7 @@ class _Engine:
                         "daily_bias": target_info["daily_bias"],
                         "trend_aligned": target_info["trend_aligned"],
                         "runner_levels": target_info["runner_levels"],
+                        "two_stage": target_info.get("two_stage"),
                         "trigger_time": candle["_close_time"].isoformat(),
                         "continuation": continuation,
                     }

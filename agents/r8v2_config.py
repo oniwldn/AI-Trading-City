@@ -75,7 +75,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner"
 
 
 @dataclass(frozen=True)
@@ -259,6 +259,23 @@ class R8V2Config:
     # the FVG does not stop the runner out.  FVG = trailing
     # support context only, never a target.  Ratchet only.
     trend_runner_trail_buffer_points: float = 10.0
+
+    # --- Two-stage Asia entry + runner upgrade (Andy 18 Dec
+    # 11:47, asia-early-bias-design Option 4): Asia 09:15-13:00
+    # setup valid except RR-to-nearest in [1.0, floor) may enter
+    # provisionally level-to-level if an extended level clears
+    # RR>=floor within 0.5xADR20 and early bias is not strongly
+    # against (bias vote >=-1 signed, compass not AGAINST,
+    # overnight net not >=0.1xADR against). 50% partial at
+    # nearest + BE; runner half continues only if TREND+bias
+    # (or provisional P2) confirms while open, else remainder
+    # closes at nearest. Kill if unconfirmed entries drag.
+    two_stage_enabled: bool = True
+    two_stage_asia_end: tuple = (13, 0)
+    two_stage_min_nearest_rr: float = 1.0
+    two_stage_max_adr_fraction: float = 0.5
+    two_stage_veto_vote: int = -1
+    two_stage_overnight_veto_adr: float = 0.1
 
 
 DEFAULT_R8V2_CONFIG = R8V2Config()
