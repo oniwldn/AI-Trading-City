@@ -1,23 +1,23 @@
 {
  "counts": {
-  "near_miss": 8210,
+  "near_miss": 8239,
   "open": 4,
   "outcomes": 26,
   "signals": 30
  },
- "generated_at": "2026-12-18T09:43:29.391084+00:00",
- "last_poll_at": "2026-12-18T09:43:29.391084+00:00",
+ "generated_at": "2026-12-18T09:55:13.245378+00:00",
+ "last_poll_at": "2026-12-18T09:55:13.245378+00:00",
  "live_price": {
-  "ask": 27292.2,
-  "bid": 27289.6,
+  "ask": 27262.2,
+  "bid": 27259.6,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.600000000002183,
-  "utc_time": "2026-12-18T09:40:00+00:00"
+  "utc_time": "2026-12-18T09:55:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 26,
   "CONTINUATION_NO_BOS": 3,
-  "CONTINUATION_RETRACED": 5,
+  "CONTINUATION_RETRACED": 6,
   "COOLDOWN": 12,
   "MAX_LOSSES_DAY": 10,
   "MAX_TRADES_DAY": 89,
@@ -27,14 +27,14 @@
   "NO_FVG_ZONE": 12,
   "NO_RETRACE": 233,
   "NY_NOT_A_PLUS": 26,
-  "OPEN_SIGNAL": 49,
+  "OPEN_SIGNAL": 58,
   "OUT_OF_SESSION": 154,
   "RR_FLOOR": 900,
   "SHORT_CAP": 12,
   "SHORT_RR_BAR": 225,
-  "STALE_TRIGGER": 915,
-  "STOP_TOO_WIDE": 4232,
-  "SWEEP_FLAGGED": 761
+  "STALE_TRIGGER": 921,
+  "STOP_TOO_WIDE": 4241,
+  "SWEEP_FLAGGED": 765
  },
  "open_signals": [
   {
@@ -1020,6 +1020,13 @@
    "direction": "SHORT",
    "origin_label": "NYAM HIGH",
    "origin_price": 27296.55,
+   "sweep_time": "2026-12-18T09:40:00+00:00",
+   "trigger_time": "2026-12-18T09:40:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "NYAM HIGH",
+   "origin_price": 27296.55,
    "sweep_time": "2026-12-18T09:35:00+00:00",
    "trigger_time": "2026-12-18T09:35:00+00:00"
   },
@@ -1090,13 +1097,6 @@
    "direction": "SHORT",
    "origin_label": "ASIA HIGH",
    "origin_price": 27247.7,
-   "sweep_time": "2026-12-18T08:45:00+00:00",
-   "trigger_time": "2026-12-18T08:45:00+00:00"
-  },
-  {
-   "direction": "LONG",
-   "origin_label": "NYPM LOW",
-   "origin_price": 27246.85,
    "sweep_time": "2026-12-18T08:45:00+00:00",
    "trigger_time": "2026-12-18T08:45:00+00:00"
   }
