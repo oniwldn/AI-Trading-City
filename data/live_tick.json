@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-18T11:13:23.060439+00:00",
+ "generated_at": "2026-12-18T11:25:13.514761+00:00",
  "last_closed_signal": {
   "bos_confirmed": true,
   "closed_at": "2026-12-18T09:45:00+00:00",
@@ -43,11 +43,11 @@
   "zone_fresh": null
  },
  "live_price": {
-  "ask": 27260.5,
-  "bid": 27257.9,
+  "ask": 27253.5,
+  "bid": 27250.9,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.599999999998545,
-  "utc_time": "2026-12-18T11:10:00+00:00"
+  "utc_time": "2026-12-18T11:25:00+00:00"
  },
  "open_signals": [
   {
@@ -204,6 +204,44 @@
    "target_classification": "EXTERNAL",
    "trigger_time": "2026-12-18T09:27:00+00:00",
    "variant": "V2.1-B",
+   "zone_fresh": null
+  },
+  {
+   "bos_confirmed": false,
+   "direction": "LONG",
+   "dol_label": "PDH",
+   "dol_price": 27446.9,
+   "entry": 27270.1,
+   "entry_model": "displacement",
+   "labels": [
+    "BIAS_AGREE",
+    "PD_EQ_AGAINST",
+    "PREMIUM_ENTRY",
+    "EXTERNAL_TARGET",
+    "DAY_TYPE_RANGE",
+    "DAILY_BIAS_LONG",
+    "VWAP_ABOVE",
+    "STRUCTURE_AGREE",
+    "DXY_AGAINST",
+    "CONTINUATION",
+    "RETRACE_1M",
+    "ORIGIN_ZONE_NONE"
+   ],
+   "macro_window": "LONDON_OTHER",
+   "opened_at": "2026-12-18T11:19:00+00:00",
+   "origin_label": "NYPM LOW",
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "SHORT",
+   "planned_rr": 3.74,
+   "premium_discount": "PREMIUM",
+   "session": null,
+   "signal_id": "SH-a9fbed96a2ad73fb",
+   "stacked_dol_count": 2,
+   "stop": 27222.8,
+   "target": 27446.9,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-18T11:19:00+00:00",
+   "variant": "V2.1-B2",
    "zone_fresh": null
   }
  ],
