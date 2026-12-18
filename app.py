@@ -1468,8 +1468,12 @@ def render_lite():
     loads fast on a phone. Desktop view is untouched.
     """
     st.markdown(
-        "<style>.stApp{background:#050403;color:#cfc6bb}"
-        ".block-container{padding:0.6rem 0.8rem;max-width:640px;font-size:17px;line-height:1.55}""button{min-height:52px;width:100%;font-size:17px}"
+        "<style>*{box-sizing:border-box}"
+        ".stApp{background:#050403;color:#cfc6bb;overflow-x:hidden}"
+        ".block-container{padding:0.6rem 0.8rem;width:100%;max-width:min(640px,100vw);"
+        "font-size:17px;line-height:1.55;overflow-wrap:break-word}"
+        "iframe{max-width:100%!important;width:100%!important}"
+        "button{min-height:52px;width:100%;font-size:17px}"
         "h3{color:#ffd9a0}</style>", unsafe_allow_html=True)
     summary = _fetch_shadow_summary() or {}
     now = _brisbane_now()
@@ -1489,7 +1493,10 @@ def render_lite():
     # by polling the published live_tick.json — no 3D scene/canvas.
     components.html(
         """
-<div id="lite-banner" style="font-family:system-ui,sans-serif;
+<style>*{box-sizing:border-box}html,body{margin:0;padding:0;width:100%;
+ max-width:100vw;overflow-x:hidden}</style>
+<div id="lite-banner" style="font-family:system-ui,sans-serif;width:100%;
+ max-width:100%;overflow-wrap:break-word;word-break:break-word;
  background:linear-gradient(180deg,#1a0f06,#0d0b0a);border:1px solid #7a4a22;
  border-radius:10px;padding:12px 14px;color:#cfc6bb;font-size:17px;
  line-height:1.5">👁️ Live banner loading…</div>
@@ -1516,11 +1523,18 @@ async function tick(){
       (liveR==null?"":" · <b style='color:"+col+"'>"+(liveR>=0?"+":"")+liveR.toFixed(2)+"R live</b>");
   }
   document.getElementById("lite-banner").innerHTML=h;
+  resize();
  }catch(e){/* keep last banner */}
 }
+function resize(){
+ const h=document.getElementById("lite-banner").scrollHeight+4;
+ window.parent.postMessage({type:"streamlit:setFrameHeight",height:h},"*");
+}
+window.addEventListener("resize",resize);
 tick(); setInterval(tick,20000);
 </script>
-""", height=150, scrolling=False)
+""", height=110 + 56 * max(1, len(summary.get("open_signals") or [])),
+        scrolling=False)
 
     open_signals = summary.get("open_signals") or []
     st.markdown(f"#### Open shadow trades ({len(open_signals)})")
