@@ -376,6 +376,7 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                     (direction == "SHORT" and open_ >= active_stop)
                 exit_price = open_ if gap else active_stop
                 close_reason = ("TRAILED_STOP_HIT" if runner_extensions
+                                or active_stop != stop
                                 else "BE_STOP_HIT" if partial_taken
                                 or be_external_taken else "STOP_HIT")
                 closed_at = start
