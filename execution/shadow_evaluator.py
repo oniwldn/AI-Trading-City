@@ -31,7 +31,7 @@ from __future__ import annotations
 import argparse
 import json
 import time
-from datetime import datetime, time as dtime, timezone
+from datetime import datetime, time as dtime, timedelta, timezone
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
@@ -90,48 +90,97 @@ def in_session(now):
     return local.weekday() in (1, 2, 3, 4, 5) and t < dtime(7, 0)
 
 
-def losses_today(rows, now, loss_threshold_r=None):
-    """Closed losing entry events today (Brisbane date of close).
+def trading_day_window(now):
+    """(start, end) of current 09:00-09:00 Brisbane trading day.
 
-    Andy 17 Dec 2026: max 2 losses/day, unlimited trades otherwise.
-    Counted per entry event across ALL variants (city stops, not one
-    variant): A/B/B2 sharing trigger/direction/entry/stop/target are
-    ONE trade; C (different entry/target) is separate.  A loss is any
-    variant outcome for the event with outcome_r <= loss_threshold_r
-    (default config -0.5R), so breakeven stops (~-0.05/-0.11R) alone
-    do not count, but an A/B full stop beside a B2 breakeven does.
-    Day boundary follows daily_realised_r: Brisbane date of closed_at.
+    Andy 18 Dec 2026: a London loss closing 00:20 should count
+    against the day it was traded, not lock out the next Asia/
+    London.  Day runs Asia open to next Asia open.
     """
-    if loss_threshold_r is None:
-        loss_threshold_r = DEFAULT_R8V2_CONFIG.loss_threshold_r
-    today = now.astimezone(BRISBANE).date()
+    local = now.astimezone(BRISBANE)
+    start = local.replace(
+        hour=DEFAULT_R8V2_CONFIG.trading_day_start_hour,
+        minute=0, second=0, microsecond=0)
+    if local < start:
+        start -= timedelta(days=1)
+    return start, start + timedelta(days=1)
+
+
+def _entry_event_key(sig, outcome):
+    if sig:
+        return (
+            sig.get("trigger_time") or sig.get("opened_at"),
+            sig.get("direction"),
+            round(sig.get("entry") or 0, 2),
+            round(sig.get("stop") or 0, 2),
+            round(sig.get("target") or 0, 2),
+        )
+    return ("signal", outcome.get("signal_id"))
+
+
+def _closed_events(rows, now):
+    """{event_key: [outcome rows]} closed in trading-day window."""
+    start, end = trading_day_window(now)
     signals = {
         r.get("signal_id"): r for r in rows
         if r.get("record_type") == "signal" and r.get("signal_id")
     }
-    losing_events = set()
+    events = {}
     for r in rows:
         if r.get("record_type") != "outcome":
             continue
-        outcome_r = r.get("outcome_r")
-        if outcome_r is None or outcome_r > loss_threshold_r:
+        if r.get("outcome_r") is None:
             continue
         closed = parse_candle_time(r.get("closed_at"))
-        if closed is None or closed.astimezone(BRISBANE).date() != today:
+        if closed is None:
             continue
-        sig = signals.get(r.get("signal_id")) or {}
-        if sig:
-            key = (
-                sig.get("trigger_time") or sig.get("opened_at"),
-                sig.get("direction"),
-                round(sig.get("entry") or 0, 2),
-                round(sig.get("stop") or 0, 2),
-                round(sig.get("target") or 0, 2),
-            )
-        else:
-            key = ("signal", r.get("signal_id"))
-        losing_events.add(key)
-    return len(losing_events)
+        closed_local = closed.astimezone(BRISBANE)
+        if not (start <= closed_local < end):
+            continue
+        key = _entry_event_key(signals.get(r.get("signal_id")), r)
+        events.setdefault(key, []).append(r)
+    return events
+
+
+# Representative outcome per entry event: Variant A basis for the
+# shared A/B/B2 entry (Andy-primary, full position); C/D are
+# separate events via their own entry/target in the key.
+_REPRESENTATIVE_ORDER = ("V2.1-A", "V2.1-B2", "V2.1-B",
+                         "V2.1-C", "V2.1-D")
+
+
+def daily_net_r(rows, now):
+    """Net realised R this trading day, wins offsetting losses.
+
+    Andy 18 Dec 2026 10:01: daily net stop -3R replaces the
+    max-2-losses cap.  A/B/B2 sharing an entry count ONCE on
+    Variant A's outcome; C/D separate events count separately.
+    """
+    total = 0.0
+    for outcomes in _closed_events(rows, now).values():
+        rep = min(
+            outcomes,
+            key=lambda r: _REPRESENTATIVE_ORDER.index(r.get("variant"))
+            if r.get("variant") in _REPRESENTATIVE_ORDER else 99)
+        total += rep.get("outcome_r") or 0.0
+    return round(total, 4)
+
+
+def losses_today(rows, now, loss_threshold_r=None):
+    """Closed losing entry events this trading day (09:00-09:00).
+
+    Now only a 4-loss sanity backstop behind the -3R daily net
+    stop (Andy 18 Dec 2026).  A loss is any variant outcome for
+    the event with outcome_r <= loss_threshold_r (default -0.5R),
+    so breakeven stops alone do not count, but an A/B full stop
+    beside a B2 breakeven does.
+    """
+    if loss_threshold_r is None:
+        loss_threshold_r = DEFAULT_R8V2_CONFIG.loss_threshold_r
+    return sum(
+        1 for outcomes in _closed_events(rows, now).values()
+        if any((r.get("outcome_r") or 0) <= loss_threshold_r
+               for r in outcomes))
 
 
 def guards_for_variant(rows, variant, now):
@@ -168,6 +217,7 @@ def guards_for_variant(rows, variant, now):
     return {
         "opened_today": len(opened_today),
         "losses_today": losses_today(rows, now),
+        "daily_net_r": daily_net_r(rows, now),
         "shorts_today": sum(
             1 for s in opened_today if s.get("direction") == "SHORT"),
         "open_signal": any(

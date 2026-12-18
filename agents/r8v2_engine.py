@@ -484,6 +484,9 @@ class _Engine:
             return "OPEN_SIGNAL"
         if (guards.get("opened_today") or 0) >= self.config.max_trades_per_day:
             return "MAX_TRADES_DAY"
+        net_r = guards.get("daily_net_r")
+        if net_r is not None and net_r <= self.config.daily_net_stop_r:
+            return "DAILY_NET_STOP"
         if (guards.get("losses_today") or 0) >= self.config.max_losses_per_day:
             return "MAX_LOSSES_DAY"
         if sign < 0 and self.config.kind == "ANDY" and \

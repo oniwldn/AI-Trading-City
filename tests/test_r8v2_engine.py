@@ -17,7 +17,8 @@ from agents.r8v2_config import VARIANTS
 from agents.r8v2_engine import evaluate_r8v2
 from execution import shadow_journal
 from execution.shadow_evaluator import (
-    ShadowEvaluator, guards_for_variant, in_session, losses_today,
+    ShadowEvaluator, daily_net_r, guards_for_variant, in_session,
+    losses_today, trading_day_window,
     read_shadow_state)
 
 BRISBANE = ZoneInfo("Australia/Brisbane")
@@ -316,7 +317,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNotNone(result["trade_plan"])
         self.assertEqual(result["trade_plan"]["phase"],
-                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging")
+                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r")
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertNotIn("LONDON_WOULD_BE", reasons)
 
@@ -330,7 +331,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("OUT_OF_SESSION", reasons)
         for event in result["audit_events"]:
             self.assertEqual(event["phase"],
-                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging")
+                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r")
 
     def _shifted_to_ny(self, snap, now, hours=15):
         """Move only the sweep/trigger sequence to Tue 01:05
@@ -410,25 +411,86 @@ class AndyVariantTests(unittest.TestCase):
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertIn("OPEN_SIGNAL", reasons)
 
-    def test_max_two_losses_blocks_unlimited_trades(self):
-        # Andy 17 Dec 2026: trade as many A+ setups as seen, stop
-        # after 2 losses/day.  Many opened trades alone never block.
+    def test_daily_net_stop_blocks_unlimited_trades(self):
+        # Andy 18 Dec 2026 10:01: net -3R daily stop (09:00-09:00
+        # Brisbane, wins offset) replaces max-2-losses; 4-loss
+        # sanity backstop.  Trade count alone never blocks.
         for name in VARIANTS:
             self.assertGreaterEqual(VARIANTS[name].max_trades_per_day, 999)
-            self.assertEqual(VARIANTS[name].max_losses_per_day, 2)
+            self.assertEqual(VARIANTS[name].max_losses_per_day, 4)
+            self.assertEqual(VARIANTS[name].daily_net_stop_r, -3.0)
         snap, now = scenario()
+        # Two losses but net above -3 (wins offset): still trades.
         result = evaluate_r8v2(
             snap, context={"now": now, "guards": {
-                "opened_today": 9, "losses_today": 1}},
+                "opened_today": 9, "losses_today": 2,
+                "daily_net_r": -2.10}},
             config=VARIANTS["V2.1-A"])
         self.assertIsNotNone(result["trade_plan"], result["audit_events"])
+        # Net at -3: blocked, audit carries plan levels.
         result = evaluate_r8v2(
             snap, context={"now": now, "guards": {
-                "opened_today": 9, "losses_today": 2}},
+                "opened_today": 9, "losses_today": 3,
+                "daily_net_r": -3.15}},
+            config=VARIANTS["V2.1-A"])
+        self.assertIsNone(result["trade_plan"])
+        blocked = [e for e in result["audit_events"]
+                   if e["reason"] == "DAILY_NET_STOP"]
+        self.assertTrue(blocked)
+        self.assertIsNotNone(blocked[0].get("entry"))
+        self.assertIsNotNone(blocked[0].get("stop"))
+        self.assertIsNotNone(blocked[0].get("target"))
+        # 4-loss backstop blocks even if net somehow above -3.
+        result = evaluate_r8v2(
+            snap, context={"now": now, "guards": {
+                "opened_today": 9, "losses_today": 4,
+                "daily_net_r": -1.0}},
             config=VARIANTS["V2.1-A"])
         self.assertIsNone(result["trade_plan"])
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertIn("MAX_LOSSES_DAY", reasons)
+
+    def test_daily_net_r_dedupes_and_offsets(self):
+        # A/B/B2 shared entry counts once on A basis; C/D separate;
+        # wins offset; 09:00-09:00 trading day (00:20 London loss
+        # belongs to prior trading day).
+        now = at(20, 0)  # Monday 20:00 Brisbane
+        def sig(sid, variant, entry, target, trig):
+            return {"record_type": "signal", "signal_id": sid,
+                    "variant": variant, "direction": "SHORT",
+                    "entry": entry, "stop": entry + 35, "target": target,
+                    "trigger_time": trig, "opened_at": trig}
+        def out(sid, variant, r, closed):
+            return {"record_type": "outcome", "signal_id": sid,
+                    "variant": variant, "outcome_r": r, "closed_at": closed}
+        t1 = at(10, 0).astimezone(timezone.utc).isoformat()
+        t2 = at(12, 0).astimezone(timezone.utc).isoformat()
+        rows = [
+            sig("a1", "V2.1-A", 26100.4, 25719.05, t1),
+            sig("b1", "V2.1-B", 26100.4, 25719.05, t1),
+            sig("b21", "V2.1-B2", 26100.4, 25719.05, t1),
+            out("a1", "V2.1-A", -1.05, t1),
+            out("b1", "V2.1-B", -1.05, t1),
+            out("b21", "V2.1-B2", -0.05, t1),
+            sig("c1", "V2.1-C", 26100.4, 26065.4, t1),
+            out("c1", "V2.1-C", 0.95, t2),
+            sig("d1", "V2.1-D", 26200, 26500, t2),
+            out("d1", "V2.1-D", -1.05, t2),
+        ]
+        self.assertAlmostEqual(daily_net_r(rows, now), -1.15)
+        self.assertEqual(
+            guards_for_variant(rows, "V2.1-A", now)["daily_net_r"], -1.15)
+        # 00:20 same calendar day = prior trading day, excluded;
+        # prior evening 20:00 = prior trading day too.
+        early = at(0, 20).astimezone(timezone.utc).isoformat()
+        rows += [sig("a0", "V2.1-A", 25800, 26000, early),
+                 out("a0", "V2.1-A", -1.05, early)]
+        self.assertAlmostEqual(daily_net_r(rows, now), -1.15)
+        # But at 02:00 (NY), that 00:20 loss is same trading day.
+        self.assertAlmostEqual(
+            daily_net_r(rows, at(2, 0)), -1.05)
+        start, end = trading_day_window(now)
+        self.assertEqual((start.hour, end.hour), (9, 9))
 
     def test_losses_today_dedupes_variants(self):
         # A/B/B2 same entry = one loss (B2 breakeven beside A/B stop
@@ -443,8 +505,8 @@ class AndyVariantTests(unittest.TestCase):
         def out(sid, variant, r, closed):
             return {"record_type": "outcome", "signal_id": sid,
                     "variant": variant, "outcome_r": r, "closed_at": closed}
-        t1 = at(1, 0).astimezone(timezone.utc).isoformat()
-        t2 = at(3, 0).astimezone(timezone.utc).isoformat()
+        t1 = at(10, 0).astimezone(timezone.utc).isoformat()
+        t2 = at(12, 0).astimezone(timezone.utc).isoformat()
         rows = [
             sig("a1", "V2.1-A", 26100.4, 25719.05, t1),
             sig("b1", "V2.1-B", 26100.4, 25719.05, t1),
@@ -467,7 +529,7 @@ class AndyVariantTests(unittest.TestCase):
                  out("c1", "V2.1-C", -1.05, t2)]
         self.assertEqual(losses_today(rows, now), 2)
         # Yesterday's loss does not count today.
-        y = (at(1, 0) - timedelta(days=1)).astimezone(
+        y = (at(10, 0) - timedelta(days=1)).astimezone(
             timezone.utc).isoformat()
         rows += [sig("a0", "V2.1-A", 25800, 26000, y),
                  out("a0", "V2.1-A", -1.05, y)]
@@ -525,7 +587,7 @@ class VariantDContinuationTests(unittest.TestCase):
         self.assertEqual(plan["entry_model"], "continuation_displacement")
         self.assertIn("CONTINUATION_TRIGGER", plan["labels"])
         self.assertIn("NO_RETRACE", plan["labels"])
-        self.assertTrue(plan["phase"].endswith("+variant-d-continuation+bias-compass+vwap-daytype-logging"))
+        self.assertTrue(plan["phase"].endswith("+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r"))
         # Entry at strict displacement close; stop beyond its
         # extreme +10 (26932-10), target next key level Asia High.
         self.assertAlmostEqual(plan["entry"], 26960.1)
@@ -601,9 +663,9 @@ class VariantDContinuationTests(unittest.TestCase):
 
     def test_variant_d_loss_counts_toward_city_stop(self):
         # D is a different entry event: its loss counts separately
-        # in losses_today (city stops after 2, Andy 17 Dec).
+        # in losses_today / daily net (Andy 17-18 Dec).
         now = at(20, 0)
-        t1 = at(1, 0).astimezone(timezone.utc).isoformat()
+        t1 = at(10, 0).astimezone(timezone.utc).isoformat()
         rows = [
             {"record_type": "signal", "signal_id": "d1",
              "variant": "V2.1-D", "direction": "LONG", "entry": 26960.1,
@@ -663,7 +725,7 @@ class BiasCompassTests(unittest.TestCase):
         self.assertEqual(compass["combined_agreement"], "AGAINST")
         self.assertEqual(compass["combined_trend"], "BEARISH")
         self.assertFalse(compass["criteria"]["planned_rr_ge_3"])
-        self.assertTrue(event["phase"].endswith("+bias-compass+vwap-daytype-logging"))
+        self.assertTrue(event["phase"].endswith("+bias-compass+vwap-daytype-logging+daily-net-stop-3r"))
 
     def test_counter_bias_strong_allowed(self):
         # Same counter-bias long, but Asia High / PDH / prior-week
@@ -757,7 +819,7 @@ class VwapDaytypeTests(unittest.TestCase):
         self.assertIn("high_sequence",
                       vd["structure_bias"]["trend_1h"])
         self.assertTrue(
-            plan["phase"].endswith("+vwap-daytype-logging"))
+            plan["phase"].endswith("+vwap-daytype-logging+daily-net-stop-3r"))
         # Audit events carry it too (sweep flags scoreable).
         self.assertTrue(result["audit_events"])
         for event in result["audit_events"]:
