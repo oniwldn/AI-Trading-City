@@ -1611,20 +1611,23 @@ function resize(){
  const h=Math.ceil(el.getBoundingClientRect().height)+22;
  if(Math.abs(h-lastH)<2)return;
  lastH=h;
- window.parent.postMessage({type:"streamlit:setFrameHeight",height:h},"*");
+ window.parent.postMessage({isStreamlitMessage:true,
+  type:"streamlit:setFrameHeight",height:h},"*");
 }
 window.addEventListener("resize",resize);
 if(window.ResizeObserver){
  const ro=new ResizeObserver(resize);
  ro.observe(document.getElementById("lite-banner"));
- ro.observe(document.body);
 }
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(resize);
-setInterval(resize,2000);
+// Re-post periodically even if unchanged: if an early resize was
+// missed before the parent was listening, the iframe would stay
+// at its starting height with a giant black gap (Andy, 19 Dec).
+setInterval(()=>{lastH=0;resize();},2000);
 resize();
 tick(); setInterval(tick,20000);
 </script>
-""", height=300 + 180 * max(1, len(summary.get("open_signals") or [])),
+""", height=285 + 125 * len(summary.get("open_signals") or []),
         scrolling=False)
 
     open_signals = summary.get("open_signals") or []
