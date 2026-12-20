@@ -2795,6 +2795,20 @@ class _Engine:
             "planned_rr": planned_rr,
         }
 
+    def _holiday_paused(self, when=None):
+        """Andy 20 Dec 2026 pre-freeze: Thu 24/31 Dec London
+        sessions (18:00 Brisbane to 00:30 next day) paused for
+        new entries; logging kept as HOLIDAY_PAUSED."""
+        local = when.astimezone(BRISBANE) if when else self.trigger_local
+        for iso in self.config.holiday_paused_london_dates:
+            start = datetime.combine(
+                datetime.fromisoformat(iso).date(),
+                dtime(*self.config.london_entry_start), tzinfo=BRISBANE)
+            end = start + timedelta(hours=6, minutes=30)
+            if start <= local < end:
+                return iso
+        return None
+
     def _session_gate(self, sign, origin, sweep, when=None):
         """None if entries allowed at trigger time, else reason.
         "NY_A_PLUS" means NY window: caller must pass A+ check."""
@@ -2835,6 +2849,16 @@ class _Engine:
         """Session/news/freshness/guard gates, then the trade plan."""
         width = abs(entry - stop)
         planned_rr = abs(target - entry) / width if width else None
+        holiday = self._holiday_paused(when=trigger_close_time)
+        if holiday:
+            self._audit(
+                "HOLIDAY_PAUSED", sign, origin, sweep,
+                detail=(f"Holiday London session {holiday} paused "
+                        f"(Andy 20 Dec 2026 pre-freeze decision); "
+                        f"logged separately, outside sample"),
+                planned_rr=planned_rr, entry=entry, stop=stop,
+                target=target)
+            return None
         gate = self._session_gate(sign, origin, sweep,
                                   when=trigger_close_time)
         ny_a_plus = None

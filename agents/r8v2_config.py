@@ -75,7 +75,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause"
 
 
 @dataclass(frozen=True)
@@ -154,6 +154,13 @@ class R8V2Config:
     # -2.10R vs Asia+London +0.97R on A); keep logging NY_PAUSED
     # audits with plan levels + A+ score for Saturday scoring.
     ny_entries_paused: bool = True
+    # Andy 20 Dec 2026 12:34 (pre-freeze decision, clock starts
+    # Mon 21 Dec): pause NEW entries for Thu 24 & Thu 31 Dec
+    # London sessions only (18:00-00:30 Brisbane, thin holiday
+    # trade / frozen-over-Christmas risk); would-be setups audit
+    # HOLIDAY_PAUSED with plan levels, scored separately, never
+    # in the successful-month sample. All else frozen as-is.
+    holiday_paused_london_dates: tuple = ("2026-12-24", "2026-12-31")
     ny_a_plus_min_rr: float = 2.5
     comparator_asia_end: tuple = (17, 45)
     comparator_london_start: tuple = (18, 15)

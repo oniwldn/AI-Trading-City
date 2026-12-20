@@ -319,7 +319,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNotNone(result["trade_plan"])
         self.assertEqual(result["trade_plan"]["phase"],
-                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused")
+                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause")
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertNotIn("LONDON_WOULD_BE", reasons)
 
@@ -333,7 +333,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("OUT_OF_SESSION", reasons)
         for event in result["audit_events"]:
             self.assertEqual(event["phase"],
-                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused")
+                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause")
 
     def _shifted_to_ny(self, snap, now, hours=15):
         """Move only the sweep/trigger sequence to Tue 01:05
@@ -399,7 +399,48 @@ class AndyVariantTests(unittest.TestCase):
         self.assertTrue(events[0]["ny_a_plus"]["is_a_plus"])
         for key in ("entry", "stop", "target", "planned_rr"):
             self.assertIsNotNone(events[0].get(key), key)
-        self.assertTrue(events[0]["phase"].endswith("+ny-paused"))
+        self.assertIn("+ny-paused+holiday-london-pause", events[0]["phase"])
+
+    def test_holiday_london_paused_audited_with_plan_levels(self):
+        # Andy 20 Dec 2026 pre-freeze: Thu 24 & 31 Dec London
+        # sessions paused, HOLIDAY_PAUSED logging, no signal.
+        # Shift whole scenario to Thu 24 Dec 18:05 Brisbane.
+        snap, now = scenario(with_zone=True)
+        delta = timedelta(days=10, hours=8)
+        def shifted(rows):
+            return [candle(datetime.fromisoformat(c["time"]) + delta,
+                           c["open"], c["high"], c["low"], c["close"])
+                    for c in rows]
+        snap = {k: (shifted(v) if isinstance(v, list) else v)
+                for k, v in snap.items()}
+        result = evaluate_r8v2(
+            snap, context={"now": now + delta},
+            config=VARIANTS["V2.1-A"])
+        self.assertIsNone(result["trade_plan"], result["audit_events"])
+        events = [e for e in result["audit_events"]
+                  if e["reason"] == "HOLIDAY_PAUSED"]
+        self.assertTrue(events, result["audit_events"])
+        for key in ("entry", "stop", "target", "planned_rr"):
+            self.assertIsNotNone(events[0].get(key), key)
+        self.assertTrue(
+            events[0]["phase"].endswith("+holiday-london-pause"))
+        # Same setup a week earlier (Thu 17 Dec London) is not
+        # holiday-paused: no HOLIDAY_PAUSED audit.
+        delta2 = timedelta(days=3, hours=8)
+        snap2, now2 = scenario(with_zone=True)
+        def shifted2(rows):
+            return [candle(datetime.fromisoformat(c["time"]) + delta2,
+                           c["open"], c["high"], c["low"], c["close"])
+                    for c in rows]
+        snap2 = {k: (shifted2(v) if isinstance(v, list) else v)
+                 for k, v in snap2.items()}
+        result2 = evaluate_r8v2(
+            snap2, context={"now": now2 + delta2},
+            config=VARIANTS["V2.1-A"])
+        self.assertFalse(
+            [e for e in result2["audit_events"]
+             if e["reason"] == "HOLIDAY_PAUSED"],
+            result2["audit_events"])
 
     def test_ny_settle_and_polling_window(self):
         # 00:30-00:45 settle: no entries; polling covers NY window.
@@ -612,7 +653,7 @@ class VariantDContinuationTests(unittest.TestCase):
         self.assertEqual(plan["entry_model"], "continuation_displacement")
         self.assertIn("CONTINUATION_TRIGGER", plan["labels"])
         self.assertIn("NO_RETRACE", plan["labels"])
-        self.assertTrue(plan["phase"].endswith("+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused"))
+        self.assertTrue(plan["phase"].endswith("+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause"))
         # Entry at strict displacement close; stop beyond its
         # extreme +10 (26932-10), target next key level Asia High.
         self.assertAlmostEqual(plan["entry"], 26960.1)
@@ -751,7 +792,7 @@ class BiasCompassTests(unittest.TestCase):
         self.assertEqual(compass["combined_agreement"], "AGAINST")
         self.assertEqual(compass["combined_trend"], "BEARISH")
         self.assertFalse(compass["criteria"]["planned_rr_ge_3"])
-        self.assertTrue(event["phase"].endswith("+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused"))
+        self.assertTrue(event["phase"].endswith("+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause"))
 
     def test_counter_bias_strong_allowed(self):
         # Same counter-bias long, but Asia High / PDH / prior-week
@@ -845,7 +886,7 @@ class VwapDaytypeTests(unittest.TestCase):
         self.assertIn("high_sequence",
                       vd["structure_bias"]["trend_1h"])
         self.assertTrue(
-            plan["phase"].endswith("+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused"))
+            plan["phase"].endswith("+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause"))
         # Audit events carry it too (sweep flags scoreable).
         self.assertTrue(result["audit_events"])
         for event in result["audit_events"]:
@@ -1119,7 +1160,7 @@ class VariantETightStopTests(unittest.TestCase):
         self.assertLess(e["stop_width_points"], a["stop_width_points"])
         self.assertGreater(e["planned_rr"], a["planned_rr"])
         self.assertIn("TIGHT_STOP", e["labels"])
-        self.assertTrue(e["phase"].endswith("+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused"))
+        self.assertTrue(e["phase"].endswith("+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause"))
 
     def test_variant_e_counts_once_with_a_in_net(self):
         now = at(20, 0)
