@@ -1,280 +1,60 @@
 {
- "generated_at": "2026-12-21T07:00:32.560616+00:00",
+ "generated_at": "2026-12-21T07:13:23.315244+00:00",
  "last_closed_signal": {
   "bos_confirmed": false,
-  "closed_at": "2026-12-21T02:15:00+00:00",
-  "direction": "LONG",
-  "dol_label": "PDH",
-  "dol_price": 27878.4,
-  "entry": 27816.2,
-  "entry_model": "displacement",
+  "closed_at": "2026-12-21T07:00:00+00:00",
+  "direction": "SHORT",
+  "dol_label": "ASIA LOW",
+  "dol_price": 27724.4,
+  "entry": 27997.2,
+  "entry_model": "re_sweep",
   "labels": [
-   "BIAS_AGREE",
-   "PD_EQ_AGAINST",
+   "SECOND_SWEEP",
+   "SHORT_MIRROR",
+   "BIAS_AGAINST",
+   "BELOW_VALUE",
+   "PD_EQ_ALIGNED",
+   "RE_SWEEP",
+   "DISCOUNT_ENTRY",
    "EXTERNAL_TARGET",
-   "DAY_TYPE_RANGE",
    "DAILY_BIAS_LONG",
-   "VWAP_BELOW",
-   "STRUCTURE_AGREE",
-   "DXY_AGREE",
-   "TWO_STAGE_ENTRY",
-   "ASIA_PROVISIONAL",
+   "VWAP_ABOVE",
+   "STRUCTURE_AGAINST",
+   "DXY_AGAINST",
+   "BIAS_COUNTER_STRONG",
    "CONTINUATION",
    "RETRACE_1M",
    "TIGHT_STOP",
    "ORIGIN_ZONE_NONE"
   ],
-  "macro_window": "ASIA_MID",
-  "opened_at": "2026-12-21T01:54:00+00:00",
-  "origin_label": "ASIA LOW",
-  "outcome_r": 1.864,
-  "pd_eq_aligned": false,
+  "macro_window": "ASIA_LATE",
+  "opened_at": "2026-12-21T06:23:00+00:00",
+  "origin_label": "ROUND 28,000",
+  "outcome_r": -1.05,
+  "pd_eq_aligned": true,
   "pd_eq_bias": "SHORT",
-  "planned_rr": 1.91,
-  "premium_discount": "EQUILIBRIUM",
+  "planned_rr": 14.75,
+  "premium_discount": "DISCOUNT",
   "session": null,
-  "signal_id": "SH-67548aecd685118e",
-  "stacked_dol_count": 1,
-  "stop": 27783.7,
-  "target": 27878.4,
+  "signal_id": "SH-ae0010acf65a0598",
+  "stacked_dol_count": 2,
+  "stop": 28015.7,
+  "target": 27724.4,
   "target_classification": "EXTERNAL",
-  "trigger_time": "2026-12-21T01:54:00+00:00",
+  "trigger_time": "2026-12-21T06:23:00+00:00",
   "variant": "V2.1-E",
-  "would_have_reached_dol": true,
+  "would_have_reached_dol": false,
   "zone_fresh": null
  },
  "live_price": {
-  "ask": 28035.0,
-  "bid": 28032.2,
-  "raw_timestamp": 1797836400,
+  "ask": 28015.4,
+  "bid": 28012.8,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 2.7999999999992724,
-  "utc_time": "2026-12-21T07:00:00+00:00"
+  "spread": 2.600000000002183,
+  "utc_time": "2026-12-21T07:10:00+00:00"
  },
- "open_signals": [
-  {
-   "bos_confirmed": false,
-   "direction": "SHORT",
-   "dol_label": "ASIA LOW",
-   "dol_price": 27724.4,
-   "entry": 27997.2,
-   "entry_model": "re_sweep",
-   "labels": [
-    "SECOND_SWEEP",
-    "SHORT_MIRROR",
-    "BIAS_AGAINST",
-    "BELOW_VALUE",
-    "PD_EQ_ALIGNED",
-    "RE_SWEEP",
-    "DISCOUNT_ENTRY",
-    "EXTERNAL_TARGET",
-    "DAILY_BIAS_LONG",
-    "VWAP_ABOVE",
-    "STRUCTURE_AGAINST",
-    "DXY_AGAINST",
-    "BIAS_COUNTER_STRONG",
-    "CONTINUATION",
-    "RETRACE_1M",
-    "ORIGIN_ZONE_NONE"
-   ],
-   "macro_window": "ASIA_LATE",
-   "opened_at": "2026-12-21T06:23:00+00:00",
-   "origin_label": "ROUND 28,000",
-   "pd_eq_aligned": true,
-   "pd_eq_bias": "SHORT",
-   "planned_rr": 7.39,
-   "premium_discount": "DISCOUNT",
-   "session": null,
-   "signal_id": "SH-4c572bb1f4b16de7",
-   "stacked_dol_count": 2,
-   "stop": 28034.1,
-   "target": 27724.4,
-   "target_classification": "EXTERNAL",
-   "trigger_time": "2026-12-21T06:23:00+00:00",
-   "variant": "V2.1-A",
-   "zone_fresh": null
-  },
-  {
-   "bos_confirmed": false,
-   "direction": "SHORT",
-   "dol_label": "ASIA LOW",
-   "dol_price": 27724.4,
-   "entry": 27997.2,
-   "entry_model": "re_sweep",
-   "labels": [
-    "SECOND_SWEEP",
-    "SHORT_MIRROR",
-    "BIAS_AGAINST",
-    "BELOW_VALUE",
-    "PD_EQ_ALIGNED",
-    "RE_SWEEP",
-    "DISCOUNT_ENTRY",
-    "EXTERNAL_TARGET",
-    "DAILY_BIAS_LONG",
-    "VWAP_ABOVE",
-    "STRUCTURE_AGAINST",
-    "DXY_AGAINST",
-    "BIAS_COUNTER_STRONG",
-    "CONTINUATION",
-    "RETRACE_1M",
-    "ORIGIN_ZONE_NONE"
-   ],
-   "macro_window": "ASIA_LATE",
-   "opened_at": "2026-12-21T06:23:00+00:00",
-   "origin_label": "ROUND 28,000",
-   "pd_eq_aligned": true,
-   "pd_eq_bias": "SHORT",
-   "planned_rr": 7.39,
-   "premium_discount": "DISCOUNT",
-   "session": null,
-   "signal_id": "SH-816e92023e44db7d",
-   "stacked_dol_count": 2,
-   "stop": 28034.1,
-   "target": 27724.4,
-   "target_classification": "EXTERNAL",
-   "trigger_time": "2026-12-21T06:23:00+00:00",
-   "variant": "V2.1-B",
-   "zone_fresh": null
-  },
-  {
-   "bos_confirmed": false,
-   "direction": "SHORT",
-   "dol_label": "ASIA LOW",
-   "dol_price": 27724.4,
-   "entry": 27997.2,
-   "entry_model": "re_sweep",
-   "labels": [
-    "SECOND_SWEEP",
-    "SHORT_MIRROR",
-    "BIAS_AGAINST",
-    "BELOW_VALUE",
-    "PD_EQ_ALIGNED",
-    "RE_SWEEP",
-    "DISCOUNT_ENTRY",
-    "EXTERNAL_TARGET",
-    "DAILY_BIAS_LONG",
-    "VWAP_ABOVE",
-    "STRUCTURE_AGAINST",
-    "DXY_AGAINST",
-    "BIAS_COUNTER_STRONG",
-    "CONTINUATION",
-    "RETRACE_1M",
-    "ORIGIN_ZONE_NONE"
-   ],
-   "macro_window": "ASIA_LATE",
-   "opened_at": "2026-12-21T06:23:00+00:00",
-   "origin_label": "ROUND 28,000",
-   "pd_eq_aligned": true,
-   "pd_eq_bias": "SHORT",
-   "planned_rr": 7.39,
-   "premium_discount": "DISCOUNT",
-   "session": null,
-   "signal_id": "SH-c5d39097c15978fd",
-   "stacked_dol_count": 2,
-   "stop": 28034.1,
-   "target": 27724.4,
-   "target_classification": "EXTERNAL",
-   "trigger_time": "2026-12-21T06:23:00+00:00",
-   "variant": "V2.1-B2",
-   "zone_fresh": null
-  },
-  {
-   "bos_confirmed": false,
-   "direction": "SHORT",
-   "dol_label": "ASIA LOW",
-   "dol_price": 27724.4,
-   "entry": 27997.2,
-   "entry_model": "re_sweep",
-   "labels": [
-    "SECOND_SWEEP",
-    "SHORT_MIRROR",
-    "BIAS_AGAINST",
-    "BELOW_VALUE",
-    "PD_EQ_ALIGNED",
-    "RE_SWEEP",
-    "DISCOUNT_ENTRY",
-    "EXTERNAL_TARGET",
-    "DAILY_BIAS_LONG",
-    "VWAP_ABOVE",
-    "STRUCTURE_AGAINST",
-    "DXY_AGAINST",
-    "BIAS_COUNTER_STRONG",
-    "CONTINUATION",
-    "RETRACE_1M",
-    "TIGHT_STOP",
-    "ORIGIN_ZONE_NONE"
-   ],
-   "macro_window": "ASIA_LATE",
-   "opened_at": "2026-12-21T06:23:00+00:00",
-   "origin_label": "ROUND 28,000",
-   "pd_eq_aligned": true,
-   "pd_eq_bias": "SHORT",
-   "planned_rr": 14.75,
-   "premium_discount": "DISCOUNT",
-   "session": null,
-   "signal_id": "SH-ae0010acf65a0598",
-   "stacked_dol_count": 2,
-   "stop": 28015.7,
-   "target": 27724.4,
-   "target_classification": "EXTERNAL",
-   "trigger_time": "2026-12-21T06:23:00+00:00",
-   "variant": "V2.1-E",
-   "zone_fresh": null
-  }
- ],
+ "open_signals": [],
  "price_history": [
-  [
-   1797825660,
-   27954.7
-  ],
-  [
-   1797825720,
-   27958.7
-  ],
-  [
-   1797825780,
-   27947.8
-  ],
-  [
-   1797825840,
-   27950.9
-  ],
-  [
-   1797825900,
-   27943.4
-  ],
-  [
-   1797825960,
-   27950.5
-  ],
-  [
-   1797826020,
-   27947.9
-  ],
-  [
-   1797826080,
-   27945.9
-  ],
-  [
-   1797826140,
-   27947.7
-  ],
-  [
-   1797826200,
-   27951.0
-  ],
-  [
-   1797826260,
-   27954.4
-  ],
-  [
-   1797826320,
-   27958.3
-  ],
-  [
-   1797826380,
-   27968.2
-  ],
   [
    1797826440,
    27971.8
@@ -941,7 +721,59 @@
   ],
   [
    1797836400,
-   28032.2
+   28029.4
+  ],
+  [
+   1797836460,
+   28024.4
+  ],
+  [
+   1797836520,
+   28033.8
+  ],
+  [
+   1797836580,
+   28021.2
+  ],
+  [
+   1797836640,
+   28019.9
+  ],
+  [
+   1797836700,
+   28022.5
+  ],
+  [
+   1797836760,
+   28027.5
+  ],
+  [
+   1797836820,
+   28030.0
+  ],
+  [
+   1797836880,
+   28016.4
+  ],
+  [
+   1797836940,
+   28021.0
+  ],
+  [
+   1797837000,
+   28017.0
+  ],
+  [
+   1797837060,
+   28018.8
+  ],
+  [
+   1797837120,
+   28014.0
+  ],
+  [
+   1797837180,
+   28014.0
   ]
  ],
  "schema_version": 1
