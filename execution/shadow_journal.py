@@ -39,6 +39,12 @@ DEFAULT_SHADOW_LOG = (
     Path(__file__).resolve().parent.parent / "data" / "shadow_r8v2.jsonl"
 )
 
+# +1R stop-lock (Andy 22 Dec 2026 00:19 Brisbane, all variants):
+# effective from his approval, so already-open shadow trades arm
+# only on a 5M close past +1R after deploy, never retroactively
+# on pre-deploy candles; closed outcomes are never rewritten.
+PLUS1R_LOCK_FROM = datetime(2026, 12, 21, 14, 20, tzinfo=timezone.utc)
+
 # Quality labels recognised for journal splits.  Labels never gate;
 # unknown labels are still recorded verbatim.
 KNOWN_LABELS = (
@@ -290,6 +296,15 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
     one candle touches both, unless the partial was already taken
     on an earlier candle.  Gap fills at candle open throughout.
 
+    +1R stop-lock (Andy 22 Dec 2026, ALL variants): the first
+    closed 5M candle (evaluator outcome timeframe) whose close
+    is past +1R arms a stop AT +1R from the next candle; a wick
+    past +1R does not arm it.  It is a floor: B partial/BE, B2
+    BE, runner and Variant F trails may tighten past it, never
+    loosen it.  C's fixed 1:1 target exits before the lock can
+    arm.  A lock stop-out records +1.00R gross, +0.95R net of
+    the standard 0.05R slippage/cost.
+
     Returns an outcome dict, or None while unresolved (neither
     stop nor target touched yet).  Candles are mid OHLC dicts with
     optional bid_/ask_ OHLC; missing bid/ask falls back to mid.
@@ -428,6 +443,26 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                      else None, "price": price})
     fvg_be_taken = False
     fvg_trail_events = []
+    # +1R stop-lock state (all variants; see docstring).
+    plus1r_r = signal.get("plus1r_lock_r") or 1.0
+    plus1r_price = entry + sign * plus1r_r * risk
+    plus1r_from = PLUS1R_LOCK_FROM
+    if isinstance(signal.get("plus1r_lock_from"), str):
+        try:
+            plus1r_from = datetime.fromisoformat(
+                signal["plus1r_lock_from"].replace("Z", "+00:00"))
+        except ValueError:
+            pass
+    plus1r_armed = False
+    plus1r_events = []
+
+    def tighten_stop(new_stop):
+        """Ratchet active_stop favourable only (floor rule)."""
+        nonlocal active_stop
+        if sign * (new_stop - active_stop) > 0:
+            active_stop = new_stop
+            return True
+        return False
 
     for candle in candles_5m or []:
         start = candle_start(candle)
@@ -484,7 +519,12 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                 gap = (direction == "LONG" and open_ <= active_stop) or \
                     (direction == "SHORT" and open_ >= active_stop)
                 exit_price = open_ if gap else active_stop
-                close_reason = ("TRAILED_STOP_HIT" if runner_extensions
+                close_reason = (
+                    "PLUS1R_LOCK_HIT" if plus1r_armed
+                    and abs(active_stop - plus1r_price) < 1e-9
+                    else "TRAILED_STOP_HIT" if runner_extensions
+                    or (plus1r_armed
+                        and sign * (active_stop - plus1r_price) > 0)
                                 or (runner_enabled
                                     and active_stop != stop
                                     and not be_external_taken)
@@ -503,10 +543,10 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                     partial_exit_price = open_ if gap else partial_price
                     partial_taken = True
                 if partial_taken and be_hit:
-                    active_stop = entry  # breakeven for the runner
+                    tighten_stop(entry)  # BE runner; +1R floor holds
                 if be_external_hit and not be_external_taken:
                     be_external_taken = True
-                    active_stop = entry  # B2: BE at external level
+                    tighten_stop(entry)  # B2 BE; +1R floor holds
                 if target_hit:
                     reached = active_target
                     if runner_enabled:
@@ -640,7 +680,8 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                 anchors.append(
                     ("DISPLACEMENT", extreme - sign * trail_buffer))
             for reason, anchor in anchors:
-                if sign * (anchor - entry) >= 0 and \
+                floor = plus1r_price if plus1r_armed else entry
+                if sign * (anchor - floor) >= 0 and \
                         sign * (anchor - active_stop) > 0:
                     active_stop = anchor
                     runner_events.append({
@@ -657,7 +698,7 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
             if not fvg_be_taken and fav >= fvg_be_r:
                 fvg_be_taken = True
                 if sign * (entry - active_stop) > 0:
-                    active_stop = entry
+                    tighten_stop(entry)
                     fvg_trail_events.append({
                         "type": "STOP_TRAILED", "reason": "BREAKEVEN_1R",
                         "at": start.isoformat(),
@@ -704,7 +745,8 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                             "SWING_15M",
                             centre["high"] + fvg_trail_buffer, None))
                 for reason, anchor, label in anchors:
-                    if sign * (anchor - entry) >= 0 and \
+                    floor = plus1r_price if plus1r_armed else entry
+                    if sign * (anchor - floor) >= 0 and \
                             sign * (anchor - active_stop) > 0:
                         active_stop = anchor
                         fvg_trail_events.append({
@@ -712,6 +754,26 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                             "label": label,
                             "at": start.isoformat(),
                             "new_stop": active_stop})
+
+        # +1R stop-lock arming: 5M close past +1R (bid close
+        # long / ask close short), effective next candle via
+        # stop_hit being computed at candle start.  Wick-only
+        # excursions do not arm.  Post-deploy closes only.
+        if not plus1r_armed and exit_price is None \
+                and start is not None and start >= plus1r_from \
+                and (opened_dt is None or start >= opened_dt):
+            close_px = (candle.get("bid_close", candle["close"])
+                        if direction == "LONG"
+                        else candle.get("ask_close", candle["close"]))
+            if sign * (close_px - plus1r_price) > 0:
+                plus1r_armed = True
+                tighten_stop(plus1r_price)
+                plus1r_events.append({
+                    "type": "PLUS1R_LOCK_ARMED",
+                    "at": start.isoformat(),
+                    "close": close_px,
+                    "lock_price": plus1r_price,
+                    "new_stop": active_stop})
 
         if not measurement_done:
             # Measurement uses the original stop, stop-first.
@@ -789,6 +851,9 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
         "fvg_trail": fvg_trail_on,
         "fvg_be_taken": fvg_be_taken if fvg_trail_on else None,
         "fvg_trail_events": fvg_trail_events,
+        "plus1r_lock_armed": plus1r_armed,
+        "plus1r_lock_price": plus1r_price,
+        "plus1r_lock_events": plus1r_events,
     }
 
 
