@@ -2738,11 +2738,18 @@ class _Engine:
             "bos_confirmed": bool(bos.get("bos_confirmed")),
         }
         counter = combined["combined_agreement"] == "AGAINST"
-        strong = bool(
-            criteria["planned_rr_ge_3"]
-            and (criteria["second_sweep"]
-                 or criteria["stacked_dol_ge3"]
-                 or criteria["bos_confirmed"]))
+        # Andy 22 Dec 2026 09:39: F has no RR rule, so the
+        # counter-bias RR>=3 component does not apply to F;
+        # direction evidence (second sweep / stacked / BOS)
+        # is still required for a counter-bias F entry.
+        rr_exempt = bool(getattr(
+            self.config, "counter_bias_rr_exempt", False))
+        criteria["rr_exempt"] = rr_exempt
+        evidence = (criteria["second_sweep"]
+                    or criteria["stacked_dol_ge3"]
+                    or criteria["bos_confirmed"])
+        strong = bool(evidence if rr_exempt else
+                      criteria["planned_rr_ge_3"] and evidence)
         pd_eq = self._pd_eq_context(sign, entry)
         return {
             "combined_trend": combined["combined_trend"],
@@ -2757,7 +2764,8 @@ class _Engine:
             "criteria": criteria,
             "stacked_count": stacked.get("stacked_count"),
             "planned_rr": planned_rr,
-            "min_rr": self.config.counter_bias_min_rr,
+            "min_rr": (None if rr_exempt
+                       else self.config.counter_bias_min_rr),
             "verdict": (
                 "COUNTER_WEAK" if counter and not strong else
                 "COUNTER_STRONG" if counter else
@@ -2978,10 +2986,13 @@ class _Engine:
                         f"counter-bias vs {bias_compass['combined_trend']} "
                         f"combined ({bias_compass['combined_strength']}, "
                         f"1H {bias_compass['trend_1h']}, "
-                        f"4H {bias_compass['trend_4h']}); needs RR>="
-                        f"{bias_compass['min_rr']} plus second sweep / "
-                        f"stacked DOL>=3 / BOS; criteria "
-                        f"{bias_compass['criteria']}"),
+                        f"4H {bias_compass['trend_4h']}); needs "
+                        + ("second sweep / stacked DOL>=3 / BOS "
+                           "(RR-exempt variant); criteria "
+                           if bias_compass.get("min_rr") is None else
+                           f"RR>={bias_compass['min_rr']} plus second "
+                           f"sweep / stacked DOL>=3 / BOS; criteria ")
+                        + f"{bias_compass['criteria']}"),
                     planned_rr=planned_rr, entry=entry, stop=stop,
                     target=target, ny_a_plus=ny_a_plus,
                     bias_compass=bias_compass)
@@ -3809,7 +3820,7 @@ class _Engine:
                     "origin_zone_grade": "15M",
                     "entry_model_kind": "FVG_LIMIT",
                     "displacement_confirmed": True,
-                    "stop_anchor": "FVG_FAR_EDGE_5",
+                    "stop_anchor": "FVG_FAR_EDGE",
                     "sweep_peak": far_edge,
                     "leg_extreme": None, "retrace_extreme": None,
                     "entry_trigger_time":

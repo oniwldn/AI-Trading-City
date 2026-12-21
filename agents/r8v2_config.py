@@ -75,7 +75,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor"
 
 
 @dataclass(frozen=True)
@@ -234,6 +234,16 @@ class R8V2Config:
     # variants A/B/B2/D; comparator C stays pure R8, unchanged.
     counter_bias_min_rr: float = 3.0
     counter_bias_min_stacked: int = 3
+    # Andy 22 Dec 2026 09:39: Variant F has NO RR rule at all --
+    # "F shouldn't have a 1:2 rule. It should have the freedom to
+    # set a limit at key level inside 15m FVG and have stop at
+    # the other end up the FVG gap and take profit at next key
+    # level. With the +1R stop lock."  F is therefore exempt
+    # from the counter-bias RR>=3 component too (it would
+    # re-impose an RR bar); counter-bias F still needs direction
+    # evidence (second sweep / stacked DOL>=3 / BOS).  Compass,
+    # sessions, NY/holiday pause, news, daily -3R unchanged.
+    counter_bias_rr_exempt: bool = False
 
     # --- Extended levels + trend-day target extension ---
     # Andy 18 Dec 2026 10:33 (voice), per stale-levels design:
@@ -293,14 +303,21 @@ class R8V2Config:
     # crossing a key level -> pending limit AT that level in
     # bias direction; price retraces into level = fill; stop
     # beyond far edge of FVG + buffer; target NEXT closest key
-    # level (FVG never a target); RR>=2; 15/80 stop floor/cap.
+    # level (FVG never a target); 15/80 stop floor/cap.
+    # RR floor REMOVED for F only (Andy 22 Dec 2026 09:39, see
+    # counter_bias_rr_exempt): planned RR may be <2 (e.g. NYPM
+    # High 27941 -> ROUND 28000 = 1.73R, 22 Dec Asia).
     # Trailing "not too scared but not too greedy" (Andy):
     # no trail before +1R, breakeven at +1R, then trail behind
     # most recent 15M swing / passed key level minus buffer,
     # tightening only. Full position, no partials, no trend
     # extension/runner, no two-stage. Judged separately; the
     # successful-month bar stays Variant A, dials frozen.
-    fvg_limit_stop_buffer_points: float = 5.0
+    # Andy 22 Dec 2026 09:43 chart: stop AT the other end of
+    # the FVG, no buffer (entry NYPM High ~27941, stop 27914,
+    # 27pts, target 28000 = 2.19R; our old far-edge+5 stop
+    # 27907.6 widened risk to 33.85pts / 1.73R).  Exact edge.
+    fvg_limit_stop_buffer_points: float = 0.0
     fvg_limit_min_excursion_points: float = 15.0
     fvg_limit_max_pending_hours: float = 12.0
     fvg_trail_be_r: float = 1.0
@@ -350,5 +367,7 @@ VARIANTS = {
     # Andy 21 Dec 2026 23:57: Variant F earns a tower now.
     "V2.1-F": replace(
         DEFAULT_R8V2_CONFIG, variant="V2.1-F",
-        entry_style="FVG_LIMIT"),
+        entry_style="FVG_LIMIT",
+        min_planned_rr=0.0, short_min_planned_rr=0.0,
+        counter_bias_rr_exempt=True),  # no RR rule (Andy 22 Dec)
 }

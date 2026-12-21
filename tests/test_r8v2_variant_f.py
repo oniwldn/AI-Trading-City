@@ -34,7 +34,7 @@ def at(hour, minute=0):
     return MONDAY.replace(hour=hour, minute=minute)
 
 
-def scenario(fill=True, expire_target=False, pd_eq_entry=False):
+def scenario(fill=True, expire_target=False, pd_eq_entry=False, pdh=27877):
     daily = [candle(MONDAY - timedelta(days=10 - i), 27700, 27850,
                     27550, 27750) for i in range(10)]
     if pd_eq_entry:
@@ -42,7 +42,7 @@ def scenario(fill=True, expire_target=False, pd_eq_entry=False):
         daily.append(candle(MONDAY - timedelta(days=1), 27950, 28086,
                             27900, 27960))
     else:
-        daily.append(candle(MONDAY - timedelta(days=1), 27750, 27877,
+        daily.append(candle(MONDAY - timedelta(days=1), 27750, pdh,
                             27600, 27800))  # PDH 27877 / PDL 27600
     # Bearish-leaning HTF so compass does not block the short.
     one_hour = [candle(at(0) - timedelta(hours=30 - i),
@@ -123,7 +123,7 @@ class VariantFTests(unittest.TestCase):
         self.assertEqual(plan["direction"], "SHORT")
         self.assertEqual(plan["entry"], 27993)
         self.assertEqual(plan["origin_label"], "LONDON LOW")
-        self.assertEqual(plan["stop"], 28028)  # FVG top 28023 + 5
+        self.assertEqual(plan["stop"], 28023)  # exact FVG top, no buffer (Andy 22 Dec 09:43)
         self.assertEqual(plan["target"], 27877)  # PDH, next key level
         self.assertGreaterEqual(plan["planned_rr"], 2.0)
         self.assertIn("FVG_LIMIT", plan["labels"])
@@ -142,6 +142,31 @@ class VariantFTests(unittest.TestCase):
         self.assertEqual(plan["origin_label"], "PD EQ")
         self.assertEqual(plan["target"], 27900)
         self.assertIn("+variant-f-pd-eq", plan["phase"])
+
+    def test_no_rr_floor_low_rr_fills(self):
+        # Andy 22 Dec 2026 09:39: "F shouldn't have a 1:2 rule."
+        # PDH 27938 -> target 55pts, stop width 30 -> RR 1.83 < 2;
+        # must still fill at London Low. Phase-labelled.
+        snap, now = scenario(pdh=27938)
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-F"])
+        plan = result["trade_plan"]
+        self.assertIsNotNone(plan, result["audit_events"])
+        self.assertEqual(plan["entry"], 27993)
+        self.assertEqual(plan["target"], 27938)
+        self.assertLess(plan["planned_rr"], 2.0)
+        self.assertIn("+variant-f-no-rr-floor", plan["phase"])
+        self.assertTrue(plan["plus1r_lock_enabled"])
+
+    def test_rr_floor_removed_f_only(self):
+        self.assertEqual(VARIANTS["V2.1-F"].min_planned_rr, 0.0)
+        self.assertEqual(VARIANTS["V2.1-F"].short_min_planned_rr, 0.0)
+        self.assertTrue(VARIANTS["V2.1-F"].counter_bias_rr_exempt)
+        for name in ("V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-D",
+                     "V2.1-E"):
+            self.assertEqual(VARIANTS[name].min_planned_rr, 2.0, name)
+            self.assertFalse(
+                VARIANTS[name].counter_bias_rr_exempt, name)
 
     def test_pending_when_no_retrace_fill(self):
         snap, now = scenario(fill=False)
