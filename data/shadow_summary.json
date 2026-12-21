@@ -1,18 +1,18 @@
 {
  "counts": {
-  "near_miss": 11094,
+  "near_miss": 11143,
   "open": 0,
   "outcomes": 43,
   "signals": 43
  },
- "generated_at": "2026-12-21T14:31:07.264231+00:00",
- "last_poll_at": "2026-12-21T14:31:07.264231+00:00",
+ "generated_at": "2026-12-21T14:42:36.745975+00:00",
+ "last_poll_at": "2026-12-21T14:42:36.745975+00:00",
  "live_price": {
-  "ask": 28028.4,
-  "bid": 28027.1,
+  "ask": 27898.4,
+  "bid": 27897.3,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 1.3000000000029104,
-  "utc_time": "2026-12-21T14:30:00+00:00"
+  "spread": 1.1000000000021828,
+  "utc_time": "2026-12-21T14:40:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 126,
@@ -22,7 +22,7 @@
   "DAILY_NET_STOP": 84,
   "MAX_TRADES_DAY": 89,
   "NO_1H_FVG_ZONE": 162,
-  "NO_5M_FVG": 489,
+  "NO_5M_FVG": 495,
   "NO_DOL_ROOM": 38,
   "NO_FVG_ZONE": 12,
   "NO_RETRACE": 262,
@@ -32,9 +32,9 @@
   "RR_FLOOR": 1154,
   "SHORT_CAP": 12,
   "SHORT_RR_BAR": 294,
-  "STALE_TRIGGER": 1992,
-  "STOP_TOO_WIDE": 4761,
-  "SWEEP_FLAGGED": 1134
+  "STALE_TRIGGER": 1998,
+  "STOP_TOO_WIDE": 4778,
+  "SWEEP_FLAGGED": 1154
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -944,6 +944,34 @@
  "recent_sweeps": [
   {
    "direction": "SHORT",
+   "origin_label": "PDH",
+   "origin_price": 27878.4,
+   "sweep_time": "2026-12-21T14:35:00+00:00",
+   "trigger_time": "2026-12-21T14:35:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "ROUND 28,000",
+   "origin_price": 28000.0,
+   "sweep_time": "2026-12-21T14:30:00+00:00",
+   "trigger_time": "2026-12-21T14:30:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "PDH",
+   "origin_price": 27878.4,
+   "sweep_time": "2026-12-21T14:30:00+00:00",
+   "trigger_time": "2026-12-21T14:30:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "ASIA HIGH",
+   "origin_price": 28053.9,
+   "sweep_time": "2026-12-21T14:30:00+00:00",
+   "trigger_time": "2026-12-21T14:30:00+00:00"
+  },
+  {
+   "direction": "SHORT",
    "origin_label": "ROUND 28,000",
    "origin_price": 28000.0,
    "sweep_time": "2026-12-21T14:25:00+00:00",
@@ -997,34 +1025,6 @@
    "origin_price": 28053.9,
    "sweep_time": "2026-12-21T10:20:00+00:00",
    "trigger_time": "2026-12-21T10:20:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "ASIA HIGH",
-   "origin_price": 28053.9,
-   "sweep_time": "2026-12-21T09:55:00+00:00",
-   "trigger_time": "2026-12-21T09:55:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "ASIA HIGH",
-   "origin_price": 28053.9,
-   "sweep_time": "2026-12-21T09:50:00+00:00",
-   "trigger_time": "2026-12-21T09:50:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "ASIA HIGH",
-   "origin_price": 28053.9,
-   "sweep_time": "2026-12-21T09:45:00+00:00",
-   "trigger_time": "2026-12-21T09:45:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "ASIA HIGH",
-   "origin_price": 28053.9,
-   "sweep_time": "2026-12-21T09:30:00+00:00",
-   "trigger_time": "2026-12-21T09:30:00+00:00"
   }
  ],
  "schema_version": 1,
