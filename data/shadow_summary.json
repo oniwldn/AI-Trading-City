@@ -1,18 +1,18 @@
 {
  "counts": {
-  "near_miss": 10879,
+  "near_miss": 10897,
   "open": 0,
   "outcomes": 38,
   "signals": 38
  },
- "generated_at": "2026-12-21T09:25:14.161300+00:00",
- "last_poll_at": "2026-12-21T09:25:14.161300+00:00",
+ "generated_at": "2026-12-21T09:43:22.186212+00:00",
+ "last_poll_at": "2026-12-21T09:43:22.186212+00:00",
  "live_price": {
-  "ask": 28035.7,
-  "bid": 28033.1,
+  "ask": 28069.9,
+  "bid": 28067.3,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.600000000002183,
-  "utc_time": "2026-12-21T09:25:00+00:00"
+  "utc_time": "2026-12-21T09:40:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 126,
@@ -22,19 +22,19 @@
   "DAILY_NET_STOP": 84,
   "MAX_TRADES_DAY": 89,
   "NO_1H_FVG_ZONE": 162,
-  "NO_5M_FVG": 482,
+  "NO_5M_FVG": 483,
   "NO_DOL_ROOM": 35,
   "NO_FVG_ZONE": 12,
   "NO_RETRACE": 251,
   "NY_NOT_A_PLUS": 37,
   "OPEN_SIGNAL": 164,
-  "OUT_OF_SESSION": 200,
+  "OUT_OF_SESSION": 208,
   "RR_FLOOR": 1098,
   "SHORT_CAP": 12,
   "SHORT_RR_BAR": 293,
-  "STALE_TRIGGER": 1946,
+  "STALE_TRIGGER": 1950,
   "STOP_TOO_WIDE": 4761,
-  "SWEEP_FLAGGED": 1074
+  "SWEEP_FLAGGED": 1079
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -901,6 +901,13 @@
  ],
  "recent_sweeps": [
   {
+   "direction": "SHORT",
+   "origin_label": "ASIA HIGH",
+   "origin_price": 28053.9,
+   "sweep_time": "2026-12-21T09:30:00+00:00",
+   "trigger_time": "2026-12-21T09:30:00+00:00"
+  },
+  {
    "direction": "LONG",
    "origin_label": "ROUND 28,000",
    "origin_price": 28000.0,
@@ -976,13 +983,6 @@
    "origin_price": 28000.0,
    "sweep_time": "2026-12-21T06:15:00+00:00",
    "trigger_time": "2026-12-21T06:15:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "ROUND 28,000",
-   "origin_price": 28000.0,
-   "sweep_time": "2026-12-21T06:00:00+00:00",
-   "trigger_time": "2026-12-21T06:00:00+00:00"
   }
  ],
  "schema_version": 1,
