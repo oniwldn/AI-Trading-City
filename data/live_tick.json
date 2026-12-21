@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-21T13:39:51.686291+00:00",
+ "generated_at": "2026-12-21T13:40:57.096733+00:00",
  "last_closed_signal": {
   "bos_confirmed": false,
   "closed_at": "2026-12-21T11:55:00+00:00",
@@ -48,12 +48,11 @@
   "zone_fresh": null
  },
  "live_price": {
-  "ask": 27977.1,
-  "bid": 27974.5,
-  "raw_timestamp": 1797860340,
+  "ask": 27974.0,
+  "bid": 27971.4,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.599999999998545,
-  "utc_time": "2026-12-21T13:39:00+00:00"
+  "utc_time": "2026-12-21T13:40:00+00:00"
  },
  "open_signals": [
   {
@@ -143,13 +142,104 @@
    "trigger_time": "2026-12-21T10:29:00+00:00",
    "variant": "V2.1-B",
    "zone_fresh": null
+  },
+  {
+   "bos_confirmed": false,
+   "direction": "SHORT",
+   "dol_label": "ASIA LOW",
+   "dol_price": 27724.4,
+   "entry": 27968.3,
+   "entry_model": "re_sweep",
+   "labels": [
+    "SECOND_SWEEP",
+    "HTF_FVG",
+    "HTF_FVG_DEPTH",
+    "SHORT_MIRROR",
+    "BIAS_AGAINST",
+    "PD_EQ_ALIGNED",
+    "RE_SWEEP",
+    "DISCOUNT_ENTRY",
+    "ZONE_15M",
+    "MITIGATED_ZONE",
+    "INSTITUTIONAL_ZONE",
+    "EXTERNAL_TARGET",
+    "DAILY_BIAS_LONG",
+    "VWAP_ABOVE",
+    "STRUCTURE_AGAINST",
+    "DXY_AGAINST",
+    "V2_A_PLUS",
+    "BIAS_COUNTER_STRONG",
+    "CONTINUATION",
+    "RETRACE_1M",
+    "ORIGIN_ZONE_15M"
+   ],
+   "macro_window": "LONDON_OTHER",
+   "opened_at": "2026-12-21T13:38:00+00:00",
+   "origin_label": "ROUND 28,000",
+   "pd_eq_aligned": true,
+   "pd_eq_bias": "SHORT",
+   "planned_rr": 4.55,
+   "premium_discount": "DISCOUNT",
+   "session": null,
+   "signal_id": "SH-c378d6a39c43f173",
+   "stacked_dol_count": 2,
+   "stop": 28021.9,
+   "target": 27724.4,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-21T13:38:00+00:00",
+   "variant": "V2.1-B2",
+   "zone_fresh": false
+  },
+  {
+   "bos_confirmed": false,
+   "direction": "SHORT",
+   "dol_label": "ASIA LOW",
+   "dol_price": 27724.4,
+   "entry": 27968.3,
+   "entry_model": "re_sweep",
+   "labels": [
+    "SECOND_SWEEP",
+    "HTF_FVG",
+    "HTF_FVG_DEPTH",
+    "SHORT_MIRROR",
+    "BIAS_AGAINST",
+    "PD_EQ_ALIGNED",
+    "RE_SWEEP",
+    "DISCOUNT_ENTRY",
+    "ZONE_15M",
+    "MITIGATED_ZONE",
+    "INSTITUTIONAL_ZONE",
+    "EXTERNAL_TARGET",
+    "DAILY_BIAS_LONG",
+    "VWAP_ABOVE",
+    "STRUCTURE_AGAINST",
+    "DXY_AGAINST",
+    "V2_A_PLUS",
+    "BIAS_COUNTER_STRONG",
+    "CONTINUATION",
+    "RETRACE_1M",
+    "TIGHT_STOP",
+    "ORIGIN_ZONE_15M"
+   ],
+   "macro_window": "LONDON_OTHER",
+   "opened_at": "2026-12-21T13:38:00+00:00",
+   "origin_label": "ROUND 28,000",
+   "pd_eq_aligned": true,
+   "pd_eq_bias": "SHORT",
+   "planned_rr": 10.16,
+   "premium_discount": "DISCOUNT",
+   "session": null,
+   "signal_id": "SH-89fa367d4618f095",
+   "stacked_dol_count": 2,
+   "stop": 27992.3,
+   "target": 27724.4,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-21T13:38:00+00:00",
+   "variant": "V2.1-E",
+   "zone_fresh": false
   }
  ],
  "price_history": [
-  [
-   1797849600,
-   28038.3
-  ],
   [
    1797849660,
    28032.6
@@ -864,7 +954,11 @@
   ],
   [
    1797860340,
-   27974.5
+   27972.4
+  ],
+  [
+   1797860400,
+   27971.4
   ]
  ],
  "schema_version": 1
