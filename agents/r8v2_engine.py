@@ -3589,7 +3589,7 @@ class _Engine:
         Session extremes use only candles before ``as_of`` so e.g.
         London Low is the low that existed when the FVG displaced
         through it, not a later lower low.  Returns deduped
-        [{label, price}] session/PD/PW/extended/round levels.
+        [{label, price}] session/PD (incl. PD EQ)/PW/extended/round levels.
         """
         day = self.session_day
         found = []
@@ -3617,6 +3617,12 @@ class _Engine:
             last = prior[-1]
             found.append(("PDH", last["high"]))
             found.append(("PDL", last["low"]))
+            # Andy 22 Dec 00:12: "PD EQ also" -- previous-day
+            # equilibrium (PDH/PDL midpoint) is a Variant F key
+            # level (entry + next-level target). F-only: this
+            # level set feeds evaluate_fvg_limit alone.
+            found.append(("PD EQ",
+                          (last["high"] + last["low"]) / 2.0))
             monday = day - timedelta(days=day.weekday())
             prior_week = [
                 c for c in prior

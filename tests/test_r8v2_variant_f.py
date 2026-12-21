@@ -34,11 +34,16 @@ def at(hour, minute=0):
     return MONDAY.replace(hour=hour, minute=minute)
 
 
-def scenario(fill=True, expire_target=False):
+def scenario(fill=True, expire_target=False, pd_eq_entry=False):
     daily = [candle(MONDAY - timedelta(days=10 - i), 27700, 27850,
                     27550, 27750) for i in range(10)]
-    daily.append(candle(MONDAY - timedelta(days=1), 27750, 27877,
-                        27600, 27800))  # PDH 27877 / PDL 27600
+    if pd_eq_entry:
+        # PDH 28086 / PDL 27900 -> PD EQ 27993 inside the FVG.
+        daily.append(candle(MONDAY - timedelta(days=1), 27950, 28086,
+                            27900, 27960))
+    else:
+        daily.append(candle(MONDAY - timedelta(days=1), 27750, 27877,
+                            27600, 27800))  # PDH 27877 / PDL 27600
     # Bearish-leaning HTF so compass does not block the short.
     one_hour = [candle(at(0) - timedelta(hours=30 - i),
                        28200 - i * 8, 28230 - i * 8,
@@ -74,7 +79,7 @@ def scenario(fill=True, expire_target=False):
     # retrace fill at 27993 (23:35 candle high 27996).
     t = at(18, 0)
     while t < at(21, 30):
-        low = 27993 if t == at(20, 0) else 28010
+        low = 27993 if (t == at(20, 0) and not pd_eq_entry) else 28010
         five.append(candle(t, 28050, 28076, low, 28045))
         t += timedelta(minutes=5)
     five += [
@@ -123,6 +128,20 @@ class VariantFTests(unittest.TestCase):
         self.assertGreaterEqual(plan["planned_rr"], 2.0)
         self.assertIn("FVG_LIMIT", plan["labels"])
         self.assertIn("+variant-f-fvg-limit", plan["phase"])
+
+    def test_pd_eq_is_f_entry_and_target_level(self):
+        # Andy 22 Dec 00:12 "PD EQ also": PD EQ (27993) inside
+        # the 15M FVG is the limit entry; target is next key
+        # level below (PDL 27900). Phase-labelled.
+        snap, now = scenario(pd_eq_entry=True)
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-F"])
+        plan = result["trade_plan"]
+        self.assertIsNotNone(plan, result["audit_events"])
+        self.assertEqual(plan["entry"], 27993)
+        self.assertEqual(plan["origin_label"], "PD EQ")
+        self.assertEqual(plan["target"], 27900)
+        self.assertIn("+variant-f-pd-eq", plan["phase"])
 
     def test_pending_when_no_retrace_fill(self):
         snap, now = scenario(fill=False)
