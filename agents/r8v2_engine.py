@@ -3032,6 +3032,8 @@ class _Engine:
             if self.config.partial_fraction else None,
             "be_after_r": self.config.be_after_r
             if self.config.partial_fraction else None,
+            "plus1r_lock_enabled": self.config.plus1r_lock_enabled,
+            "plus1r_lock_r": self.config.plus1r_lock_r,
             "ny_a_plus": ny_a_plus,
             "ny_gap": ny_gap,
             "bias_compass": bias_compass,

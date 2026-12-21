@@ -75,7 +75,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef"
 
 
 @dataclass(frozen=True)
@@ -306,15 +306,19 @@ class R8V2Config:
     fvg_trail_be_r: float = 1.0
     fvg_trail_buffer_points: float = 10.0
 
-    # --- +1R stop-lock, ALL variants (Andy 22 Dec 2026 00:19,
-    # approved 00:20 knowing it breaks the 21 Dec freeze):
-    # once a 5M candle CLOSES past +1R, stop locks AT +1R
-    # (profit floor, not breakeven) from the next candle.
-    # Floor only: B/B2/runner/F mechanisms may tighten past
-    # it, never loosen it.  Andy 22 Dec 00:20: tweak window
-    # to 31 Dec 2026, freeze + successful-month clock start
-    # 1 Jan 2027, bar terms unchanged.
+    # --- +1R stop-lock (Andy 22 Dec 2026 00:19, approved
+    # 00:20 knowing it breaks the 21 Dec freeze): once a 5M
+    # candle CLOSES past +1R, stop locks AT +1R (profit
+    # floor, not breakeven) from the next candle.  Floor
+    # only: runner/F mechanisms may tighten past it, never
+    # loosen it.  Andy 22 Dec 00:20: tweak window to 31 Dec
+    # 2026, freeze + successful-month clock start 1 Jan
+    # 2027, bar terms unchanged.
+    # Allocation (Andy 22 Dec 01:49, all-variants backtest):
+    # lock KEPT where it benefited (A/D/E/F), REMOVED where
+    # it hurt (B/B2/C return to pre-lock management).
     plus1r_lock_r: float = 1.0
+    plus1r_lock_enabled: bool = True
 
 
 DEFAULT_R8V2_CONFIG = R8V2Config()
@@ -322,13 +326,16 @@ DEFAULT_R8V2_CONFIG = R8V2Config()
 VARIANTS = {
     "V2.1-A": DEFAULT_R8V2_CONFIG,
     "V2.1-B": replace(
-        DEFAULT_R8V2_CONFIG, variant="V2.1-B", partial_fraction=0.5),
+        DEFAULT_R8V2_CONFIG, variant="V2.1-B", partial_fraction=0.5,
+        plus1r_lock_enabled=False),  # lock hurt B in backtest
     "V2.1-B2": replace(
         DEFAULT_R8V2_CONFIG, variant="V2.1-B2",
-        be_mode="EXTERNAL_LEVEL"),
+        be_mode="EXTERNAL_LEVEL",
+        plus1r_lock_enabled=False),  # lock clipped B2 runners
     "V2.1-C": replace(
         DEFAULT_R8V2_CONFIG, variant="V2.1-C", kind="COMPARATOR",
-        target_mode="FIXED_R", min_planned_rr=0.0),
+        target_mode="FIXED_R", min_planned_rr=0.0,
+        plus1r_lock_enabled=False),  # 1:1 exits first; clean off
     "V2.1-D": replace(
         DEFAULT_R8V2_CONFIG, variant="V2.1-D",
         entry_style="CONTINUATION"),

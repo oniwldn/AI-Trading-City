@@ -1,9 +1,10 @@
-""" +1R stop-lock tests (Andy 22 Dec 2026 00:19, all variants).
+""" +1R stop-lock tests (Andy 22 Dec 2026 00:19; allocation
+01:49 keeps lock on A/D/E/F, off B/B2/C).
 
 Rule: first 5M candle CLOSE past +1R locks stop AT +1R from the
-next candle; wick past +1R does not arm; floor only (B/B2/runner/F
-may tighten past it, never loosen); C 1:1 target exits first;
-pre-deploy closes never arm retroactively.
+next candle; wick past +1R does not arm; floor only (runner/F
+may tighten past it, never loosen); B/B2/C never arm and keep
+pre-lock management; pre-deploy closes never arm retroactively.
 """
 
 import unittest
@@ -64,29 +65,37 @@ class Plus1RLockTest(unittest.TestCase):
         self.assertEqual(out["exit_price"], 90.0)
         self.assertAlmostEqual(out["outcome_r"], 0.95)
 
-    def test_b_partial_be_never_loosens_lock(self):
+    def test_b_no_lock_partial_be_management_unchanged(self):
+        # Allocation: lock hurt B (+4.24 -> +0.66 backtest), off.
         out = shadow_journal.evaluate_shadow_outcome(
             signal(variant="V2.1-B", partial_fraction=0.5,
                    partial_r=2.0, be_after_r=2.0), [
-                candle(0, 100, 112, 99, 111),   # arm lock 110
+                candle(0, 100, 112, 99, 111),   # close past +1R
                 candle(1, 111, 121, 110.5, 119),  # partial+BE trigger
-                candle(2, 119, 120, 109, 112),  # stops at lock, not BE
+                candle(2, 119, 120, 99, 105),   # runner stops at BE
             ])
+        self.assertFalse(out["plus1r_lock_enabled"])
+        self.assertFalse(out["plus1r_lock_armed"])
         self.assertTrue(out["partial_taken"])
-        self.assertEqual(out["exit_price"], 110.0)
-        self.assertAlmostEqual(out["gross_r"], 1.5)  # .5*2R + .5*1R
+        self.assertEqual(out["close_reason"], "BE_STOP_HIT")
+        self.assertEqual(out["exit_price"], 100.0)
+        self.assertAlmostEqual(out["gross_r"], 1.0)  # .5*2R + .5*0
 
-    def test_b2_external_be_never_loosens_lock(self):
+    def test_b2_no_lock_external_be_management_unchanged(self):
+        # Allocation: lock clipped B2 runners (+8.00 -> -9.23), off.
         out = shadow_journal.evaluate_shadow_outcome(
             signal(variant="V2.1-B2", be_mode="EXTERNAL_LEVEL",
                    be_external_level={"price": 115.0}), [
-                candle(0, 100, 112, 99, 111),   # arm lock 110
+                candle(0, 100, 112, 99, 111),   # close past +1R
                 candle(1, 111, 116, 110.5, 112),  # B2 BE trigger
-                candle(2, 112, 113, 109, 110.5),
+                candle(2, 112, 113, 99, 105),   # stops at BE, not lock
             ])
+        self.assertFalse(out["plus1r_lock_enabled"])
+        self.assertFalse(out["plus1r_lock_armed"])
         self.assertTrue(out["be_external_taken"])
-        self.assertEqual(out["exit_price"], 110.0)
-        self.assertAlmostEqual(out["outcome_r"], 0.95)
+        self.assertEqual(out["close_reason"], "BE_STOP_HIT")
+        self.assertEqual(out["exit_price"], 100.0)
+        self.assertAlmostEqual(out["outcome_r"], -0.05)
 
     def test_runner_extension_never_loosens_lock(self):
         out = shadow_journal.evaluate_shadow_outcome(
@@ -124,6 +133,40 @@ class Plus1RLockTest(unittest.TestCase):
         self.assertEqual(out["close_reason"], "TARGET_HIT")
         self.assertEqual(out["exit_price"], 110.0)
         self.assertAlmostEqual(out["outcome_r"], 0.95)
+
+    def test_lock_arms_for_adef_only(self):
+        for variant in ("V2.1-A", "V2.1-D", "V2.1-E", "V2.1-F"):
+            out = shadow_journal.evaluate_shadow_outcome(
+                signal(variant=variant), [
+                    candle(0, 100, 112, 99, 111),
+                    candle(1, 111, 112, 109, 110.5)])
+            self.assertTrue(out["plus1r_lock_enabled"], variant)
+            self.assertEqual(out["close_reason"],
+                             "PLUS1R_LOCK_HIT", variant)
+        for variant in ("V2.1-B", "V2.1-B2", "V2.1-C"):
+            out = shadow_journal.evaluate_shadow_outcome(
+                signal(variant=variant), [
+                    candle(0, 100, 112, 99, 111),
+                    candle(1, 111, 112, 89, 92)])
+            self.assertFalse(out["plus1r_lock_enabled"], variant)
+            self.assertFalse(out["plus1r_lock_armed"], variant)
+            self.assertEqual(out["close_reason"], "STOP_HIT", variant)
+
+    def test_config_allocation_flags(self):
+        from agents.r8v2_config import VARIANTS
+        for variant in ("V2.1-A", "V2.1-D", "V2.1-E", "V2.1-F"):
+            self.assertTrue(
+                VARIANTS[variant].plus1r_lock_enabled, variant)
+        for variant in ("V2.1-B", "V2.1-B2", "V2.1-C"):
+            self.assertFalse(
+                VARIANTS[variant].plus1r_lock_enabled, variant)
+
+    def test_explicit_flag_overrides_variant_default(self):
+        out = shadow_journal.evaluate_shadow_outcome(
+            signal(variant="V2.1-B", plus1r_lock_enabled=True), [
+                candle(0, 100, 112, 99, 111),
+                candle(1, 111, 112, 109, 110.5)])
+        self.assertEqual(out["close_reason"], "PLUS1R_LOCK_HIT")
 
     def test_pre_deploy_close_does_not_arm_retroactively(self):
         # No override: default effective 21 Dec 14:20 UTC.
