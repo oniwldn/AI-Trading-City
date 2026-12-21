@@ -1,18 +1,18 @@
 {
  "counts": {
-  "near_miss": 10157,
+  "near_miss": 10173,
   "open": 0,
   "outcomes": 34,
   "signals": 34
  },
- "generated_at": "2026-12-21T05:03:40.105729+00:00",
- "last_poll_at": "2026-12-21T05:03:40.105729+00:00",
+ "generated_at": "2026-12-21T05:10:26.225398+00:00",
+ "last_poll_at": "2026-12-21T05:10:26.225398+00:00",
  "live_price": {
-  "ask": 27992.5,
-  "bid": 27989.7,
+  "ask": 27964.1,
+  "bid": 27961.3,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
-  "utc_time": "2026-12-21T05:00:00+00:00"
+  "utc_time": "2026-12-21T05:10:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 50,
@@ -32,9 +32,9 @@
   "RR_FLOOR": 933,
   "SHORT_CAP": 12,
   "SHORT_RR_BAR": 293,
-  "STALE_TRIGGER": 1658,
+  "STALE_TRIGGER": 1662,
   "STOP_TOO_WIDE": 4761,
-  "SWEEP_FLAGGED": 989
+  "SWEEP_FLAGGED": 999
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -881,6 +881,20 @@
  "recent_sweeps": [
   {
    "direction": "SHORT",
+   "origin_label": "ROUND 28,000",
+   "origin_price": 28000.0,
+   "sweep_time": "2026-12-21T04:55:00+00:00",
+   "trigger_time": "2026-12-21T04:55:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "ASIA HIGH",
+   "origin_price": 27996.9,
+   "sweep_time": "2026-12-21T04:55:00+00:00",
+   "trigger_time": "2026-12-21T04:55:00+00:00"
+  },
+  {
+   "direction": "SHORT",
    "origin_label": "ASIA HIGH",
    "origin_price": 27982.8,
    "sweep_time": "2026-12-21T03:20:00+00:00",
@@ -948,20 +962,6 @@
    "origin_price": 27500.0,
    "sweep_time": "2026-12-18T15:40:00+00:00",
    "trigger_time": "2026-12-18T15:40:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "PDH",
-   "origin_price": 27446.9,
-   "sweep_time": "2026-12-18T15:30:00+00:00",
-   "trigger_time": "2026-12-18T15:30:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "PDH",
-   "origin_price": 27446.9,
-   "sweep_time": "2026-12-18T15:25:00+00:00",
-   "trigger_time": "2026-12-18T15:25:00+00:00"
   }
  ],
  "schema_version": 1,
