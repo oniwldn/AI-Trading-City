@@ -77,7 +77,7 @@ class ShadowSummaryTests(unittest.TestCase):
         summary = build_summary(Path(self.tmp.name) / "missing.jsonl",
                                 now=NOW)
         self.assertEqual(summary["counts"]["signals"], 0)
-        self.assertEqual(set(summary["variants"]), {"V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-C", "V2.1-D", "V2.1-E"})
+        self.assertEqual(set(summary["variants"]), {"V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-C", "V2.1-D", "V2.1-E", "V2.1-F"})
 
     def test_publisher_throttles_unless_counts_change(self):
         _seed(self.log)

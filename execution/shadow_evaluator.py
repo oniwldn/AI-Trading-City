@@ -107,6 +107,11 @@ def trading_day_window(now):
 
 
 def _entry_event_key(sig, outcome):
+    # Variant F counts separately toward the daily net stop
+    # (Andy 21 Dec 2026), like C/D/E-alone; A/B/B2/E shared-entry
+    # counting is unchanged.
+    if sig and sig.get("variant") == "V2.1-F":
+        return ("V2.1-F", sig.get("signal_id"))
     if sig:
         return (
             sig.get("trigger_time") or sig.get("opened_at"),
@@ -146,7 +151,7 @@ def _closed_events(rows, now):
 # shared A/B/B2 entry (Andy-primary, full position); C/D are
 # separate events via their own entry/target in the key.
 _REPRESENTATIVE_ORDER = ("V2.1-A", "V2.1-B2", "V2.1-B",
-                         "V2.1-C", "V2.1-D", "V2.1-E")
+                         "V2.1-C", "V2.1-D", "V2.1-E", "V2.1-F")
 
 
 def daily_net_r(rows, now):

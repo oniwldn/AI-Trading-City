@@ -83,6 +83,8 @@ KNOWN_LABELS = (
     "STRUCTURE_AGAINST",
     "DXY_AGREE",
     "DXY_AGAINST",
+    "FVG_LIMIT",  # Variant F (Andy 21 Dec 2026 23:57)
+    "LIMIT_FILL",
 )
 
 
@@ -404,6 +406,28 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
             two_stage_session_open = None
     runner_upgraded = False
     confirm_detail = None
+    # Variant F trailing (Andy 21 Dec 2026 23:57, "not too
+    # scared but not too greedy"): no trail before +1R, stop to
+    # breakeven at +1R, then trail behind most recent completed
+    # 15M swing / passed key level minus buffer, tightening
+    # only, applied from the next candle (no intrabar lookahead).
+    # Full position to target or trailed stop; no partials.
+    fvg_trail = signal.get("fvg_limit") or {}
+    fvg_trail_on = signal.get("variant") == "V2.1-F" and bool(fvg_trail)
+    fvg_be_r = fvg_trail.get("trail_be_r") or 1.0
+    fvg_trail_buffer = fvg_trail.get("trail_buffer_points")
+    fvg_trail_buffer = 10.0 if fvg_trail_buffer is None \
+        else fvg_trail_buffer
+    fvg_trail_levels = []
+    if fvg_trail_on:
+        for lv in fvg_trail.get("trail_levels") or []:
+            price = lv.get("price") if isinstance(lv, dict) else lv
+            if price is not None and sign * (price - entry) > 0:
+                fvg_trail_levels.append(
+                    {"label": lv.get("label") if isinstance(lv, dict)
+                     else None, "price": price})
+    fvg_be_taken = False
+    fvg_trail_events = []
 
     for candle in candles_5m or []:
         start = candle_start(candle)
@@ -464,8 +488,12 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                                 or (runner_enabled
                                     and active_stop != stop
                                     and not be_external_taken)
+                                or (fvg_trail_on and fvg_be_taken
+                                    and sign * (active_stop - entry) > 0)
                                 else "BE_STOP_HIT" if partial_taken
-                                or be_external_taken else "STOP_HIT")
+                                or be_external_taken
+                                or (fvg_trail_on and fvg_be_taken)
+                                else "STOP_HIT")
                 closed_at = start
             else:
                 if not partial_taken and partial_hit:
@@ -622,6 +650,69 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                         "extension": runner_extensions,
                     })
 
+        # Variant F trail ratchet (applies from next candle).
+        if fvg_trail_on and exit_price is None \
+                and opened_dt is not None and start is not None \
+                and start >= opened_dt:
+            if not fvg_be_taken and fav >= fvg_be_r:
+                fvg_be_taken = True
+                if sign * (entry - active_stop) > 0:
+                    active_stop = entry
+                    fvg_trail_events.append({
+                        "type": "STOP_TRAILED", "reason": "BREAKEVEN_1R",
+                        "at": start.isoformat(),
+                        "new_stop": active_stop})
+            if fvg_be_taken:
+                anchors = []
+                for lv in fvg_trail_levels:
+                    passed = (high >= lv["price"] if sign > 0
+                              else low <= lv["price"])
+                    if passed:
+                        anchors.append((
+                            "PASSED_KEY_LEVEL",
+                            lv["price"] - sign * fvg_trail_buffer,
+                            lv.get("label")))
+                # Completed 15M buckets from 5M history; fractal
+                # swing (2 buckets either side) in trade direction.
+                buckets = {}
+                for c in candle_history:
+                    cs = candle_start(c)
+                    if cs is None:
+                        continue
+                    bucket = cs.replace(
+                        minute=(cs.minute // 15) * 15,
+                        second=0, microsecond=0)
+                    row = buckets.setdefault(bucket, {
+                        "high": c["high"], "low": c["low"], "n": 0})
+                    row["high"] = max(row["high"], c["high"])
+                    row["low"] = min(row["low"], c["low"])
+                    row["n"] += 1
+                keys = sorted(k for k, v in buckets.items()
+                              if v["n"] >= 3)
+                for j in range(2, len(keys) - 2):
+                    window = [buckets[keys[x]]
+                              for x in range(j - 2, j + 3)]
+                    centre = buckets[keys[j]]
+                    if sign > 0 and centre["low"] == min(
+                            w["low"] for w in window):
+                        anchors.append((
+                            "SWING_15M",
+                            centre["low"] - fvg_trail_buffer, None))
+                    if sign < 0 and centre["high"] == max(
+                            w["high"] for w in window):
+                        anchors.append((
+                            "SWING_15M",
+                            centre["high"] + fvg_trail_buffer, None))
+                for reason, anchor, label in anchors:
+                    if sign * (anchor - entry) >= 0 and \
+                            sign * (anchor - active_stop) > 0:
+                        active_stop = anchor
+                        fvg_trail_events.append({
+                            "type": "STOP_TRAILED", "reason": reason,
+                            "label": label,
+                            "at": start.isoformat(),
+                            "new_stop": active_stop})
+
         if not measurement_done:
             # Measurement uses the original stop, stop-first.
             original_stop_hit = (
@@ -695,6 +786,9 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
         "runner_confirm_detail": confirm_detail,
         "runner_remaining_fraction": runner_remaining
         if runner_enabled else None,
+        "fvg_trail": fvg_trail_on,
+        "fvg_be_taken": fvg_be_taken if fvg_trail_on else None,
+        "fvg_trail_events": fvg_trail_events,
     }
 
 

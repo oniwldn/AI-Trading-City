@@ -249,7 +249,7 @@
     <div id="historicalContinuations">—</div>
     <div class="historical-note" id="historicalObservation">Historical evidence describes prior development only.</div>
     </div>
-    <div id="legend"><b>THE DISTRICTS</b> · VARIANT A · VARIANT B · VARIANT C · VARIANT D · VARIANT E · DOL MAP · FACTORS · JOURNAL</div>
+    <div id="legend"><b>THE DISTRICTS</b> · VARIANT A · VARIANT B · VARIANT C · VARIANT D · VARIANT E · VARIANT F · DOL MAP · FACTORS · JOURNAL</div>
     </div>
     <div id="vignette"></div>
     <div id="liveTradeMount">__LIVE_TRADE_PANEL__</div>
@@ -286,8 +286,8 @@
       var TICK_URL=__LIVE_TICK_URL__;
       var SUMMARY_URL=__SHADOW_SUMMARY_URL__;
       if(!TICK_URL&&!SUMMARY_URL)return;
-      var SHORT={"V2.1-A":"A","V2.1-B":"B","V2.1-B2":"B2","V2.1-C":"C","V2.1-D":"D","V2.1-E":"E"};
-      var ORDER=["V2.1-A","V2.1-B","V2.1-B2","V2.1-C","V2.1-D","V2.1-E"];
+      var SHORT={"V2.1-A":"A","V2.1-B":"B","V2.1-B2":"B2","V2.1-C":"C","V2.1-D":"D","V2.1-E":"E","V2.1-F":"F"};
+      var ORDER=["V2.1-A","V2.1-B","V2.1-B2","V2.1-C","V2.1-D","V2.1-E","V2.1-F"];
       function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
       function fmt(v){return (typeof v==="number"&&isFinite(v))?v.toLocaleString("en-AU",{minimumFractionDigits:1,maximumFractionDigits:1}):"—";}
       function num(v){return (typeof v==="number"&&isFinite(v))?v:null;}
@@ -654,17 +654,18 @@
     }
 
     // Districts
-    // Eight districts (Variant E tight-stop tower added
-    // 18 Dec 2026, Andy): angles redistributed evenly.
+    // Nine districts (Variant F FVG-limit tower added
+    // 21 Dec 2026, Andy): angles redistributed evenly.
     const districts=[
      {name:"VARIANT A",key:"market",angle:.25,r:53,h:31},
-     {name:"VARIANT B",key:"structure",angle:1.04,r:55,h:38},
-     {name:"VARIANT C",key:"liquidity",angle:1.82,r:54,h:34},
-     {name:"VARIANT D · CONTINUATION",key:"continuation",angle:2.61,r:54,h:36},
-     {name:"VARIANT E · TIGHT STOP",key:"tightstop",angle:3.39,r:54,h:33},
-     {name:"DOL MAP",key:"fvg",angle:4.18,r:56,h:29},
-     {name:"FACTORS",key:"risk",angle:4.96,r:53,h:42},
-     {name:"JOURNAL",key:"journal",angle:5.75,r:55,h:32}
+     {name:"VARIANT B",key:"structure",angle:.95,r:55,h:38},
+     {name:"VARIANT C",key:"liquidity",angle:1.65,r:54,h:34},
+     {name:"VARIANT D · CONTINUATION",key:"continuation",angle:2.35,r:54,h:36},
+     {name:"VARIANT E · TIGHT STOP",key:"tightstop",angle:3.05,r:54,h:33},
+     {name:"VARIANT F · FVG LIMIT",key:"fvglimit",angle:3.74,r:54,h:35},
+     {name:"DOL MAP",key:"fvg",angle:4.44,r:56,h:29},
+     {name:"FACTORS",key:"risk",angle:5.14,r:53,h:42},
+     {name:"JOURNAL",key:"journal",angle:5.84,r:55,h:32}
     ];
 
     districts.forEach((d,idx)=>{

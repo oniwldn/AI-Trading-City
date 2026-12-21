@@ -75,7 +75,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit"
 
 
 @dataclass(frozen=True)
@@ -288,6 +288,24 @@ class R8V2Config:
     two_stage_veto_vote: int = -1
     two_stage_overnight_veto_adr: float = 0.1
 
+    # --- Variant F FVG-at-key-level limit (Andy 21 Dec 2026
+    # 23:46-23:57, ceiling raised to 7, own tower): 15M FVG
+    # crossing a key level -> pending limit AT that level in
+    # bias direction; price retraces into level = fill; stop
+    # beyond far edge of FVG + buffer; target NEXT closest key
+    # level (FVG never a target); RR>=2; 15/80 stop floor/cap.
+    # Trailing "not too scared but not too greedy" (Andy):
+    # no trail before +1R, breakeven at +1R, then trail behind
+    # most recent 15M swing / passed key level minus buffer,
+    # tightening only. Full position, no partials, no trend
+    # extension/runner, no two-stage. Judged separately; the
+    # successful-month bar stays Variant A, dials frozen.
+    fvg_limit_stop_buffer_points: float = 5.0
+    fvg_limit_min_excursion_points: float = 15.0
+    fvg_limit_max_pending_hours: float = 12.0
+    fvg_trail_be_r: float = 1.0
+    fvg_trail_buffer_points: float = 10.0
+
 
 DEFAULT_R8V2_CONFIG = R8V2Config()
 
@@ -312,4 +330,8 @@ VARIANTS = {
     "V2.1-E": replace(
         DEFAULT_R8V2_CONFIG, variant="V2.1-E",
         stop_anchor="RETRACE_EXTREME"),
+    # Andy 21 Dec 2026 23:57: Variant F earns a tower now.
+    "V2.1-F": replace(
+        DEFAULT_R8V2_CONFIG, variant="V2.1-F",
+        entry_style="FVG_LIMIT"),
 }

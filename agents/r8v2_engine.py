@@ -3581,6 +3581,273 @@ class _Engine:
                                "for reversal/continuation entry",
                         trigger_time=sweep["_start"].isoformat())
 
+    # -- Variant F FVG-at-key-level limit (Andy 21 Dec 2026) ------
+
+    def _f_key_levels(self, as_of):
+        """Key levels known as of ``as_of`` (FVG formation).
+
+        Session extremes use only candles before ``as_of`` so e.g.
+        London Low is the low that existed when the FVG displaced
+        through it, not a later lower low.  Returns deduped
+        [{label, price}] session/PD/PW/extended/round levels.
+        """
+        day = self.session_day
+        found = []
+
+        def window(label, start_day, start_t, end_day, end_t):
+            start = datetime.combine(start_day, start_t, tzinfo=BRISBANE)
+            end = datetime.combine(end_day, end_t, tzinfo=BRISBANE)
+            rows = [c for c in self.c5
+                    if c.get("_start") is not None
+                    and start <= c["_start"] < min(end, as_of)]
+            if rows:
+                found.append((f"{label} HIGH",
+                              max(c["high"] for c in rows)))
+                found.append((f"{label} LOW",
+                              min(c["low"] for c in rows)))
+
+        window("ASIA", day, dtime(9, 0), day, dtime(18, 0))
+        window("LONDON", day, dtime(18, 0),
+               day + timedelta(days=1), dtime(0, 30))
+        window("NYAM", day, dtime(0, 30), day, dtime(3, 30))
+        window("NYPM", day, dtime(3, 30), day, dtime(7, 0))
+        window("RTH", day, dtime(0, 30), day, dtime(7, 0))
+        prior = self._prior_daily()
+        if prior:
+            last = prior[-1]
+            found.append(("PDH", last["high"]))
+            found.append(("PDL", last["low"]))
+            monday = day - timedelta(days=day.weekday())
+            prior_week = [
+                c for c in prior
+                if monday - timedelta(days=7)
+                <= c["_start"].astimezone(BRISBANE).date() < monday]
+            if len(prior_week) >= 3:
+                found.append(("PWH", max(c["high"] for c in prior_week)))
+                found.append(("PWL", min(c["low"] for c in prior_week)))
+            dated = [(c["_start"].astimezone(BRISBANE).date(), c)
+                     for c in prior]
+            month_start = day.replace(day=1)
+            pm_end = month_start - timedelta(days=1)
+            pm_start = pm_end.replace(day=1)
+            q_start = day.replace(
+                month=((day.month - 1) // 3) * 3 + 1, day=1)
+            pq_end = q_start - timedelta(days=1)
+            pq_start = pq_end.replace(
+                month=((pq_end.month - 1) // 3) * 3 + 1, day=1)
+            for label, rows in (
+                    ("PM", [c for d, c in dated
+                            if pm_start <= d <= pm_end]),
+                    ("PQ", [c for d, c in dated
+                            if pq_start <= d <= pq_end]),
+                    ("AT", prior)):
+                if rows:
+                    found.append((
+                        "ATH" if label == "AT" else f"{label}H",
+                        max(c["high"] for c in rows)))
+                    found.append((
+                        "ATL" if label == "AT" else f"{label}L",
+                        min(c["low"] for c in rows)))
+        reference = self.trigger["close"] if self.trigger else None
+        if reference:
+            base = int(reference // 500) * 500
+            for off in range(-1500, 2000, 500):
+                found.append((f"ROUND {base + off:,.0f}",
+                              float(base + off)))
+        unique = []
+        for label, price in found:
+            if price is None:
+                continue
+            if any(abs(price - kept["price"]) <= 1.0
+                   for kept in unique):
+                continue
+            unique.append({"label": label, "price": price})
+        return unique
+
+    def evaluate_fvg_limit(self, sign):
+        """Variant F: 15M FVG crosses key level -> limit at level.
+
+        Andy 21 Dec 2026 23:49-23:57: sell limit at London Low
+        inside the big 15M FVG created through it, stop top of
+        FVG, target next key level PDH.  Stateless pending
+        lifecycle: each poll re-derives pending/fill/expiry from
+        candles since FVG formation.  Fill = price retraces to
+        the level after first travelling >= excursion points
+        away in trade direction; expiry = target reached before
+        fill, close through far FVG edge, or pending too old.
+        Session/NY/holiday/compass/guard gates via _finish_plan
+        at fill time, identical to A.  No trend extension, no
+        two-stage, no partials (trailing in outcome journal).
+        """
+        cfg = self.config
+        wanted = "BULLISH_FVG" if sign > 0 else "BEARISH_FVG"
+        plans = []
+        for fvg in self._fvgs_15m:
+            if fvg["type"] != wanted or fvg["formed_close"] is None:
+                continue
+            formed = fvg["formed_close"]
+            age_h = (self.now - formed).total_seconds() / 3600.0
+            if age_h < 0 or age_h > cfg.fvg_limit_max_pending_hours:
+                continue
+            lower, upper = fvg["lower"], fvg["upper"]
+            far_edge = lower if sign > 0 else upper
+            # Levels as known before the displacement leg (first
+            # FVG candle start), e.g. London Low before the drop
+            # through it -- not the updated extreme after it.
+            levels_as_of = formed - timedelta(minutes=45)
+            for level in self._f_key_levels(levels_as_of):
+                entry = level["price"]
+                if not (lower <= entry <= upper):
+                    continue
+                stop = far_edge - sign * cfg.fvg_limit_stop_buffer_points
+                width = abs(entry - stop)
+                if width < cfg.stop_floor_points:
+                    stop = entry - sign * cfg.stop_floor_points
+                    width = cfg.stop_floor_points
+                targets = sorted(
+                    (lv for lv in self._f_key_levels(levels_as_of)
+                     if sign * (lv["price"] - entry) > 1.0),
+                    key=lambda lv: sign * lv["price"])
+                if not targets:
+                    continue
+                target_label, target = targets[0]["label"], \
+                    targets[0]["price"]
+                planned_rr = abs(target - entry) / width if width else None
+                sweep_idx = max(
+                    (i for i, c in enumerate(self.c5)
+                     if c["_start"] < formed), default=0)
+                sweep_candle = self.c5[sweep_idx] if self.c5 else None
+                if width > cfg.stop_cap_points:
+                    self._audit(
+                        "STOP_TOO_WIDE", sign, level, sweep_candle,
+                        detail=f"F width {width:.1f}pts",
+                        planned_rr=planned_rr, entry=entry, stop=stop,
+                        target=target,
+                        trigger_time=formed.isoformat())
+                    continue
+                floor = cfg.min_planned_rr if sign > 0 \
+                    else cfg.short_min_planned_rr
+                if planned_rr is None or planned_rr < floor:
+                    self._audit(
+                        "RR_FLOOR" if sign > 0 else "SHORT_RR_BAR",
+                        sign, level, sweep_candle,
+                        planned_rr=planned_rr, entry=entry, stop=stop,
+                        target=target,
+                        trigger_time=formed.isoformat())
+                    continue
+                # Pending lifecycle on 5M candles after formation.
+                excursion = False
+                fill_candle = None
+                expired = None
+                for candle in self.c5:
+                    if candle["_start"] < formed:
+                        continue
+                    if sign * (candle["close"] - far_edge) < 0:
+                        expired = "FVG_LIMIT_INVALIDATED"
+                        break
+                    if sign * (target - candle["high" if sign > 0
+                                            else "low"]) <= 0:
+                        expired = "FVG_LIMIT_EXPIRED_TARGET"
+                        break
+                    if excursion:
+                        back = (candle["low"] if sign > 0
+                                else candle["high"])
+                        if sign * (back - entry) <= 0:
+                            fill_candle = candle
+                            break
+                    away = (candle["high"] if sign > 0
+                            else candle["low"])
+                    if sign * (away - entry) >= \
+                            cfg.fvg_limit_min_excursion_points:
+                        excursion = True
+                if expired:
+                    self._audit(
+                        expired, sign, level, sweep_candle,
+                        planned_rr=planned_rr, entry=entry, stop=stop,
+                        target=target,
+                        trigger_time=formed.isoformat())
+                    continue
+                if fill_candle is None:
+                    self._audit(
+                        "FVG_LIMIT_PENDING", sign, level, sweep_candle,
+                        detail=("limit pending at key level inside "
+                                "15M FVG; awaiting retrace fill"
+                                if excursion else
+                                "limit pending; awaiting excursion "
+                                "away from level"),
+                        planned_rr=planned_rr, entry=entry, stop=stop,
+                        target=target,
+                        trigger_time=formed.isoformat())
+                    continue
+                zone = {
+                    "timeframe": "15M", "grade": "15M",
+                    "lower": lower, "upper": upper,
+                    "midpoint": (lower + upper) / 2.0,
+                    "size": fvg["size"],
+                    "formed_at": formed.isoformat(),
+                }
+                trail_levels = [
+                    lv for lv in targets
+                    if sign * (target - lv["price"]) > 0]
+                sequence = {
+                    "sweep_index": sweep_idx,
+                    "sweep_time": formed.isoformat(),
+                    "sweep_extreme": far_edge,
+                    "confirmation_index": sweep_idx,
+                    "confirmation_time": formed.isoformat(),
+                    "origin_label": level["label"],
+                    "origin_price": entry,
+                    "zone": zone, "origin_zone": zone,
+                    "origin_zone_grade": "15M",
+                    "entry_model_kind": "FVG_LIMIT",
+                    "displacement_confirmed": True,
+                    "stop_anchor": "FVG_FAR_EDGE_5",
+                    "sweep_peak": far_edge,
+                    "leg_extreme": None, "retrace_extreme": None,
+                    "entry_trigger_time":
+                        fill_candle["_close_time"].isoformat(),
+                    "dol_label": target_label,
+                    "dol_cluster": [target_label],
+                    "trend_target_extended": False,
+                    "nearest_level": {"label": target_label,
+                                      "price": target},
+                    "day_type": None, "daily_bias": None,
+                    "trend_aligned": False, "runner_levels": [],
+                    "two_stage": None,
+                    "trigger_time":
+                        fill_candle["_close_time"].isoformat(),
+                    "fvg_limit": {
+                        "fvg_lower": lower, "fvg_upper": upper,
+                        "fvg_formed_at": formed.isoformat(),
+                        "limit_price": entry,
+                        "far_edge": far_edge,
+                        "stop_buffer_points":
+                            cfg.fvg_limit_stop_buffer_points,
+                        "min_excursion_points":
+                            cfg.fvg_limit_min_excursion_points,
+                        "trail_be_r": cfg.fvg_trail_be_r,
+                        "trail_buffer_points":
+                            cfg.fvg_trail_buffer_points,
+                        "trail_levels": trail_levels,
+                    },
+                }
+                plan = self._finish_plan(
+                    sign, level, sweep_candle, entry, stop, target,
+                    target_label, target, [target_label], zone,
+                    far_edge, sequence,
+                    trigger_close_time=fill_candle["_close_time"],
+                    fresh_minutes=cfg.entry_fresh_minutes)
+                if plan:
+                    plan["entry_model"] = "fvg_limit"
+                    plan["fvg_limit"] = sequence["fvg_limit"]
+                    plan["labels"] = list(plan["labels"]) + [
+                        "FVG_LIMIT", "LIMIT_FILL", "ORIGIN_ZONE_15M"]
+                    plans.append((fill_candle["_close_time"], plan))
+        if not plans:
+            return None
+        plans.sort(key=lambda item: item[0])
+        return plans[0][1]
+
     # -- Comparator variant (C) ----------------------------------------
 
     def evaluate_comparator(self, sign):
@@ -3867,7 +4134,9 @@ def evaluate_r8v2(snapshot, context=None, config=DEFAULT_R8V2_CONFIG):
     plan = None
     # Long primary first; short mirror second (Andy variants).
     for sign in (1, -1):
-        if getattr(config, "entry_style", "RETRACE_1M") == "CONTINUATION":
+        if getattr(config, "entry_style", "RETRACE_1M") == "FVG_LIMIT":
+            plan = engine.evaluate_fvg_limit(sign)
+        elif getattr(config, "entry_style", "RETRACE_1M") == "CONTINUATION":
             plan = engine.evaluate_continuation(sign)
         elif config.kind == "ANDY":
             plan = engine.evaluate_andy(sign)
