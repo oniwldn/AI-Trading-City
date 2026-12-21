@@ -1,18 +1,18 @@
 {
  "counts": {
-  "near_miss": 9683,
+  "near_miss": 9705,
   "open": 1,
   "outcomes": 32,
   "signals": 33
  },
- "generated_at": "2026-12-21T00:56:04.510397+00:00",
- "last_poll_at": "2026-12-21T00:56:04.510397+00:00",
+ "generated_at": "2026-12-21T01:10:42.412891+00:00",
+ "last_poll_at": "2026-12-21T01:10:42.412891+00:00",
  "live_price": {
-  "ask": 27827.2,
-  "bid": 27824.4,
+  "ask": 27816.0,
+  "bid": 27813.2,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
-  "utc_time": "2026-12-21T00:55:00+00:00"
+  "utc_time": "2026-12-21T01:10:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 29,
@@ -31,10 +31,10 @@
   "OUT_OF_SESSION": 154,
   "RR_FLOOR": 900,
   "SHORT_CAP": 12,
-  "SHORT_RR_BAR": 281,
-  "STALE_TRIGGER": 1567,
-  "STOP_TOO_WIDE": 4508,
-  "SWEEP_FLAGGED": 959
+  "SHORT_RR_BAR": 286,
+  "STALE_TRIGGER": 1568,
+  "STOP_TOO_WIDE": 4514,
+  "SWEEP_FLAGGED": 969
  },
  "open_signals": [
   {
@@ -920,6 +920,20 @@
  ],
  "recent_sweeps": [
   {
+   "direction": "LONG",
+   "origin_label": "ASIA LOW",
+   "origin_price": 27785.9,
+   "sweep_time": "2026-12-21T01:05:00+00:00",
+   "trigger_time": "2026-12-21T01:05:00+00:00"
+  },
+  {
+   "direction": "LONG",
+   "origin_label": "ASIA LOW",
+   "origin_price": 27827.3,
+   "sweep_time": "2026-12-21T00:50:00+00:00",
+   "trigger_time": "2026-12-21T00:50:00+00:00"
+  },
+  {
    "direction": "SHORT",
    "origin_label": "PDH",
    "origin_price": 27878.4,
@@ -988,20 +1002,6 @@
    "origin_price": 27446.9,
    "sweep_time": "2026-12-18T14:50:00+00:00",
    "trigger_time": "2026-12-18T14:50:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYPM HIGH",
-   "origin_price": 27427.95,
-   "sweep_time": "2026-12-18T14:45:00+00:00",
-   "trigger_time": "2026-12-18T14:45:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "PDH",
-   "origin_price": 27446.9,
-   "sweep_time": "2026-12-18T14:45:00+00:00",
-   "trigger_time": "2026-12-18T14:45:00+00:00"
   }
  ],
  "schema_version": 1,
