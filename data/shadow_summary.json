@@ -1,18 +1,18 @@
 {
  "counts": {
-  "near_miss": 9650,
+  "near_miss": 9668,
   "open": 0,
   "outcomes": 32,
   "signals": 32
  },
- "generated_at": "2026-12-21T00:40:16.574946+00:00",
- "last_poll_at": "2026-12-21T00:40:16.574946+00:00",
+ "generated_at": "2026-12-21T00:48:41.257091+00:00",
+ "last_poll_at": "2026-12-21T00:48:41.257091+00:00",
  "live_price": {
-  "ask": 27903.7,
-  "bid": 27900.9,
+  "ask": 27862.8,
+  "bid": 27860.0,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
-  "utc_time": "2026-12-21T00:40:00+00:00"
+  "utc_time": "2026-12-21T00:45:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 29,
@@ -22,7 +22,7 @@
   "MAX_LOSSES_DAY": 10,
   "MAX_TRADES_DAY": 89,
   "NO_1H_FVG_ZONE": 162,
-  "NO_5M_FVG": 444,
+  "NO_5M_FVG": 446,
   "NO_DOL_ROOM": 35,
   "NO_FVG_ZONE": 12,
   "NO_RETRACE": 233,
@@ -31,10 +31,10 @@
   "OUT_OF_SESSION": 154,
   "RR_FLOOR": 900,
   "SHORT_CAP": 12,
-  "SHORT_RR_BAR": 269,
+  "SHORT_RR_BAR": 275,
   "STALE_TRIGGER": 1567,
   "STOP_TOO_WIDE": 4502,
-  "SWEEP_FLAGGED": 949
+  "SWEEP_FLAGGED": 959
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -879,6 +879,20 @@
  "recent_sweeps": [
   {
    "direction": "SHORT",
+   "origin_label": "PDH",
+   "origin_price": 27878.4,
+   "sweep_time": "2026-12-21T00:40:00+00:00",
+   "trigger_time": "2026-12-21T00:40:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "PDH",
+   "origin_price": 27878.4,
+   "sweep_time": "2026-12-21T00:35:00+00:00",
+   "trigger_time": "2026-12-21T00:35:00+00:00"
+  },
+  {
+   "direction": "SHORT",
    "origin_label": "ASIA HIGH",
    "origin_price": 27935.9,
    "sweep_time": "2026-12-20T23:05:00+00:00",
@@ -946,20 +960,6 @@
    "origin_price": 27446.9,
    "sweep_time": "2026-12-18T14:45:00+00:00",
    "trigger_time": "2026-12-18T14:45:00+00:00"
-  },
-  {
-   "direction": "LONG",
-   "origin_label": "NYPM LOW",
-   "origin_price": 27246.85,
-   "sweep_time": "2026-12-18T14:30:00+00:00",
-   "trigger_time": "2026-12-18T14:30:00+00:00"
-  },
-  {
-   "direction": "LONG",
-   "origin_label": "NYPM LOW",
-   "origin_price": 27246.85,
-   "sweep_time": "2026-12-18T14:05:00+00:00",
-   "trigger_time": "2026-12-18T14:05:00+00:00"
   }
  ],
  "schema_version": 1,
