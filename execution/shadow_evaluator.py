@@ -16,8 +16,13 @@ by this build.
 
 Other gates: outside Asia/London hours or weekends -> idle.
 Fetch failures back off exponentially (30s doubling to a 300s
-cap); 429 is a hard stop for that poll cycle via the snapshot
-builders' own handling.  Guards (caps, cooldown, one-open,
+cap) and retry at that backoff, NOT after the full 300s interval
+(22 Dec 2026 coverage fix: the old max(interval, backoff) wait
+turned every transient failure into a 5+ minute hole, and poll
+cadence is now measured from poll start so slow polls do not push
+the next one out).  Stale-feed state (consecutive failures, age of
+last OK poll, last error) is logged every poll for the Saturday
+review; no gap pings, per Andy 15 Dec.  Guards (caps, cooldown, one-open,
 daily-loss, no-flip, short cap) are derived per variant from the
 shadow journal each poll, keeping the engine stateless.
 
@@ -30,6 +35,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import socket
 import time
 from datetime import datetime, time as dtime, timedelta, timezone
 from pathlib import Path
@@ -52,6 +59,30 @@ MIN_INTERVAL_SECONDS = 60
 MAX_INTERVAL_SECONDS = 300
 BACKOFF_START_SECONDS = 30
 BACKOFF_CAP_SECONDS = 300
+STALE_FEED_SECONDS = 900  # no OK poll this long = stale (logged only)
+
+
+def _notify_watchdog():
+    """systemd WatchdogSec heartbeat (no-op outside systemd).
+
+    The unit sets WatchdogSec=600; the loop notifies each sleep
+    chunk and around each poll, so a genuinely hung poll is
+    killed and restarted by systemd instead of silently eating
+    coverage.  Never raises.
+    """
+    addr = os.environ.get("NOTIFY_SOCKET")
+    if not addr:
+        return
+    try:
+        sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        try:
+            if addr.startswith("@"):
+                addr = "\0" + addr[1:]
+            sock.sendto(b"WATCHDOG=1", addr)
+        finally:
+            sock.close()
+    except Exception:
+        pass
 
 
 def read_shadow_state(state_file=DEFAULT_STATE_FILE):
@@ -110,8 +141,9 @@ def _entry_event_key(sig, outcome):
     # Variant F counts separately toward the daily net stop
     # (Andy 21 Dec 2026), like C/D/E-alone; A/B/B2/E shared-entry
     # counting is unchanged.
-    if sig and sig.get("variant") == "V2.1-F":
-        return ("V2.1-F", sig.get("signal_id"))
+    if sig and sig.get("variant") in ("V2.1-F", "V2.1-G"):
+        # G counts separately too (Andy 22 Dec 2026 evening).
+        return (sig.get("variant"), sig.get("signal_id"))
     if sig:
         return (
             sig.get("trigger_time") or sig.get("opened_at"),
@@ -151,10 +183,19 @@ def _closed_events(rows, now):
 # shared A/B/B2 entry (Andy-primary, full position); C/D are
 # separate events via their own entry/target in the key.
 _REPRESENTATIVE_ORDER = ("V2.1-A", "V2.1-B2", "V2.1-B",
-                         "V2.1-C", "V2.1-D", "V2.1-E", "V2.1-F")
+                         "V2.1-C", "V2.1-D", "V2.1-E", "V2.1-F",
+                         "V2.1-G")
 
 
-def daily_net_r(rows, now):
+def _event_variant(outcomes):
+    rep = min(
+        outcomes,
+        key=lambda r: _REPRESENTATIVE_ORDER.index(r.get("variant"))
+        if r.get("variant") in _REPRESENTATIVE_ORDER else 99)
+    return rep.get("variant")
+
+
+def daily_net_r(rows, now, variant=None):
     """Net realised R this trading day, wins offsetting losses.
 
     Andy 18 Dec 2026 10:01: daily net stop -3R replaces the
@@ -163,6 +204,14 @@ def daily_net_r(rows, now):
     """
     total = 0.0
     for outcomes in _closed_events(rows, now).values():
+        # G daily stop counts separately (Andy 22 Dec evening):
+        # G guards see only G events; other towers exclude G.
+        if variant == "V2.1-G" and \
+                _event_variant(outcomes) != "V2.1-G":
+            continue
+        if variant not in (None, "V2.1-G") and \
+                _event_variant(outcomes) == "V2.1-G":
+            continue
         rep = min(
             outcomes,
             key=lambda r: _REPRESENTATIVE_ORDER.index(r.get("variant"))
@@ -171,7 +220,7 @@ def daily_net_r(rows, now):
     return round(total, 4)
 
 
-def losses_today(rows, now, loss_threshold_r=None):
+def losses_today(rows, now, loss_threshold_r=None, variant=None):
     """Closed losing entry events this trading day (09:00-09:00).
 
     Now only a 4-loss sanity backstop behind the -3R daily net
@@ -184,8 +233,12 @@ def losses_today(rows, now, loss_threshold_r=None):
         loss_threshold_r = DEFAULT_R8V2_CONFIG.loss_threshold_r
     return sum(
         1 for outcomes in _closed_events(rows, now).values()
-        if any((r.get("outcome_r") or 0) <= loss_threshold_r
-               for r in outcomes))
+        if not (variant == "V2.1-G"
+                and _event_variant(outcomes) != "V2.1-G")
+        and not (variant not in (None, "V2.1-G")
+                 and _event_variant(outcomes) == "V2.1-G")
+        and any((r.get("outcome_r") or 0) <= loss_threshold_r
+                for r in outcomes))
 
 
 def guards_for_variant(rows, variant, now):
@@ -221,8 +274,8 @@ def guards_for_variant(rows, variant, now):
     entry_times = [t for t in entry_times if t is not None]
     return {
         "opened_today": len(opened_today),
-        "losses_today": losses_today(rows, now),
-        "daily_net_r": daily_net_r(rows, now),
+        "losses_today": losses_today(rows, now, variant=variant),
+        "daily_net_r": daily_net_r(rows, now, variant=variant),
         "shorts_today": sum(
             1 for s in opened_today if s.get("direction") == "SHORT"),
         "open_signal": any(
@@ -294,6 +347,9 @@ class ShadowEvaluator:
             SummaryPublisher(log_path=log_path) if engine is None
             else None)
         self.backoff_seconds = 0
+        self._last_ok_at = None
+        self._consecutive_feed_failures = 0
+        self._last_feed_error = None
         self._last_price = None
         self._price_history = []
         self._tick_was_open = False
@@ -336,7 +392,9 @@ class ShadowEvaluator:
                 snapshot = fetch()
             except Exception as exc:  # feed failure: back off, no hammer
                 failures += 1
-                print(f"shadow evaluator: {tower} fetch failed: {exc}")
+                self._last_feed_error = str(exc)[:500]
+                print(f"shadow evaluator: {tower} fetch failed: {exc}",
+                      flush=True)
                 continue
             if not snapshot:
                 failures += 1
@@ -420,29 +478,36 @@ class ShadowEvaluator:
                         self.log_path, now=now)
                     audit_logged += int(created)
 
-        if failures and failures == len(fetchers) * len(self.variants):
+        if failures and (
+                failures == len(fetchers) * len(self.variants)
+                or (not signals_logged and not outcomes_logged
+                    and failures >= len(fetchers))):
             self.backoff_seconds = (
                 BACKOFF_START_SECONDS if not self.backoff_seconds
                 else min(BACKOFF_CAP_SECONDS, self.backoff_seconds * 2)
             )
+            self._consecutive_feed_failures += 1
+            last_ok_age = (
+                round((now - self._last_ok_at).total_seconds())
+                if self._last_ok_at is not None else None)
             return {
                 "status": "FEED_FAILURE",
                 "backoff_seconds": self.backoff_seconds,
                 "signals": signals_logged,
-            }
-        # Fetch-level failure (all towers) also backs off.
-        if failures and not signals_logged and not outcomes_logged \
-                and failures >= len(fetchers):
-            self.backoff_seconds = (
-                BACKOFF_START_SECONDS if not self.backoff_seconds
-                else min(BACKOFF_CAP_SECONDS, self.backoff_seconds * 2)
-            )
-            return {
-                "status": "FEED_FAILURE",
-                "backoff_seconds": self.backoff_seconds,
-                "signals": signals_logged,
+                "consecutive_feed_failures":
+                    self._consecutive_feed_failures,
+                "last_ok_age_seconds": last_ok_age,
+                "feed_stale": (
+                    last_ok_age is None
+                    or last_ok_age >= STALE_FEED_SECONDS),
+                "last_feed_error": self._last_feed_error,
             }
         self.backoff_seconds = 0
+        self._consecutive_feed_failures = 0
+        self._last_ok_at = now
+        self._last_ok_at = None
+        self._consecutive_feed_failures = 0
+        self._last_feed_error = None
         try:
             if self.summary_publisher is not None:
                 self.summary_publisher.maybe_publish(
@@ -459,6 +524,7 @@ class ShadowEvaluator:
             "outcomes": outcomes_logged,
             "audit_events": audit_logged,
             "failures": failures,
+            "feed_stale": False,
         }
 
     def _publish_tick(self, now=None, fetch_price=True, force=False):
@@ -498,16 +564,34 @@ class ShadowEvaluator:
         """Poll loop.  Not started by this build; Andy's go required."""
         iterations = 0
         while max_iterations is None or iterations < max_iterations:
-            status = self.poll_once()
+            _notify_watchdog()
+            started = time.monotonic()
+            try:
+                status = self.poll_once()
+            except Exception as exc:  # loop must survive any poll bug
+                status = {"status": "FEED_FAILURE",
+                          "backoff_seconds": 60, "signals": 0,
+                          "last_feed_error": f"poll raised: {exc}"[:500]}
+                print(f"shadow evaluator: poll raised: {exc}", flush=True)
+            _notify_watchdog()
+            elapsed = time.monotonic() - started
+            status = {**status,
+                      "poll_duration_seconds": round(elapsed, 1)}
             print(
                 f"{datetime.now(timezone.utc).isoformat()} "
                 f"shadow poll {json.dumps(status)}", flush=True)
             iterations += 1
             if max_iterations is not None and iterations >= max_iterations:
                 return status
-            wait = self.interval_seconds
             if status["status"] == "FEED_FAILURE":
-                wait = max(wait, status["backoff_seconds"])
+                # Retry at the backoff (30s doubling to 300s), not
+                # after the full interval: a transient failure
+                # must not become a 5+ minute coverage hole.
+                wait = status["backoff_seconds"]
+            else:
+                # Cadence from poll start: a slow poll shortens
+                # the sleep instead of pushing the next poll out.
+                wait = max(10, self.interval_seconds - elapsed)
             # Sleep in <=60s chunks, publishing a live tick each
             # minute while a shadow trade is open (Andy, 17 Dec).
             remaining = wait
@@ -515,6 +599,7 @@ class ShadowEvaluator:
                 chunk = min(60, remaining)
                 self.sleep(chunk)
                 remaining -= chunk
+                _notify_watchdog()
                 if remaining > 0:
                     self._publish_tick(fetch_price=True)
         return {"status": "DONE"}
