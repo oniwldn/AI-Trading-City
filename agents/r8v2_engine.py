@@ -723,7 +723,8 @@ class _Engine:
 
     def _audit(self, reason, sign, origin=None, sweep=None, detail=None,
                planned_rr=None, entry=None, stop=None, target=None,
-               trigger_time=None, ny_a_plus=None, bias_compass=None):
+               trigger_time=None, ny_a_plus=None, bias_compass=None,
+               session_bias=None):
         event = {
             "phase": SHADOW_PHASE,
             "variant": self.config.variant,
@@ -761,6 +762,9 @@ class _Engine:
             # Bias-compass verdict (Andy 17 Dec 18:48); set on
             # BIAS_COUNTER_WEAK near-misses, else None.
             "bias_compass": bias_compass,
+            # Session-bias verdict (Andy 22 Dec 2026); set on
+            # SESSION_BIAS_COUNTER near-misses, else None.
+            "session_bias": session_bias,
             # VWAP/day-type/structure logging (Andy 17 Dec 18:53).
             "vwap_daytype": self._vwap_daytype_context(
                 sign,
@@ -2773,6 +2777,123 @@ class _Engine:
                 else "NEUTRAL"),
         }
 
+    def _session_bias(self, sign):
+        """Session bias (Andy 22 Dec 2026): read the session the
+        way Andy did -- 22 Dec bearish Asia displacement/FVG
+        staircase while city longed; 15/17/21 Dec bullish Asia
+        while city shorted.  Five votes from closed 15m candles
+        since session open (Asia 09:00, London 18:00 Brisbane):
+        drive, session VWAP position+slope, displacement balance,
+        range position + last expansion, 15m swing structure
+        (incl. 4h pre-session for swings).  FVG-stack and PD-EQ
+        votes were tested and dropped (counter trades profitable).
+        Returns dict with score/bias/verdict; gate applied by
+        caller once session >= config.session_bias_min_minutes."""
+        cache = getattr(self, "_session_bias_cache", None)
+        if cache is None:
+            cache = self._session_bias_cache = {}
+        cache_key = (self.trigger["_start"] if self.trigger else None,
+                     sign)
+        if cache_key in cache:
+            return cache[cache_key]
+        out = {"available": False, "score": 0, "bias": "NEUTRAL",
+               "verdict": "NEUTRAL", "parts": {}, "session": None,
+               "minutes": None, "gate_active": False}
+        if self.trigger_local is None or self.session_day is None:
+            cache[cache_key] = out
+            return out
+        local = self.trigger_local
+        day = self.session_day
+        if dtime(9, 0) <= local.time() < dtime(18, 0):
+            name = "ASIA"
+            start = datetime.combine(day, dtime(9, 0), tzinfo=BRISBANE)
+        elif local.time() >= dtime(18, 0):
+            name = "LONDON"
+            start = datetime.combine(day, dtime(18, 0), tzinfo=BRISBANE)
+        elif local.time() < dtime(0, 30):
+            name = "LONDON"
+            start = datetime.combine(
+                day - timedelta(days=1), dtime(18, 0), tzinfo=BRISBANE)
+        else:
+            cache[cache_key] = out
+            return out  # NY paused / settle: no session gate
+        minutes = (local - start).total_seconds() / 60.0
+        cs = [c for c in self.c15
+              if c.get("_start") is not None
+              and start <= c["_start"].astimezone(BRISBANE)
+              and c["_start"] <= self.trigger["_start"]]
+        if len(cs) < 2:
+            cache[cache_key] = out
+            return out
+        price = cs[-1]["close"]
+        drive = price - cs[0]["open"]
+        hi = max(c["high"] for c in cs)
+        lo = min(c["low"] for c in cs)
+        pos = (price - lo) / (hi - lo) if hi > lo else 0.5
+        t_hi = max(cs, key=lambda c: c["high"])["_start"]
+        t_lo = min(cs, key=lambda c: c["low"])["_start"]
+        last_exp = 1 if t_hi > t_lo else -1
+        # Session VWAP from the same closed 15m candles (cheap;
+        # matches backtest coding exactly).
+        vwap, _, _ = self._vwap_of(cs)
+        vwap_slope = None
+        if vwap is not None and len(cs) > 4:
+            earlier, _, _ = self._vwap_of(cs[:-4])  # 1h ago
+            if earlier is not None:
+                vwap_slope = vwap - earlier
+        disp_bull = disp_bear = 0
+        for c in cs:
+            body = c["close"] - c["open"]
+            rng = c["high"] - c["low"]
+            if rng > 0 and abs(body) >= 0.6 * rng and abs(body) >= 25:
+                if body > 0:
+                    disp_bull += 1
+                else:
+                    disp_bear += 1
+        ext = [c for c in self.c15
+               if c.get("_start") is not None
+               and start - timedelta(hours=4)
+               <= c["_start"].astimezone(BRISBANE)
+               and c["_start"] <= self.trigger["_start"]]
+        struct_bias = self._structure_bias(ext, sign)["bias"]
+        struct = (1 if struct_bias == "BULLISH"
+                  else -1 if struct_bias == "BEARISH" else 0)
+        drive_pts = self.config.session_bias_drive_points
+        parts = {
+            "drive": (1 if drive >= drive_pts
+                      else -1 if drive <= -drive_pts else 0),
+            "vwap": (1 if vwap is not None and vwap_slope is not None
+                     and price > vwap and vwap_slope > 0
+                     else -1 if vwap is not None
+                     and vwap_slope is not None
+                     and price < vwap and vwap_slope < 0 else 0),
+            "disp": (1 if disp_bull > disp_bear
+                     else -1 if disp_bear > disp_bull else 0),
+            "range": (1 if pos >= 0.65 and last_exp == 1
+                      else -1 if pos <= 0.35 and last_exp == -1 else 0),
+            "struct": struct,
+        }
+        score = sum(parts.values())
+        min_score = self.config.session_bias_min_score
+        bias = ("LONG" if score >= min_score
+                else "SHORT" if score <= -min_score else "NEUTRAL")
+        wanted = "LONG" if sign > 0 else "SHORT"
+        verdict = ("ALIGNED" if bias == wanted
+                   else "COUNTER" if bias != "NEUTRAL" else "NEUTRAL")
+        out.update({
+            "available": True, "session": name, "minutes": minutes,
+            "score": score, "bias": bias, "verdict": verdict,
+            "parts": parts, "drive_points": drive,
+            "price": price, "session_high": hi, "session_low": lo,
+            "pos_in_range": pos, "vwap": vwap,
+            "vwap_slope_1h": vwap_slope,
+            "disp_bull": disp_bull, "disp_bear": disp_bear,
+            "gate_active": bool(
+                minutes >= self.config.session_bias_min_minutes),
+        })
+        cache[cache_key] = out
+        return out
+
     def _ny_a_plus(self, sign, origin, zone, sequence, sweep_extreme,
                    entry, target, planned_rr, labels):
         """A+ score for NY entries (Andy 14 Dec 23:56): all normal
@@ -2999,6 +3120,32 @@ class _Engine:
                 return None
             if bias_compass["verdict"] == "COUNTER_STRONG":
                 labels = labels + ["BIAS_COUNTER_STRONG"]
+        # Session bias gate (Andy 22 Dec 2026): once the session
+        # is >=120m old, counter-session-bias entries audit
+        # SESSION_BIAS_COUNTER with plan levels, no entry.
+        # Aligned/neutral/early pass; compass above unchanged.
+        session_bias = None
+        if self.config.kind == "ANDY" and \
+                self.config.session_bias_gate:
+            session_bias = self._session_bias(sign)
+            if session_bias["gate_active"] and \
+                    session_bias["verdict"] == "COUNTER":
+                self._audit(
+                    "SESSION_BIAS_COUNTER", sign, origin, sweep,
+                    detail=(
+                        f"counter {session_bias['session']} session "
+                        f"bias {session_bias['bias']} score "
+                        f"{session_bias['score']} parts "
+                        f"{session_bias['parts']} drive "
+                        f"{session_bias['drive_points']:.0f}pts at "
+                        f"{session_bias['minutes']:.0f}m into session"),
+                    planned_rr=planned_rr, entry=entry, stop=stop,
+                    target=target, ny_a_plus=ny_a_plus,
+                    bias_compass=bias_compass,
+                    session_bias=session_bias)
+                return None
+            if session_bias["verdict"] == "ALIGNED":
+                labels = labels + ["SESSION_BIAS_ALIGNED"]
         entry_model = self._entry_model(
             sign, origin, sequence,
             self._sweep_history(sign, origin["price"],
@@ -3048,6 +3195,7 @@ class _Engine:
             "ny_a_plus": ny_a_plus,
             "ny_gap": ny_gap,
             "bias_compass": bias_compass,
+            "session_bias": session_bias,
             "session": "NEW_YORK" if ny_a_plus else None,
             "sequence_audit": sequence,
             "factor_metrics": self._factor_metrics(

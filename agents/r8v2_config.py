@@ -75,7 +75,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate"
 
 
 @dataclass(frozen=True)
@@ -244,6 +244,25 @@ class R8V2Config:
     # evidence (second sweep / stacked DOL>=3 / BOS).  Compass,
     # sessions, NY/holiday pause, news, daily -3R unchanged.
     counter_bias_rr_exempt: bool = False
+
+    # --- Session bias gate (Andy 22 Dec 2026, tweak window) ---
+    # Andy: city kept hunting opposite the session (22 Dec bearish
+    # Asia, city longed repeatedly; 15/17/21 Dec bullish Asia, city
+    # shorted).  HTF gate tested and rejected by Andy.  Session
+    # bias = 5 votes from closed 15m candles since session open
+    # (Asia 09:00 / London 18:00 Brisbane): drive>=50pts, VWAP
+    # position+slope, displacement-candle balance, range position
+    # + last expansion, 15m swing structure.  Score>=+2 LONG,
+    # <=-2 SHORT.  Once session is >=120m old (bias formed),
+    # counter-session-bias entries audit SESSION_BIAS_COUNTER, no
+    # entry; aligned/neutral/early pass.  Compass unchanged above
+    # it.  Backtest Sep-21Dec post-filter improved A/D/E/F; see
+    # files/asia-session-bias-fix-2026-12-22.md.  Andy variants
+    # only; comparator C pure R8.
+    session_bias_gate: bool = True
+    session_bias_min_score: int = 2
+    session_bias_min_minutes: float = 120.0
+    session_bias_drive_points: float = 50.0
 
     # --- Extended levels + trend-day target extension ---
     # Andy 18 Dec 2026 10:33 (voice), per stale-levels design:
