@@ -75,7 +75,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate"
 
 
 @dataclass(frozen=True)
@@ -263,6 +263,18 @@ class R8V2Config:
     session_bias_min_score: int = 2
     session_bias_min_minutes: float = 120.0
     session_bias_drive_points: float = 50.0
+    # Early layer (Andy approved 22 Dec 2026 evening, tweak
+    # window): from 60m, a STRONG read (|score|>=4) blocks
+    # counter entries, auditing SESSION_BIAS_COUNTER_EARLY.
+    # Weak 2-3 vote early reads are the opening-sweep fake --
+    # counter sweep-reversal trades against them were winners
+    # Sep-21Dec, so they stay ungated until 120m.  60/>=4 was
+    # the only early variant helping/leaving every variant
+    # (A +11.03->+14.18R, D -1.07->-0.02R, E +40.29->+44.34R,
+    # F untouched; post-filter, in-sample, small counts); see
+    # files/session-bias-early-gate-backtest-2026-12-22.md.
+    session_bias_early_min_score: int = 4
+    session_bias_early_min_minutes: float = 60.0
 
     # --- Extended levels + trend-day target extension ---
     # Andy 18 Dec 2026 10:33 (voice), per stale-levels design:

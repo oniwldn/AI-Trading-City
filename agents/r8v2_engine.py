@@ -2788,7 +2788,11 @@ class _Engine:
         (incl. 4h pre-session for swings).  FVG-stack and PD-EQ
         votes were tested and dropped (counter trades profitable).
         Returns dict with score/bias/verdict; gate applied by
-        caller once session >= config.session_bias_min_minutes."""
+        caller once session >= config.session_bias_min_minutes,
+        or from session_bias_early_min_minutes on a strong read
+        (|score| >= session_bias_early_min_score, Andy 22 Dec
+        evening -- weak early reads are the opening-sweep fake
+        and stay ungated)."""
         cache = getattr(self, "_session_bias_cache", None)
         if cache is None:
             cache = self._session_bias_cache = {}
@@ -2798,7 +2802,8 @@ class _Engine:
             return cache[cache_key]
         out = {"available": False, "score": 0, "bias": "NEUTRAL",
                "verdict": "NEUTRAL", "parts": {}, "session": None,
-               "minutes": None, "gate_active": False}
+               "minutes": None, "gate_active": False,
+               "early_gate_active": False}
         if self.trigger_local is None or self.session_day is None:
             cache[cache_key] = out
             return out
@@ -2890,6 +2895,12 @@ class _Engine:
             "disp_bull": disp_bull, "disp_bear": disp_bear,
             "gate_active": bool(
                 minutes >= self.config.session_bias_min_minutes),
+            "early_gate_active": bool(
+                self.config.session_bias_early_min_minutes
+                <= minutes
+                < self.config.session_bias_min_minutes
+                and abs(score)
+                >= self.config.session_bias_early_min_score),
         })
         cache[cache_key] = out
         return out
@@ -3123,15 +3134,21 @@ class _Engine:
         # Session bias gate (Andy 22 Dec 2026): once the session
         # is >=120m old, counter-session-bias entries audit
         # SESSION_BIAS_COUNTER with plan levels, no entry.
-        # Aligned/neutral/early pass; compass above unchanged.
+        # Early layer (Andy 22 Dec evening): from 60m a strong
+        # read (|score|>=4) audits SESSION_BIAS_COUNTER_EARLY.
+        # Aligned/neutral/weak-early pass; compass unchanged.
         session_bias = None
         if self.config.kind == "ANDY" and \
                 self.config.session_bias_gate:
             session_bias = self._session_bias(sign)
-            if session_bias["gate_active"] and \
-                    session_bias["verdict"] == "COUNTER":
+            if session_bias["verdict"] == "COUNTER" and \
+                    (session_bias["gate_active"] or
+                     session_bias["early_gate_active"]):
                 self._audit(
-                    "SESSION_BIAS_COUNTER", sign, origin, sweep,
+                    ("SESSION_BIAS_COUNTER"
+                     if session_bias["gate_active"]
+                     else "SESSION_BIAS_COUNTER_EARLY"),
+                    sign, origin, sweep,
                     detail=(
                         f"counter {session_bias['session']} session "
                         f"bias {session_bias['bias']} score "

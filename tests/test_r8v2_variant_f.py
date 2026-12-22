@@ -156,7 +156,7 @@ class VariantFTests(unittest.TestCase):
         self.assertEqual(plan["entry"], 27993)
         self.assertEqual(plan["target"], 27938)
         self.assertLess(plan["planned_rr"], 2.0)
-        self.assertIn("+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate", plan["phase"])
+        self.assertIn("+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate", plan["phase"])
         self.assertTrue(plan["plus1r_lock_enabled"])
 
     def test_pd_target_nearest_fallback_when_pdl_passed(self):
