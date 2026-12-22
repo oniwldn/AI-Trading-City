@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-22T00:07:54.456631+00:00",
+ "generated_at": "2026-12-22T00:14:56.844125+00:00",
  "last_closed_signal": {
   "bos_confirmed": false,
   "closed_at": "2026-12-21T14:20:00+00:00",
@@ -52,46 +52,61 @@
   "zone_fresh": false
  },
  "live_price": {
-  "ask": 27937.9,
-  "bid": 27935.1,
+  "ask": 27910.9,
+  "bid": 27908.1,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.8000000000029104,
-  "utc_time": "2026-12-22T00:05:00+00:00"
+  "utc_time": "2026-12-22T00:15:00+00:00"
  },
- "open_signals": [],
+ "open_signals": [
+  {
+   "bos_confirmed": true,
+   "direction": "LONG",
+   "dol_label": "ROUND 28,000",
+   "dol_price": 28000.0,
+   "entry": 27941.45,
+   "entry_model": "fvg_limit",
+   "labels": [
+    "SECOND_SWEEP",
+    "HTF_FVG",
+    "HTF_FVG_DEPTH",
+    "OPENING_RANGE_RETEST",
+    "BIAS_AGREE",
+    "BELOW_VALUE",
+    "PD_EQ_AGAINST",
+    "RE_SWEEP",
+    "DISCOUNT_ENTRY",
+    "BOS_CONFIRMED",
+    "ZONE_15M",
+    "FRESH_ZONE",
+    "INSTITUTIONAL_ZONE",
+    "INTERNAL_TARGET",
+    "DAY_TYPE_RANGE",
+    "VWAP_BELOW",
+    "V2_A_PLUS",
+    "FVG_LIMIT",
+    "LIMIT_FILL",
+    "ORIGIN_ZONE_15M"
+   ],
+   "macro_window": "ASIA_EARLY",
+   "opened_at": "2026-12-22T00:10:00+00:00",
+   "origin_label": "NYPM HIGH",
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "SHORT",
+   "planned_rr": 2.03,
+   "premium_discount": "DISCOUNT",
+   "session": null,
+   "signal_id": "SH-4a52d73f48208049",
+   "stacked_dol_count": 2,
+   "stop": 27912.6,
+   "target": 28000.0,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-22T00:10:00+00:00",
+   "variant": "V2.1-F",
+   "zone_fresh": true
+  }
+ ],
  "price_history": [
-  [
-   1797883680,
-   27868.7
-  ],
-  [
-   1797883740,
-   27869.4
-  ],
-  [
-   1797883800,
-   27873.1
-  ],
-  [
-   1797883860,
-   27884.7
-  ],
-  [
-   1797883920,
-   27900.7
-  ],
-  [
-   1797883980,
-   27891.9
-  ],
-  [
-   1797884040,
-   27884.9
-  ],
-  [
-   1797884100,
-   27890.7
-  ],
   [
    1797884160,
    27874.9
@@ -779,6 +794,38 @@
   [
    1797898020,
    27934.7
+  ],
+  [
+   1797898080,
+   27936.1
+  ],
+  [
+   1797898140,
+   27934.4
+  ],
+  [
+   1797898200,
+   27935.4
+  ],
+  [
+   1797898260,
+   27932.0
+  ],
+  [
+   1797898320,
+   27925.1
+  ],
+  [
+   1797898380,
+   27916.4
+  ],
+  [
+   1797898440,
+   27910.6
+  ],
+  [
+   1797898500,
+   27909.2
   ]
  ],
  "schema_version": 1
