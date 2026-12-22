@@ -1,21 +1,22 @@
 {
  "counts": {
-  "near_miss": 109,
-  "open": 0,
+  "near_miss": 110,
+  "open": 1,
   "outcomes": 1,
-  "signals": 1
+  "signals": 2
  },
- "generated_at": "2026-12-22T13:55:34.567668+00:00",
- "last_poll_at": "2026-12-22T13:55:34.567668+00:00",
+ "generated_at": "2026-12-22T14:00:34.568491+00:00",
+ "last_poll_at": "2026-12-22T14:00:34.568491+00:00",
  "live_price": {
-  "ask": 27511.7,
-  "bid": 27509.1,
+  "ask": 27528.1,
+  "bid": 27525.5,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 2.600000000002183,
-  "utc_time": "2026-12-22T13:55:00+00:00"
+  "spread": 2.599999999998545,
+  "utc_time": "2026-12-22T14:00:00+00:00"
  },
  "near_miss_counts": {
   "FVG_LIMIT_EXPIRED_TARGET": 5,
+  "NO_5M_FVG": 1,
   "NO_CHASE": 1,
   "OPEN_SIGNAL": 4,
   "SESSION_SCORE_TOO_WEAK": 1,
@@ -23,9 +24,82 @@
   "SWEEP_FLAGGED": 20,
   "TARGET_PASSED": 2
  },
- "open_signals": [],
+ "open_signals": [
+  {
+   "bos_confirmed": false,
+   "direction": "LONG",
+   "dol_label": "PWH",
+   "dol_price": 27878.4,
+   "entry": 27532.8,
+   "entry_model": "failure_swing",
+   "labels": [
+    "BIAS_AGAINST",
+    "BELOW_VALUE",
+    "PD_EQ_ALIGNED",
+    "FAILURE_SWING",
+    "DISCOUNT_ENTRY",
+    "EXTERNAL_TARGET",
+    "DAY_TYPE_TREND_DOWN",
+    "VWAP_BELOW",
+    "STRUCTURE_AGREE",
+    "CONTINUATION"
+   ],
+   "macro_window": "LONDON_OTHER",
+   "opened_at": "2026-12-22T14:00:00+00:00",
+   "origin_label": "DISPLACEMENT_LEG",
+   "pd_eq_aligned": true,
+   "pd_eq_bias": "LONG",
+   "planned_rr": 1.0,
+   "premium_discount": "DISCOUNT",
+   "session": null,
+   "signal_id": "SH-5905eb59215e3919",
+   "stacked_dol_count": 1,
+   "stop": 27478.6,
+   "target": 27587.0,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-22T14:00:00+00:00",
+   "variant": "V2.1-C",
+   "zone_fresh": true
+  }
+ ],
  "poll_status": "OK",
  "recent_signals": [
+  {
+   "bos_confirmed": false,
+   "direction": "LONG",
+   "dol_label": "PWH",
+   "dol_price": 27878.4,
+   "entry": 27532.8,
+   "entry_model": "failure_swing",
+   "labels": [
+    "BIAS_AGAINST",
+    "BELOW_VALUE",
+    "PD_EQ_ALIGNED",
+    "FAILURE_SWING",
+    "DISCOUNT_ENTRY",
+    "EXTERNAL_TARGET",
+    "DAY_TYPE_TREND_DOWN",
+    "VWAP_BELOW",
+    "STRUCTURE_AGREE",
+    "CONTINUATION"
+   ],
+   "macro_window": "LONDON_OTHER",
+   "opened_at": "2026-12-22T14:00:00+00:00",
+   "origin_label": "DISPLACEMENT_LEG",
+   "pd_eq_aligned": true,
+   "pd_eq_bias": "LONG",
+   "planned_rr": 1.0,
+   "premium_discount": "DISCOUNT",
+   "session": null,
+   "signal_id": "SH-5905eb59215e3919",
+   "stacked_dol_count": 1,
+   "stop": 27478.6,
+   "target": 27587.0,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-22T14:00:00+00:00",
+   "variant": "V2.1-C",
+   "zone_fresh": true
+  },
   {
    "bos_confirmed": true,
    "closed_at": "2026-12-22T13:05:00+00:00",
@@ -592,9 +666,9 @@
     }
    },
    "losses": 0,
-   "open": 0,
+   "open": 1,
    "reached_dol": 0,
-   "signals": 1,
+   "signals": 2,
    "total_r": 0.95,
    "win_rate": 1.0,
    "wins": 1
