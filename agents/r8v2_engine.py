@@ -3189,7 +3189,9 @@ class _Engine:
             bias_compass = self._bias_compass(
                 sign, origin, zone, sequence, sweep_extreme,
                 entry, target, planned_rr, labels)
-            if bias_compass["verdict"] == "COUNTER_WEAK":
+            if bias_compass["verdict"] == "COUNTER_WEAK" and \
+                    not getattr(self.config,
+                                "bias_compass_exempt", False):
                 self._audit(
                     "BIAS_COUNTER_WEAK", sign, origin, sweep,
                     detail=(
@@ -4138,6 +4140,162 @@ class _Engine:
         plans.sort(key=lambda item: item[0])
         return plans[0][1]
 
+    # -- Variant G session-aligned displacement continuation ----
+
+    def evaluate_session_continuation(self, sign):
+        """Variant G: staircase rider (Andy 22 Dec 2026 evening).
+
+        Strict 5M displacement close entry, no sweep origin,
+        only on strong session alignment (score >=3 in
+        direction, session >=60m).  Stop displacement extreme
+        +10 (width 15-80 else reject, as backtested), target
+        PDH/PDL, RR>=1.5, +1R lock via plan flag.  Session/
+        NY/holiday/news/guard gates via _finish_plan; compass
+        logged, not gating (bias_compass_exempt).  22 Dec: Asia
+        score -3 at 13:00, -5 from 15:00 -- G shorts eligible
+        on the staircase A/B/E geometry rejected.
+        """
+        cfg = self.config
+        session_bias = self._session_bias(sign)
+        aligned = bool(
+            session_bias.get("available")
+            and (session_bias.get("minutes") or 0)
+            >= cfg.g_min_session_minutes
+            and sign * (session_bias.get("score") or 0)
+            >= cfg.g_min_session_score)
+        prior = self._prior_daily()
+        target_label = "PDH" if sign > 0 else "PDL"
+        target = None
+        if prior:
+            target = prior[-1]["high"] if sign > 0 \
+                else prior[-1]["low"]
+        plans = []
+        for d in range(max(1, self.t - 6), self.t + 1):
+            candle = self.c5[d]
+            age = (self.now - candle["_close_time"]
+                   ).total_seconds() / 60.0
+            if age > cfg.cont_entry_fresh_minutes or age < 0:
+                continue
+            metrics = self._continuation_candle(d, sign)
+            if metrics is None or \
+                    (metrics["body_points"] or 0) \
+                    < cfg.g_min_body_points:
+                continue
+            entry = _f(candle.get("ask_close")) if sign > 0 \
+                else _f(candle.get("bid_close"))
+            if entry is None:
+                entry = candle["close"] + sign * self.spread / 2.0
+            disp_extreme = candle["low"] if sign > 0 \
+                else candle["high"]
+            stop = disp_extreme - sign * cfg.cont_stop_buffer_points
+            width = abs(entry - stop)
+            origin = {"label": "SESSION DISPLACEMENT",
+                      "price": candle["open"]}
+            planned_rr = (abs(target - entry) / width
+                          if target is not None and width else None)
+            if not aligned:
+                self._audit(
+                    "SESSION_SCORE_TOO_WEAK", sign, origin, candle,
+                    detail=(f"G needs session score "
+                            f">={cfg.g_min_session_score} in "
+                            f"direction from "
+                            f"{cfg.g_min_session_minutes:.0f}m; "
+                            f"{session_bias.get('session')} score "
+                            f"{session_bias.get('score')} at "
+                            f"{session_bias.get('minutes')}m"),
+                    planned_rr=planned_rr, entry=entry, stop=stop,
+                    target=target,
+                    trigger_time=candle["_close_time"].isoformat(),
+                    session_bias=session_bias)
+                continue
+            if target is None:
+                self._audit("NO_DOL", sign, origin, candle,
+                            entry=entry, stop=stop,
+                            trigger_time=candle[
+                                "_close_time"].isoformat())
+                continue
+            if sign * (target - entry) <= 0:
+                self._audit(
+                    "TARGET_PASSED", sign, origin, candle,
+                    detail=f"{target_label} {target} already passed",
+                    planned_rr=planned_rr, entry=entry, stop=stop,
+                    target=target,
+                    trigger_time=candle["_close_time"].isoformat())
+                continue
+            if width < cfg.stop_floor_points or \
+                    width > cfg.stop_cap_points:
+                self._audit(
+                    "STOP_TOO_WIDE", sign, origin, candle,
+                    detail=f"G width {width:.1f}pts outside "
+                           f"{cfg.stop_floor_points:.0f}-"
+                           f"{cfg.stop_cap_points:.0f}",
+                    planned_rr=planned_rr, entry=entry, stop=stop,
+                    target=target,
+                    trigger_time=candle["_close_time"].isoformat())
+                continue
+            floor = cfg.min_planned_rr if sign > 0 \
+                else cfg.short_min_planned_rr
+            if planned_rr is None or planned_rr < floor:
+                self._audit(
+                    "RR_FLOOR" if sign > 0 else "SHORT_RR_BAR",
+                    sign, origin, candle, planned_rr=planned_rr,
+                    entry=entry, stop=stop, target=target,
+                    trigger_time=candle["_close_time"].isoformat())
+                continue
+            sequence = {
+                "sweep_index": d,
+                "sweep_time": candle["_start"].isoformat(),
+                "sweep_extreme": disp_extreme,
+                "confirmation_index": d,
+                "confirmation_time": candle["_start"].isoformat(),
+                "origin_label": origin["label"],
+                "origin_price": origin["price"],
+                "zone": None, "origin_zone": None,
+                "origin_zone_grade": "NONE",
+                "entry_model_kind": "SESSION_CONTINUATION",
+                "displacement_confirmed": True,
+                "stop_anchor": "DISPLACEMENT_EXTREME_10",
+                "sweep_peak": disp_extreme,
+                "leg_extreme": candle["high"] if sign > 0
+                else candle["low"],
+                "retrace_extreme": None,
+                "entry_trigger_time":
+                    candle["_close_time"].isoformat(),
+                "dol_label": target_label,
+                "dol_cluster": [target_label],
+                "trend_target_extended": False,
+                "nearest_level": {"label": target_label,
+                                  "price": target},
+                "day_type": None, "daily_bias": None,
+                "trend_aligned": False, "runner_levels": [],
+                "two_stage": None,
+                "trigger_time": candle["_close_time"].isoformat(),
+                "continuation": {
+                    **metrics,
+                    "displacement_extreme": disp_extreme,
+                    "entry_style": "DISPLACEMENT_CLOSE",
+                    "session_score": session_bias.get("score"),
+                    "session": session_bias.get("session"),
+                    "session_minutes": session_bias.get("minutes"),
+                },
+            }
+            plan = self._finish_plan(
+                sign, origin, candle, entry, stop, target,
+                target_label, target, [target_label], None,
+                disp_extreme, sequence,
+                trigger_close_time=candle["_close_time"],
+                fresh_minutes=cfg.cont_entry_fresh_minutes)
+            if plan:
+                plan["entry_model"] = "session_continuation"
+                plan["labels"] = list(plan["labels"]) + [
+                    "SESSION_CONTINUATION", "DISPLACEMENT_CLOSE",
+                    "NO_SWEEP_ORIGIN"]
+                plans.append((candle["_close_time"], plan))
+        if not plans:
+            return None
+        plans.sort(key=lambda item: item[0])
+        return plans[0][1]
+
     # -- Comparator variant (C) ----------------------------------------
 
     def evaluate_comparator(self, sign):
@@ -4424,7 +4582,10 @@ def evaluate_r8v2(snapshot, context=None, config=DEFAULT_R8V2_CONFIG):
     plan = None
     # Long primary first; short mirror second (Andy variants).
     for sign in (1, -1):
-        if getattr(config, "entry_style", "RETRACE_1M") == "FVG_LIMIT":
+        if getattr(config, "entry_style", "RETRACE_1M") \
+                == "SESSION_CONTINUATION":
+            plan = engine.evaluate_session_continuation(sign)
+        elif getattr(config, "entry_style", "RETRACE_1M") == "FVG_LIMIT":
             plan = engine.evaluate_fvg_limit(sign)
         elif getattr(config, "entry_style", "RETRACE_1M") == "CONTINUATION":
             plan = engine.evaluate_continuation(sign)

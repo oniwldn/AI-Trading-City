@@ -286,8 +286,8 @@
       var TICK_URL=__LIVE_TICK_URL__;
       var SUMMARY_URL=__SHADOW_SUMMARY_URL__;
       if(!TICK_URL&&!SUMMARY_URL)return;
-      var SHORT={"V2.1-A":"A","V2.1-B":"B","V2.1-B2":"B2","V2.1-C":"C","V2.1-D":"D","V2.1-E":"E","V2.1-F":"F"};
-      var ORDER=["V2.1-A","V2.1-B","V2.1-B2","V2.1-C","V2.1-D","V2.1-E","V2.1-F"];
+      var SHORT={"V2.1-A":"A","V2.1-B":"B","V2.1-B2":"B2","V2.1-C":"C","V2.1-D":"D","V2.1-E":"E","V2.1-F":"F","V2.1-G":"G"};
+      var ORDER=["V2.1-A","V2.1-B","V2.1-B2","V2.1-C","V2.1-D","V2.1-E","V2.1-F","V2.1-G"];
       function esc(v){return String(v==null?"":v).replace(/[&<>"']/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
       function fmt(v){return (typeof v==="number"&&isFinite(v))?v.toLocaleString("en-AU",{minimumFractionDigits:1,maximumFractionDigits:1}):"—";}
       function num(v){return (typeof v==="number"&&isFinite(v))?v:null;}

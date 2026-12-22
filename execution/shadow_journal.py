@@ -50,7 +50,7 @@ DEFAULT_SHADOW_LOG = (
 # variant; an explicit plus1r_lock_enabled on the signal wins
 # (backtest harness overrides).
 PLUS1R_LOCK_FROM = datetime(2026, 12, 21, 14, 20, tzinfo=timezone.utc)
-PLUS1R_LOCK_VARIANTS = ("V2.1-A", "V2.1-D", "V2.1-E", "V2.1-F")
+PLUS1R_LOCK_VARIANTS = ("V2.1-A", "V2.1-D", "V2.1-E", "V2.1-F", "V2.1-G")
 
 # Quality labels recognised for journal splits.  Labels never gate;
 # unknown labels are still recorded verbatim.

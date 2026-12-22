@@ -111,8 +111,9 @@ VARIANT_LABELS = {
     "V2.1-D": "D · CONTINUATION TRIGGER",
     "V2.1-E": "E · TIGHT STOP (RETRACE)",
     "V2.1-F": "F · FVG LIMIT",
+    "V2.1-G": "G · SESSION CONTINUATION",
 }
-VARIANT_KEYS = ("V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-C", "V2.1-D", "V2.1-E", "V2.1-F")
+VARIANT_KEYS = ("V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-C", "V2.1-D", "V2.1-E", "V2.1-F", "V2.1-G")
 FACTOR_NAMES = {
     "H1": "H1 displacement quality", "H2": "H2 direction context",
     "H3": "H3 entry precision", "H4": "H4 stop width",
@@ -739,7 +740,8 @@ def render_nasdaq(cfg):
     agents = {}
     agent_keys = {"V2.1-A": "market", "V2.1-B": "structure",
                   "V2.1-C": "liquidity", "V2.1-D": "continuation",
-                  "V2.1-E": "tightstop", "V2.1-F": "fvglimit"}
+                  "V2.1-E": "tightstop", "V2.1-F": "fvglimit",
+                  "V2.1-G": "sessioncont"}
     for variant, key in agent_keys.items():
         state = variant_states.get(variant) or {}
         agents[key] = {

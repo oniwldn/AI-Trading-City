@@ -75,7 +75,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate+london-inherits-asia-bias"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate+london-inherits-asia-bias+variant-g-session-continuation"
 
 
 @dataclass(frozen=True)
@@ -244,6 +244,12 @@ class R8V2Config:
     # evidence (second sweep / stacked DOL>=3 / BOS).  Compass,
     # sessions, NY/holiday pause, news, daily -3R unchanged.
     counter_bias_rr_exempt: bool = False
+    # Variant G only (Andy 22 Dec 2026 evening): session score
+    # >=3 IS the bias evidence; the HTF compass would block the
+    # exact staircase trades G exists for (22 Dec HTF long, Asia
+    # bearish) and the backtest had no compass.  Compass still
+    # logged on the plan, never gating G.
+    bias_compass_exempt: bool = False
 
     # --- Session bias gate (Andy 22 Dec 2026, tweak window) ---
     # Andy: city kept hunting opposite the session (22 Dec bearish
@@ -395,6 +401,24 @@ class R8V2Config:
     plus1r_lock_r: float = 1.0
     plus1r_lock_enabled: bool = True
 
+    # --- Variant G session-aligned displacement continuation
+    # (Andy 22 Dec 2026 evening, tweak window, own tower):
+    # 22 Dec city took one short on a waterfall day -- A/B/E
+    # geometry died on stop-width/2R, D retraced, F expired.
+    # G rides the staircase: strict 5M displacement close
+    # (cont_* dials + body>=25pts), NO sweep origin required,
+    # only when session-bias score >=3 in direction and
+    # session >=60m, stop displacement extreme +10 (width
+    # 15-80 else reject), target PDH/PDL, RR>=1.5, +1R lock
+    # on, 30m cooldown, one open, daily -3R counted
+    # separately, NY/holiday pauses apply.  Backtest
+    # Sep-21Dec: n=97, 45.4% win, +21.74R, PF 1.39,
+    # ex-best +11.47R, DD 22.9R, Nov -16.04R (in-sample);
+    # see files/continuation-entry-solution-2026-12-22.md.
+    g_min_session_score: int = 3
+    g_min_session_minutes: float = 60.0
+    g_min_body_points: float = 25.0
+
 
 DEFAULT_R8V2_CONFIG = R8V2Config()
 
@@ -428,4 +452,11 @@ VARIANTS = {
         entry_style="FVG_LIMIT",
         min_planned_rr=0.0, short_min_planned_rr=0.0,
         counter_bias_rr_exempt=True),  # no RR rule (Andy 22 Dec)
+    # Andy 22 Dec 2026 evening: Variant G, staircase rider.
+    "V2.1-G": replace(
+        DEFAULT_R8V2_CONFIG, variant="V2.1-G",
+        entry_style="SESSION_CONTINUATION",
+        min_planned_rr=1.5, short_min_planned_rr=1.5,
+        cooldown_minutes=30,
+        bias_compass_exempt=True),
 }
