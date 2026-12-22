@@ -1,18 +1,18 @@
 {
  "counts": {
-  "near_miss": 12018,
-  "open": 1,
-  "outcomes": 48,
+  "near_miss": 12031,
+  "open": 0,
+  "outcomes": 49,
   "signals": 49
  },
- "generated_at": "2026-12-22T06:22:06.560904+00:00",
- "last_poll_at": "2026-12-22T06:22:06.560904+00:00",
+ "generated_at": "2026-12-22T06:42:24.224936+00:00",
+ "last_poll_at": "2026-12-22T06:42:24.224936+00:00",
  "live_price": {
-  "ask": 27746.3,
-  "bid": 27743.5,
+  "ask": 27741.0,
+  "bid": 27738.2,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
-  "utc_time": "2026-12-22T06:20:00+00:00"
+  "utc_time": "2026-12-22T06:40:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 132,
@@ -29,53 +29,14 @@
   "NY_NOT_A_PLUS": 37,
   "OPEN_SIGNAL": 184,
   "OUT_OF_SESSION": 228,
-  "RR_FLOOR": 1213,
+  "RR_FLOOR": 1222,
   "SHORT_CAP": 12,
   "SHORT_RR_BAR": 395,
-  "STALE_TRIGGER": 2107,
+  "STALE_TRIGGER": 2111,
   "STOP_TOO_WIDE": 5140,
   "SWEEP_FLAGGED": 1319
  },
- "open_signals": [
-  {
-   "bos_confirmed": false,
-   "direction": "LONG",
-   "dol_label": "PWH",
-   "dol_price": 27878.4,
-   "entry": 27774.7,
-   "entry_model": "continuation_displacement",
-   "labels": [
-    "BIAS_AGREE",
-    "BELOW_VALUE",
-    "PD_EQ_ALIGNED",
-    "DISCOUNT_ENTRY",
-    "EXTERNAL_TARGET",
-    "DAILY_BIAS_LONG",
-    "VWAP_BELOW",
-    "STRUCTURE_AGREE",
-    "DXY_AGAINST",
-    "CONTINUATION_TRIGGER",
-    "NO_RETRACE",
-    "ORIGIN_ZONE_NONE"
-   ],
-   "macro_window": "ASIA_LATE",
-   "opened_at": "2026-12-22T06:00:00+00:00",
-   "origin_label": "ASIA LOW",
-   "pd_eq_aligned": true,
-   "pd_eq_bias": "LONG",
-   "planned_rr": 2.69,
-   "premium_discount": "DISCOUNT",
-   "session": null,
-   "signal_id": "SH-8c5199296fc2faa0",
-   "stacked_dol_count": 2,
-   "stop": 27736.1,
-   "target": 27878.4,
-   "target_classification": "EXTERNAL",
-   "trigger_time": "2026-12-22T06:00:00+00:00",
-   "variant": "V2.1-D",
-   "zone_fresh": null
-  }
- ],
+ "open_signals": [],
  "poll_status": "OK",
  "recent_signals": [
   {
@@ -122,6 +83,7 @@
   },
   {
    "bos_confirmed": false,
+   "closed_at": "2026-12-22T06:40:00+00:00",
    "direction": "LONG",
    "dol_label": "PWH",
    "dol_price": 27878.4,
@@ -144,6 +106,7 @@
    "macro_window": "ASIA_LATE",
    "opened_at": "2026-12-22T06:00:00+00:00",
    "origin_label": "ASIA LOW",
+   "outcome_r": -1.05,
    "pd_eq_aligned": true,
    "pd_eq_bias": "LONG",
    "planned_rr": 2.69,
@@ -156,6 +119,7 @@
    "target_classification": "EXTERNAL",
    "trigger_time": "2026-12-22T06:00:00+00:00",
    "variant": "V2.1-D",
+   "would_have_reached_dol": false,
    "zone_fresh": null
   },
   {
@@ -4553,12 +4517,12 @@
    "wins": 2
   },
   "V2.1-D": {
-   "closed": 4,
+   "closed": 5,
    "directions": {
-    "LONG": 2,
+    "LONG": 3,
     "SHORT": 2
    },
-   "expectancy_r": -0.55,
+   "expectancy_r": -0.65,
    "factors": {
     "bos_confirmed": {
      "BOS_CONFIRMED": {
@@ -4567,14 +4531,21 @@
       "total_r": -2.2,
       "win_rate": 0.25,
       "wins": 1
+     },
+     "UNCONFIRMED": {
+      "closed": 1,
+      "expectancy_r": -1.05,
+      "total_r": -1.05,
+      "win_rate": 0.0,
+      "wins": 0
      }
     },
     "cost_pass": {
      "PASS": {
-      "closed": 4,
-      "expectancy_r": -0.55,
-      "total_r": -2.2,
-      "win_rate": 0.25,
+      "closed": 5,
+      "expectancy_r": -0.65,
+      "total_r": -3.25,
+      "win_rate": 0.2,
       "wins": 1
      }
     },
@@ -4585,6 +4556,13 @@
       "total_r": -2.2,
       "win_rate": 0.25,
       "wins": 1
+     },
+     "AGREE": {
+      "closed": 1,
+      "expectancy_r": -1.05,
+      "total_r": -1.05,
+      "win_rate": 0.0,
+      "wins": 0
      }
     },
     "direction_context": {
@@ -4596,18 +4574,18 @@
       "wins": 1
      },
      "AGREE": {
-      "closed": 2,
+      "closed": 3,
       "expectancy_r": -1.05,
-      "total_r": -2.1,
+      "total_r": -3.1500000000000004,
       "win_rate": 0.0,
       "wins": 0
      }
     },
     "displacement_body_ratio": {
      "0.70-0.85": {
-      "closed": 1,
+      "closed": 2,
       "expectancy_r": -1.05,
-      "total_r": -1.05,
+      "total_r": -2.1,
       "win_rate": 0.0,
       "wins": 0
      },
@@ -4635,28 +4613,28 @@
       "wins": 1
      },
      ">2.25x": {
-      "closed": 1,
+      "closed": 2,
       "expectancy_r": -1.05,
-      "total_r": -1.05,
+      "total_r": -2.1,
       "win_rate": 0.0,
       "wins": 0
      }
     },
     "ema_reclaim_1h": {
      "NO_RECLAIM": {
-      "closed": 4,
-      "expectancy_r": -0.55,
-      "total_r": -2.2,
-      "win_rate": 0.25,
+      "closed": 5,
+      "expectancy_r": -0.65,
+      "total_r": -3.25,
+      "win_rate": 0.2,
       "wins": 1
      }
     },
     "entry_distance_stop_widths": {
      "0.5-1.0": {
-      "closed": 2,
-      "expectancy_r": -0.050000000000000044,
-      "total_r": -0.10000000000000009,
-      "win_rate": 0.5,
+      "closed": 3,
+      "expectancy_r": -0.38333333333333336,
+      "total_r": -1.1500000000000001,
+      "win_rate": 0.3333333333333333,
       "wins": 1
      },
      "<=0.5": {
@@ -4676,10 +4654,10 @@
     },
     "entry_model": {
      "displacement": {
-      "closed": 3,
-      "expectancy_r": -0.38333333333333336,
-      "total_r": -1.1500000000000001,
-      "win_rate": 0.3333333333333333,
+      "closed": 4,
+      "expectancy_r": -0.55,
+      "total_r": -2.2,
+      "win_rate": 0.25,
       "wins": 1
      },
      "re_sweep": {
@@ -4692,10 +4670,10 @@
     },
     "es_concordance": {
      "CONCORDANT": {
-      "closed": 2,
-      "expectancy_r": -0.050000000000000044,
-      "total_r": -0.10000000000000009,
-      "win_rate": 0.5,
+      "closed": 3,
+      "expectancy_r": -0.38333333333333336,
+      "total_r": -1.1500000000000001,
+      "win_rate": 0.3333333333333333,
       "wins": 1
      },
      "MIXED": {
@@ -4713,13 +4691,20 @@
       "total_r": -2.2,
       "win_rate": 0.25,
       "wins": 1
+     },
+     "RECLAIM": {
+      "closed": 1,
+      "expectancy_r": -1.05,
+      "total_r": -1.05,
+      "win_rate": 0.0,
+      "wins": 0
      }
     },
     "htf_gap_stacked": {
      "NOT_STACKED": {
-      "closed": 2,
+      "closed": 3,
       "expectancy_r": -1.05,
-      "total_r": -2.1,
+      "total_r": -3.1500000000000004,
       "win_rate": 0.0,
       "wins": 0
      },
@@ -4733,10 +4718,10 @@
     },
     "in_macro_window": {
      "NON_MACRO": {
-      "closed": 4,
-      "expectancy_r": -0.55,
-      "total_r": -2.2,
-      "win_rate": 0.25,
+      "closed": 5,
+      "expectancy_r": -0.65,
+      "total_r": -3.25,
+      "win_rate": 0.2,
       "wins": 1
      }
     },
@@ -4748,6 +4733,13 @@
       "win_rate": 0.5,
       "wins": 1
      },
+     "ASIA_LATE": {
+      "closed": 1,
+      "expectancy_r": -1.05,
+      "total_r": -1.05,
+      "win_rate": 0.0,
+      "wins": 0
+     },
      "LONDON_OTHER": {
       "closed": 2,
       "expectancy_r": -1.05,
@@ -4758,19 +4750,19 @@
     },
     "news_proximity": {
      ">60m": {
-      "closed": 4,
-      "expectancy_r": -0.55,
-      "total_r": -2.2,
-      "win_rate": 0.25,
+      "closed": 5,
+      "expectancy_r": -0.65,
+      "total_r": -3.25,
+      "win_rate": 0.2,
       "wins": 1
      }
     },
     "overnight_return_adr20_signed": {
      "-0.25-0.25": {
-      "closed": 4,
-      "expectancy_r": -0.55,
-      "total_r": -2.2,
-      "win_rate": 0.25,
+      "closed": 5,
+      "expectancy_r": -0.65,
+      "total_r": -3.25,
+      "win_rate": 0.2,
       "wins": 1
      }
     },
@@ -4783,10 +4775,10 @@
       "wins": 0
      },
      "ALIGNED": {
-      "closed": 2,
-      "expectancy_r": -0.050000000000000044,
-      "total_r": -0.10000000000000009,
-      "win_rate": 0.5,
+      "closed": 3,
+      "expectancy_r": -0.38333333333333336,
+      "total_r": -1.1500000000000001,
+      "win_rate": 0.3333333333333333,
       "wins": 1
      }
     },
@@ -4799,14 +4791,21 @@
       "wins": 1
      },
      ">0.25": {
-      "closed": 3,
+      "closed": 4,
       "expectancy_r": -1.05,
-      "total_r": -3.1500000000000004,
+      "total_r": -4.2,
       "win_rate": 0.0,
       "wins": 0
      }
     },
     "premium_discount": {
+     "DISCOUNT": {
+      "closed": 1,
+      "expectancy_r": -1.05,
+      "total_r": -1.05,
+      "win_rate": 0.0,
+      "wins": 0
+     },
      "PREMIUM": {
       "closed": 4,
       "expectancy_r": -0.55,
@@ -4817,10 +4816,10 @@
     },
     "prior_close_location": {
      "0.33-0.67": {
-      "closed": 1,
-      "expectancy_r": 0.95,
-      "total_r": 0.95,
-      "win_rate": 1.0,
+      "closed": 2,
+      "expectancy_r": -0.050000000000000044,
+      "total_r": -0.10000000000000009,
+      "win_rate": 0.5,
       "wins": 1
      },
      ">0.67": {
@@ -4833,10 +4832,10 @@
     },
     "prior_day_type": {
      "OVERLAP": {
-      "closed": 4,
-      "expectancy_r": -0.55,
-      "total_r": -2.2,
-      "win_rate": 0.25,
+      "closed": 5,
+      "expectancy_r": -0.65,
+      "total_r": -3.25,
+      "win_rate": 0.2,
       "wins": 1
      }
     },
@@ -4849,15 +4848,6 @@
       "wins": 0
      },
      "PASS": {
-      "closed": 3,
-      "expectancy_r": -0.38333333333333336,
-      "total_r": -1.1500000000000001,
-      "win_rate": 0.3333333333333333,
-      "wins": 1
-     }
-    },
-    "retracement_to_draw_ratio": {
-     "<=0.5": {
       "closed": 4,
       "expectancy_r": -0.55,
       "total_r": -2.2,
@@ -4865,12 +4855,21 @@
       "wins": 1
      }
     },
+    "retracement_to_draw_ratio": {
+     "<=0.5": {
+      "closed": 5,
+      "expectancy_r": -0.65,
+      "total_r": -3.25,
+      "win_rate": 0.2,
+      "wins": 1
+     }
+    },
     "second_sweep": {
      "FIRST": {
-      "closed": 3,
-      "expectancy_r": -0.38333333333333336,
-      "total_r": -1.1500000000000001,
-      "win_rate": 0.3333333333333333,
+      "closed": 4,
+      "expectancy_r": -0.55,
+      "total_r": -2.2,
+      "win_rate": 0.25,
       "wins": 1
      },
      "SECOND_OR_LATER": {
@@ -4889,6 +4888,13 @@
       "win_rate": 0.5,
       "wins": 1
      },
+     "16:00": {
+      "closed": 1,
+      "expectancy_r": -1.05,
+      "total_r": -1.05,
+      "win_rate": 0.0,
+      "wins": 0
+     },
      "18:00": {
       "closed": 1,
       "expectancy_r": -1.05,
@@ -4906,10 +4912,10 @@
     },
     "session_phase": {
      "ASIA": {
-      "closed": 2,
-      "expectancy_r": -0.050000000000000044,
-      "total_r": -0.10000000000000009,
-      "win_rate": 0.5,
+      "closed": 3,
+      "expectancy_r": -0.38333333333333336,
+      "total_r": -1.1500000000000001,
+      "win_rate": 0.3333333333333333,
       "wins": 1
      },
      "LONDON": {
@@ -4922,18 +4928,18 @@
     },
     "spread_stop_ratio": {
      "0.05-0.10": {
-      "closed": 4,
-      "expectancy_r": -0.55,
-      "total_r": -2.2,
-      "win_rate": 0.25,
+      "closed": 5,
+      "expectancy_r": -0.65,
+      "total_r": -3.25,
+      "win_rate": 0.2,
       "wins": 1
      }
     },
     "stacked_dol_count": {
      "2": {
-      "closed": 2,
+      "closed": 3,
       "expectancy_r": -1.05,
-      "total_r": -2.1,
+      "total_r": -3.1500000000000004,
       "win_rate": 0.0,
       "wins": 0
      },
@@ -4954,9 +4960,9 @@
       "wins": 1
      },
      "<=40": {
-      "closed": 1,
+      "closed": 2,
       "expectancy_r": -1.05,
-      "total_r": -1.05,
+      "total_r": -2.1,
       "win_rate": 0.0,
       "wins": 0
      }
@@ -4968,23 +4974,30 @@
       "total_r": -2.2,
       "win_rate": 0.25,
       "wins": 1
+     },
+     "<=1": {
+      "closed": 1,
+      "expectancy_r": -1.05,
+      "total_r": -1.05,
+      "win_rate": 0.0,
+      "wins": 0
      }
     },
     "target_classification": {
      "EXTERNAL": {
-      "closed": 4,
-      "expectancy_r": -0.55,
-      "total_r": -2.2,
-      "win_rate": 0.25,
+      "closed": 5,
+      "expectancy_r": -0.65,
+      "total_r": -3.25,
+      "win_rate": 0.2,
       "wins": 1
      }
     },
     "target_distance_adr20": {
      "<=0.4": {
-      "closed": 3,
-      "expectancy_r": -0.38333333333333336,
-      "total_r": -1.1500000000000001,
-      "win_rate": 0.3333333333333333,
+      "closed": 4,
+      "expectancy_r": -0.55,
+      "total_r": -2.2,
+      "win_rate": 0.25,
       "wins": 1
      },
      ">0.6": {
@@ -4997,33 +5010,40 @@
     },
     "travelled_adr20": {
      "<=0.5": {
-      "closed": 4,
-      "expectancy_r": -0.55,
-      "total_r": -2.2,
-      "win_rate": 0.25,
+      "closed": 5,
+      "expectancy_r": -0.65,
+      "total_r": -3.25,
+      "win_rate": 0.2,
       "wins": 1
      }
     },
     "v_reaction": {
      "V_REACTION": {
-      "closed": 4,
-      "expectancy_r": -0.55,
-      "total_r": -2.2,
-      "win_rate": 0.25,
+      "closed": 5,
+      "expectancy_r": -0.65,
+      "total_r": -3.25,
+      "win_rate": 0.2,
       "wins": 1
      }
     },
     "volatility_tercile": {
      "HIGH": {
-      "closed": 4,
-      "expectancy_r": -0.55,
-      "total_r": -2.2,
-      "win_rate": 0.25,
+      "closed": 5,
+      "expectancy_r": -0.65,
+      "total_r": -3.25,
+      "win_rate": 0.2,
       "wins": 1
      }
     }
    },
    "labels": {
+    "BELOW_VALUE": {
+     "closed": 1,
+     "expectancy_r": -1.05,
+     "total_r": -1.05,
+     "win_rate": 0.0,
+     "wins": 0
+    },
     "BIAS_AGAINST": {
      "closed": 2,
      "expectancy_r": -0.050000000000000044,
@@ -5032,9 +5052,9 @@
      "wins": 1
     },
     "BIAS_AGREE": {
-     "closed": 2,
+     "closed": 3,
      "expectancy_r": -1.05,
-     "total_r": -2.1,
+     "total_r": -3.1500000000000004,
      "win_rate": 0.0,
      "wins": 0
     },
@@ -5053,16 +5073,16 @@
      "wins": 1
     },
     "CONTINUATION_TRIGGER": {
-     "closed": 4,
-     "expectancy_r": -0.55,
-     "total_r": -2.2,
-     "win_rate": 0.25,
+     "closed": 5,
+     "expectancy_r": -0.65,
+     "total_r": -3.25,
+     "win_rate": 0.2,
      "wins": 1
     },
     "DAILY_BIAS_LONG": {
-     "closed": 3,
+     "closed": 4,
      "expectancy_r": -1.05,
-     "total_r": -3.1500000000000004,
+     "total_r": -4.2,
      "win_rate": 0.0,
      "wins": 0
     },
@@ -5073,25 +5093,32 @@
      "win_rate": 0.3333333333333333,
      "wins": 1
     },
-    "DXY_AGAINST": {
-     "closed": 3,
+    "DISCOUNT_ENTRY": {
+     "closed": 1,
      "expectancy_r": -1.05,
-     "total_r": -3.1500000000000004,
+     "total_r": -1.05,
+     "win_rate": 0.0,
+     "wins": 0
+    },
+    "DXY_AGAINST": {
+     "closed": 4,
+     "expectancy_r": -1.05,
+     "total_r": -4.2,
      "win_rate": 0.0,
      "wins": 0
     },
     "EXTERNAL_TARGET": {
-     "closed": 4,
-     "expectancy_r": -0.55,
-     "total_r": -2.2,
-     "win_rate": 0.25,
+     "closed": 5,
+     "expectancy_r": -0.65,
+     "total_r": -3.25,
+     "win_rate": 0.2,
      "wins": 1
     },
     "NO_RETRACE": {
-     "closed": 4,
-     "expectancy_r": -0.55,
-     "total_r": -2.2,
-     "win_rate": 0.25,
+     "closed": 5,
+     "expectancy_r": -0.65,
+     "total_r": -3.25,
+     "win_rate": 0.2,
      "wins": 1
     },
     "OPENING_RANGE_RETEST": {
@@ -5102,10 +5129,10 @@
      "wins": 1
     },
     "ORIGIN_ZONE_NONE": {
-     "closed": 4,
-     "expectancy_r": -0.55,
-     "total_r": -2.2,
-     "win_rate": 0.25,
+     "closed": 5,
+     "expectancy_r": -0.65,
+     "total_r": -3.25,
+     "win_rate": 0.2,
      "wins": 1
     },
     "PD_EQ_AGAINST": {
@@ -5116,10 +5143,10 @@
      "wins": 0
     },
     "PD_EQ_ALIGNED": {
-     "closed": 2,
-     "expectancy_r": -0.050000000000000044,
-     "total_r": -0.10000000000000009,
-     "win_rate": 0.5,
+     "closed": 3,
+     "expectancy_r": -0.38333333333333336,
+     "total_r": -1.1500000000000001,
+     "win_rate": 0.3333333333333333,
      "wins": 1
     },
     "PREMIUM_ENTRY": {
@@ -5158,9 +5185,9 @@
      "wins": 0
     },
     "STRUCTURE_AGREE": {
-     "closed": 2,
+     "closed": 3,
      "expectancy_r": -1.05,
-     "total_r": -2.1,
+     "total_r": -3.1500000000000004,
      "win_rate": 0.0,
      "wins": 0
     },
@@ -5172,19 +5199,19 @@
      "wins": 0
     },
     "VWAP_BELOW": {
-     "closed": 2,
-     "expectancy_r": -0.050000000000000044,
-     "total_r": -0.10000000000000009,
-     "win_rate": 0.5,
+     "closed": 3,
+     "expectancy_r": -0.38333333333333336,
+     "total_r": -1.1500000000000001,
+     "win_rate": 0.3333333333333333,
      "wins": 1
     }
    },
-   "losses": 3,
-   "open": 1,
+   "losses": 4,
+   "open": 0,
    "reached_dol": 0,
    "signals": 5,
-   "total_r": -2.2,
-   "win_rate": 0.25,
+   "total_r": -3.25,
+   "win_rate": 0.2,
    "wins": 1
   },
   "V2.1-E": {
