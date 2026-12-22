@@ -75,7 +75,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate+london-inherits-asia-bias"
 
 
 @dataclass(frozen=True)
@@ -275,6 +275,33 @@ class R8V2Config:
     # files/session-bias-early-gate-backtest-2026-12-22.md.
     session_bias_early_min_score: int = 4
     session_bias_early_min_minutes: float = 60.0
+    # London inherits Asia bias (Andy approved 22 Dec 2026
+    # evening, tweak window): London used to reset to zero at
+    # 18:00 (22 Dec Asia -5, London read -1 at 19:00, -5 by
+    # 20:00).  Backtest Sep-21Dec post-filter: carrying Asia
+    # into London's effective score past 60m HURT every variant
+    # (60-120m counter-Asia trades are winning sweep-reversals,
+    # pooled +9.19R); the leak is London's first hour, where
+    # counter-to-strong-Asia trades lost -11.36R pooled (27%
+    # win).  So: a STRONG Asia final score (|score|>=4 at
+    # 18:00) gates counter-Asia London entries for the first
+    # 60m only, auditing SESSION_BIAS_COUNTER_INHERITED; from
+    # 60m London's own strong read (early gate) and from 120m
+    # its own >=2 read take over unchanged.  Extra blocked
+    # Sep-21Dec: A 7/-3.35R, D 5/-3.25R, E 10/-4.76R, F 0 --
+    # kept A +15.42->+18.77R, D -0.02->+3.23R, E
+    # +46.87->+51.63R, F unchanged (corrected after-midnight
+    # baseline; in-sample, small counts).  A decayed carry
+    # (half Asia final, capped +-2.5, linear to zero at 240m)
+    # and effective score are logged on every London plan/
+    # audit for Saturday scoring but do not gate.  See
+    # files/london-inherits-asia-bias-2026-12-22.md.
+    session_bias_inherit_gate: bool = True
+    session_bias_inherit_min_asia_score: int = 4
+    session_bias_inherit_minutes: float = 60.0
+    session_bias_inherit_carry_fraction: float = 0.5
+    session_bias_inherit_carry_cap: float = 2.5
+    session_bias_inherit_carry_horizon_minutes: float = 240.0
 
     # --- Extended levels + trend-day target extension ---
     # Andy 18 Dec 2026 10:33 (voice), per stale-levels design:

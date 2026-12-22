@@ -2777,59 +2777,9 @@ class _Engine:
                 else "NEUTRAL"),
         }
 
-    def _session_bias(self, sign):
-        """Session bias (Andy 22 Dec 2026): read the session the
-        way Andy did -- 22 Dec bearish Asia displacement/FVG
-        staircase while city longed; 15/17/21 Dec bullish Asia
-        while city shorted.  Five votes from closed 15m candles
-        since session open (Asia 09:00, London 18:00 Brisbane):
-        drive, session VWAP position+slope, displacement balance,
-        range position + last expansion, 15m swing structure
-        (incl. 4h pre-session for swings).  FVG-stack and PD-EQ
-        votes were tested and dropped (counter trades profitable).
-        Returns dict with score/bias/verdict; gate applied by
-        caller once session >= config.session_bias_min_minutes,
-        or from session_bias_early_min_minutes on a strong read
-        (|score| >= session_bias_early_min_score, Andy 22 Dec
-        evening -- weak early reads are the opening-sweep fake
-        and stay ungated)."""
-        cache = getattr(self, "_session_bias_cache", None)
-        if cache is None:
-            cache = self._session_bias_cache = {}
-        cache_key = (self.trigger["_start"] if self.trigger else None,
-                     sign)
-        if cache_key in cache:
-            return cache[cache_key]
-        out = {"available": False, "score": 0, "bias": "NEUTRAL",
-               "verdict": "NEUTRAL", "parts": {}, "session": None,
-               "minutes": None, "gate_active": False,
-               "early_gate_active": False}
-        if self.trigger_local is None or self.session_day is None:
-            cache[cache_key] = out
-            return out
-        local = self.trigger_local
-        day = self.session_day
-        if dtime(9, 0) <= local.time() < dtime(18, 0):
-            name = "ASIA"
-            start = datetime.combine(day, dtime(9, 0), tzinfo=BRISBANE)
-        elif local.time() >= dtime(18, 0):
-            name = "LONDON"
-            start = datetime.combine(day, dtime(18, 0), tzinfo=BRISBANE)
-        elif local.time() < dtime(0, 30):
-            name = "LONDON"
-            start = datetime.combine(
-                day - timedelta(days=1), dtime(18, 0), tzinfo=BRISBANE)
-        else:
-            cache[cache_key] = out
-            return out  # NY paused / settle: no session gate
-        minutes = (local - start).total_seconds() / 60.0
-        cs = [c for c in self.c15
-              if c.get("_start") is not None
-              and start <= c["_start"].astimezone(BRISBANE)
-              and c["_start"] <= self.trigger["_start"]]
-        if len(cs) < 2:
-            cache[cache_key] = out
-            return out
+    def _session_bias_votes(self, cs, ext, sign):
+        """Five session-bias votes over closed 15m candles cs
+        (ext = cs plus 4h pre-session for swing structure)."""
         price = cs[-1]["close"]
         drive = price - cs[0]["open"]
         hi = max(c["high"] for c in cs)
@@ -2855,11 +2805,6 @@ class _Engine:
                     disp_bull += 1
                 else:
                     disp_bear += 1
-        ext = [c for c in self.c15
-               if c.get("_start") is not None
-               and start - timedelta(hours=4)
-               <= c["_start"].astimezone(BRISBANE)
-               and c["_start"] <= self.trigger["_start"]]
         struct_bias = self._structure_bias(ext, sign)["bias"]
         struct = (1 if struct_bias == "BULLISH"
                   else -1 if struct_bias == "BEARISH" else 0)
@@ -2878,21 +2823,151 @@ class _Engine:
                       else -1 if pos <= 0.35 and last_exp == -1 else 0),
             "struct": struct,
         }
-        score = sum(parts.values())
+        return {
+            "score": sum(parts.values()), "parts": parts,
+            "drive_points": drive, "price": price,
+            "session_high": hi, "session_low": lo,
+            "pos_in_range": pos, "vwap": vwap,
+            "vwap_slope_1h": vwap_slope,
+            "disp_bull": disp_bull, "disp_bear": disp_bear,
+        }
+
+    def _session_bias(self, sign):
+        """Session bias (Andy 22 Dec 2026): read the session the
+        way Andy did -- 22 Dec bearish Asia displacement/FVG
+        staircase while city longed; 15/17/21 Dec bullish Asia
+        while city shorted.  Five votes from closed 15m candles
+        since session open (Asia 09:00, London 18:00 Brisbane):
+        drive, session VWAP position+slope, displacement balance,
+        range position + last expansion, 15m swing structure
+        (incl. 4h pre-session for swings).  FVG-stack and PD-EQ
+        votes were tested and dropped (counter trades profitable).
+        Returns dict with score/bias/verdict; gate applied by
+        caller once session >= config.session_bias_min_minutes,
+        or from session_bias_early_min_minutes on a strong read
+        (|score| >= session_bias_early_min_score, Andy 22 Dec
+        evening -- weak early reads are the opening-sweep fake
+        and stay ungated).  London inherits Asia (Andy 22 Dec
+        evening): a strong Asia final score (|score| >=
+        session_bias_inherit_min_asia_score at 18:00) gates
+        counter-Asia entries for London's first
+        session_bias_inherit_minutes, auditing
+        SESSION_BIAS_COUNTER_INHERITED -- carrying Asia past
+        60m backtested harmful (winning sweep-reversals), the
+        first hour is the leak.  Decayed carry + effective
+        score logged only."""
+        cache = getattr(self, "_session_bias_cache", None)
+        if cache is None:
+            cache = self._session_bias_cache = {}
+        cache_key = (self.trigger["_start"] if self.trigger else None,
+                     sign)
+        if cache_key in cache:
+            return cache[cache_key]
+        out = {"available": False, "score": 0, "bias": "NEUTRAL",
+               "verdict": "NEUTRAL", "parts": {}, "session": None,
+               "minutes": None, "gate_active": False,
+               "early_gate_active": False, "drive_points": 0.0,
+               "asia_final_score": None, "asia_final_parts": None,
+               "inherited_carry": None, "effective_score": None,
+               "inherited_verdict": "NEUTRAL",
+               "inherited_gate_active": False}
+        if self.trigger_local is None or self.session_day is None:
+            cache[cache_key] = out
+            return out
+        local = self.trigger_local
+        day = self.session_day
+        if dtime(9, 0) <= local.time() < dtime(18, 0):
+            name = "ASIA"
+            start = datetime.combine(day, dtime(9, 0), tzinfo=BRISBANE)
+        elif local.time() >= dtime(18, 0):
+            name = "LONDON"
+            start = datetime.combine(day, dtime(18, 0), tzinfo=BRISBANE)
+        elif local.time() < dtime(0, 30):
+            # session_day already points at the prior Asia/London
+            # day for post-midnight triggers, so London started
+            # 18:00 on session_day (was day-1: scored ~30h).
+            name = "LONDON"
+            start = datetime.combine(day, dtime(18, 0), tzinfo=BRISBANE)
+        else:
+            cache[cache_key] = out
+            return out  # NY paused / settle: no session gate
+        minutes = (local - start).total_seconds() / 60.0
+        out.update({"session": name, "minutes": minutes})
+        cs = [c for c in self.c15
+              if c.get("_start") is not None
+              and start <= c["_start"].astimezone(BRISBANE)
+              and c["_start"] <= self.trigger["_start"]]
+        # London inherits Asia: Asia final score frozen at 18:00
+        # (09:00-18:00 closed 15m candles of session_day; London
+        # candles never leak into it).  Computed even when
+        # London's own read is not yet available (<2 candles).
+        if name == "LONDON" and \
+                self.config.session_bias_inherit_gate:
+            asia_start = datetime.combine(
+                day, dtime(9, 0), tzinfo=BRISBANE)
+            asia_end = datetime.combine(
+                day, dtime(18, 0), tzinfo=BRISBANE)
+            asia_cs = [c for c in self.c15
+                       if c.get("_start") is not None
+                       and asia_start
+                       <= c["_start"].astimezone(BRISBANE) < asia_end]
+            if len(asia_cs) >= 2:
+                asia_ext = [c for c in self.c15
+                            if c.get("_start") is not None
+                            and asia_start - timedelta(hours=4)
+                            <= c["_start"].astimezone(BRISBANE)
+                            < asia_end]
+                asia = self._session_bias_votes(
+                    asia_cs, asia_ext, sign)
+                asia_score = asia["score"]
+                cap = self.config.session_bias_inherit_carry_cap
+                horizon = (self.config
+                           .session_bias_inherit_carry_horizon_minutes)
+                carry = (max(-cap, min(cap, self.config
+                             .session_bias_inherit_carry_fraction
+                             * asia_score))
+                         * max(0.0, 1.0 - minutes / horizon)
+                         if horizon > 0 else 0.0)
+                out.update({
+                    "asia_final_score": asia_score,
+                    "asia_final_parts": asia["parts"],
+                    "inherited_carry": carry,
+                    "inherited_verdict": (
+                        "COUNTER" if asia_score != 0
+                        and (asia_score > 0) != (sign > 0)
+                        else "ALIGNED" if asia_score != 0
+                        else "NEUTRAL"),
+                    "inherited_gate_active": bool(
+                        minutes
+                        < self.config.session_bias_inherit_minutes
+                        and abs(asia_score) >= self.config
+                        .session_bias_inherit_min_asia_score),
+                })
+        if len(cs) < 2:
+            # Own read not formed; inherited gate may still apply.
+            out["available"] = bool(
+                out["asia_final_score"] is not None)
+            if out["asia_final_score"] is not None:
+                out["effective_score"] = out["inherited_carry"]
+            cache[cache_key] = out
+            return out
+        ext = [c for c in self.c15
+               if c.get("_start") is not None
+               and start - timedelta(hours=4)
+               <= c["_start"].astimezone(BRISBANE)
+               and c["_start"] <= self.trigger["_start"]]
+        votes = self._session_bias_votes(cs, ext, sign)
+        score = votes["score"]
         min_score = self.config.session_bias_min_score
         bias = ("LONG" if score >= min_score
                 else "SHORT" if score <= -min_score else "NEUTRAL")
         wanted = "LONG" if sign > 0 else "SHORT"
         verdict = ("ALIGNED" if bias == wanted
                    else "COUNTER" if bias != "NEUTRAL" else "NEUTRAL")
+        out.update(votes)
         out.update({
-            "available": True, "session": name, "minutes": minutes,
-            "score": score, "bias": bias, "verdict": verdict,
-            "parts": parts, "drive_points": drive,
-            "price": price, "session_high": hi, "session_low": lo,
-            "pos_in_range": pos, "vwap": vwap,
-            "vwap_slope_1h": vwap_slope,
-            "disp_bull": disp_bull, "disp_bear": disp_bear,
+            "available": True,
+            "bias": bias, "verdict": verdict,
             "gate_active": bool(
                 minutes >= self.config.session_bias_min_minutes),
             "early_gate_active": bool(
@@ -2901,6 +2976,9 @@ class _Engine:
                 < self.config.session_bias_min_minutes
                 and abs(score)
                 >= self.config.session_bias_early_min_score),
+            "effective_score": (
+                score + out["inherited_carry"]
+                if out["inherited_carry"] is not None else score),
         })
         cache[cache_key] = out
         return out
@@ -3136,18 +3214,28 @@ class _Engine:
         # SESSION_BIAS_COUNTER with plan levels, no entry.
         # Early layer (Andy 22 Dec evening): from 60m a strong
         # read (|score|>=4) audits SESSION_BIAS_COUNTER_EARLY.
+        # London inherits Asia (Andy 22 Dec evening): strong
+        # Asia final gates counter-Asia entries in London's
+        # first 60m, auditing SESSION_BIAS_COUNTER_INHERITED.
         # Aligned/neutral/weak-early pass; compass unchanged.
         session_bias = None
         if self.config.kind == "ANDY" and \
                 self.config.session_bias_gate:
             session_bias = self._session_bias(sign)
-            if session_bias["verdict"] == "COUNTER" and \
-                    (session_bias["gate_active"] or
-                     session_bias["early_gate_active"]):
+            own_block = session_bias["verdict"] == "COUNTER" and \
+                (session_bias["gate_active"] or
+                 session_bias["early_gate_active"])
+            inherited_block = \
+                session_bias.get("inherited_gate_active") and \
+                session_bias.get("inherited_verdict") == "COUNTER"
+            if own_block or inherited_block:
                 self._audit(
                     ("SESSION_BIAS_COUNTER"
-                     if session_bias["gate_active"]
-                     else "SESSION_BIAS_COUNTER_EARLY"),
+                     if own_block
+                     and session_bias["gate_active"]
+                     else "SESSION_BIAS_COUNTER_EARLY"
+                     if own_block
+                     else "SESSION_BIAS_COUNTER_INHERITED"),
                     sign, origin, sweep,
                     detail=(
                         f"counter {session_bias['session']} session "
@@ -3155,7 +3243,12 @@ class _Engine:
                         f"{session_bias['score']} parts "
                         f"{session_bias['parts']} drive "
                         f"{session_bias['drive_points']:.0f}pts at "
-                        f"{session_bias['minutes']:.0f}m into session"),
+                        f"{session_bias['minutes']:.0f}m into session "
+                        f"asia_final "
+                        f"{session_bias.get('asia_final_score')} "
+                        f"carry {session_bias.get('inherited_carry')} "
+                        f"effective "
+                        f"{session_bias.get('effective_score')}"),
                     planned_rr=planned_rr, entry=entry, stop=stop,
                     target=target, ny_a_plus=ny_a_plus,
                     bias_compass=bias_compass,
@@ -3163,6 +3256,9 @@ class _Engine:
                 return None
             if session_bias["verdict"] == "ALIGNED":
                 labels = labels + ["SESSION_BIAS_ALIGNED"]
+            if session_bias.get("inherited_gate_active") and \
+                    session_bias.get("inherited_verdict") == "ALIGNED":
+                labels = labels + ["SESSION_BIAS_INHERITED_ALIGNED"]
         entry_model = self._entry_model(
             sign, origin, sequence,
             self._sweep_history(sign, origin["price"],

@@ -319,7 +319,7 @@ class AndyVariantTests(unittest.TestCase):
             snap, context={"now": now}, config=VARIANTS["V2.1-A"])
         self.assertIsNotNone(result["trade_plan"])
         self.assertEqual(result["trade_plan"]["phase"],
-                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate")
+                         "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate+london-inherits-asia-bias")
         reasons = [e["reason"] for e in result["audit_events"]]
         self.assertNotIn("LONDON_WOULD_BE", reasons)
 
@@ -333,7 +333,7 @@ class AndyVariantTests(unittest.TestCase):
         self.assertIn("OUT_OF_SESSION", reasons)
         for event in result["audit_events"]:
             self.assertEqual(event["phase"],
-                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate")
+                             "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate+london-inherits-asia-bias")
 
     def _shifted_to_ny(self, snap, now, hours=15):
         """Move only the sweep/trigger sequence to Tue 01:05
@@ -423,7 +423,7 @@ class AndyVariantTests(unittest.TestCase):
         for key in ("entry", "stop", "target", "planned_rr"):
             self.assertIsNotNone(events[0].get(key), key)
         self.assertTrue(
-            events[0]["phase"].endswith("+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate"))
+            events[0]["phase"].endswith("+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate+london-inherits-asia-bias"))
         # Same setup a week earlier (Thu 17 Dec London) is not
         # holiday-paused: no HOLIDAY_PAUSED audit.
         delta2 = timedelta(days=3, hours=8)
@@ -653,7 +653,7 @@ class VariantDContinuationTests(unittest.TestCase):
         self.assertEqual(plan["entry_model"], "continuation_displacement")
         self.assertIn("CONTINUATION_TRIGGER", plan["labels"])
         self.assertIn("NO_RETRACE", plan["labels"])
-        self.assertTrue(plan["phase"].endswith("+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate"))
+        self.assertTrue(plan["phase"].endswith("+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate+london-inherits-asia-bias"))
         # Entry at strict displacement close; stop beyond its
         # extreme +10 (26932-10), target next key level Asia High.
         self.assertAlmostEqual(plan["entry"], 26960.1)
@@ -792,7 +792,7 @@ class BiasCompassTests(unittest.TestCase):
         self.assertEqual(compass["combined_agreement"], "AGAINST")
         self.assertEqual(compass["combined_trend"], "BEARISH")
         self.assertFalse(compass["criteria"]["planned_rr_ge_3"])
-        self.assertTrue(event["phase"].endswith("+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate"))
+        self.assertTrue(event["phase"].endswith("+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate+london-inherits-asia-bias"))
 
     def test_counter_bias_strong_allowed(self):
         # Same counter-bias long, but Asia High / PDH / prior-week
@@ -886,7 +886,7 @@ class VwapDaytypeTests(unittest.TestCase):
         self.assertIn("high_sequence",
                       vd["structure_bias"]["trend_1h"])
         self.assertTrue(
-            plan["phase"].endswith("+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate"))
+            plan["phase"].endswith("+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate+london-inherits-asia-bias"))
         # Audit events carry it too (sweep flags scoreable).
         self.assertTrue(result["audit_events"])
         for event in result["audit_events"]:
@@ -1160,7 +1160,7 @@ class VariantETightStopTests(unittest.TestCase):
         self.assertLess(e["stop_width_points"], a["stop_width_points"])
         self.assertGreater(e["planned_rr"], a["planned_rr"])
         self.assertIn("TIGHT_STOP", e["labels"])
-        self.assertTrue(e["phase"].endswith("+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate"))
+        self.assertTrue(e["phase"].endswith("+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target+session-bias-gate+session-bias-early-gate+london-inherits-asia-bias"))
 
     def test_variant_e_counts_once_with_a_in_net(self):
         now = at(20, 0)
@@ -1229,3 +1229,114 @@ class SessionBiasEarlyGateTests(unittest.TestCase):
         sb = self._bias(10)  # 11:15, 135m in
         self.assertTrue(sb["gate_active"], sb)
         self.assertFalse(sb["early_gate_active"], sb)
+
+
+class LondonInheritsAsiaBiasTests(unittest.TestCase):
+    """London inherits Asia (Andy 22 Dec 2026 evening): strong
+    Asia final score gates counter-Asia London entries for the
+    first 60m (SESSION_BIAS_COUNTER_INHERITED); decayed carry
+    logged only; London own early/120m gates unchanged."""
+
+    def _bias(self, sign=+1, asia_step=-30.0, london_candles=2,
+              london_step=+5.0, trigger_minute=None):
+        from agents.r8v2_engine import _Engine
+        eng = _Engine.__new__(_Engine)
+        eng.config = VARIANTS["V2.1-A"]
+        cs = []
+        price = 29000.0
+        start = MONDAY.replace(hour=9, minute=0)
+        for i in range(36):  # Asia 09:00-17:45
+            o, c = price, price + asia_step
+            cs.append({"_start": start + timedelta(minutes=15 * i),
+                       "open": o, "high": max(o, c) + 2,
+                       "low": min(o, c) - 2, "close": c,
+                       "tick_volume": 100})
+            price = c
+        london_start = MONDAY.replace(hour=18, minute=0)
+        for i in range(london_candles):
+            o, c = price, price + london_step
+            cs.append({"_start": london_start
+                       + timedelta(minutes=15 * i),
+                       "open": o, "high": max(o, c) + 2,
+                       "low": min(o, c) - 2, "close": c,
+                       "tick_volume": 100})
+            price = c
+        eng.c15 = cs
+        last = cs[-1]["_start"]
+        eng.trigger = {"_start": last}
+        # trigger_local is the 5m trigger close; default 5m
+        # after the last 15m candle start.
+        eng.trigger_local = last + timedelta(
+            minutes=5 if trigger_minute is None else trigger_minute)
+        eng.session_day = MONDAY.date()
+        eng._structure_bias = lambda candles, sign: {
+            "bias": "BEARISH" if asia_step < 0 else "BULLISH"}
+        return eng._session_bias(sign)
+
+    def test_strong_asia_gates_counter_london_first_hour(self):
+        sb = self._bias(sign=+1)  # long vs bearish Asia, ~20m in
+        self.assertLessEqual(sb["asia_final_score"], -4, sb)
+        self.assertEqual(sb["inherited_verdict"], "COUNTER")
+        self.assertTrue(sb["inherited_gate_active"], sb)
+        self.assertLess(sb["inherited_carry"], 0, sb)
+        self.assertIsNotNone(sb["effective_score"], sb)
+
+    def test_aligned_london_not_inherited_counter(self):
+        sb = self._bias(sign=-1)  # short with bearish Asia
+        self.assertEqual(sb["inherited_verdict"], "ALIGNED")
+        self.assertTrue(sb["inherited_gate_active"], sb)
+
+    def test_inherited_gate_ends_at_60m(self):
+        # Last London candle 19:00 start, trigger close 19:05:
+        # 65m in, inherited gate off, own gates decide.
+        sb = self._bias(sign=+1, london_candles=5)
+        self.assertGreaterEqual(sb["minutes"], 60, sb)
+        self.assertFalse(sb["inherited_gate_active"], sb)
+        self.assertLessEqual(sb["asia_final_score"], -4, sb)
+
+    def test_weak_asia_does_not_gate(self):
+        sb = self._bias(sign=+1, asia_step=-0.5)  # drift, weak
+        self.assertGreater(sb["asia_final_score"], -4, sb)
+        self.assertFalse(sb["inherited_gate_active"], sb)
+
+    def test_inherited_gate_before_london_own_read_forms(self):
+        # One London 15m candle: own read unavailable (<2), but
+        # Asia final is known and the inherited gate applies.
+        sb = self._bias(sign=+1, london_candles=1)
+        self.assertTrue(sb["inherited_gate_active"], sb)
+        self.assertEqual(sb["inherited_verdict"], "COUNTER")
+        self.assertEqual(sb["effective_score"],
+                         sb["inherited_carry"])
+
+    def test_carry_decays_with_london_minutes(self):
+        early = self._bias(sign=+1, london_candles=2)
+        late = self._bias(sign=+1, london_candles=9)  # ~20:05
+        self.assertLess(abs(late["inherited_carry"]),
+                        abs(early["inherited_carry"]))
+
+    def test_after_midnight_london_start_is_session_day_1800(self):
+        from agents.r8v2_engine import _Engine
+        eng = _Engine.__new__(_Engine)
+        eng.config = VARIANTS["V2.1-A"]
+        cs = []
+        price = 29000.0
+        start = MONDAY.replace(hour=9, minute=0)
+        for i in range(36 + 24):  # Asia + London to 23:45
+            o, c = price, price - 10.0
+            cs.append({"_start": start + timedelta(minutes=15 * i),
+                       "open": o, "high": max(o, c) + 2,
+                       "low": min(o, c) - 2, "close": c,
+                       "tick_volume": 100})
+            price = c
+        eng.c15 = cs
+        eng.trigger = {"_start": MONDAY.replace(hour=23, minute=55)}
+        eng.trigger_local = (MONDAY + timedelta(days=1)).replace(
+            hour=0, minute=10)
+        eng.session_day = MONDAY.date()  # prior Asia/London day
+        eng._structure_bias = lambda candles, sign: {
+            "bias": "BEARISH"}
+        sb = eng._session_bias(+1)
+        self.assertEqual(sb["session"], "LONDON", sb)
+        self.assertAlmostEqual(sb["minutes"], 370.0, delta=1.0)
+        self.assertTrue(sb["gate_active"], sb)
+        self.assertFalse(sb["inherited_gate_active"], sb)
