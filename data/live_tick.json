@@ -1,110 +1,61 @@
 {
- "generated_at": "2026-12-22T02:25:52.324899+00:00",
+ "generated_at": "2026-12-22T02:26:58.808596+00:00",
  "last_closed_signal": {
-  "bos_confirmed": true,
-  "closed_at": "2026-12-22T01:15:00+00:00",
-  "direction": "SHORT",
-  "dol_label": "PDL",
-  "dol_price": 27707.65,
-  "entry": 27910.6,
-  "entry_model": "continuation_displacement",
+  "bos_confirmed": false,
+  "closed_at": "2026-12-22T02:25:00+00:00",
+  "direction": "LONG",
+  "dol_label": "ASIA HIGH",
+  "dol_price": 28014.5,
+  "entry": 27918.7,
+  "entry_model": "displacement",
   "labels": [
-   "SHORT_MIRROR",
-   "OPENING_RANGE_RETEST",
-   "BIAS_AGAINST",
-   "PD_EQ_ALIGNED",
-   "PREMIUM_ENTRY",
-   "BOS_CONFIRMED",
+   "ASIA_RANGE",
+   "HTF_FVG",
+   "HTF_FVG_DEPTH",
+   "BIAS_AGREE",
+   "EMA_RECLAIM",
+   "PD_EQ_AGAINST",
+   "ZONE_1H",
+   "MITIGATED_ZONE",
+   "INSTITUTIONAL_ZONE",
    "EXTERNAL_TARGET",
    "DAY_TYPE_RANGE",
    "VWAP_BELOW",
-   "BIAS_COUNTER_STRONG",
-   "CONTINUATION_TRIGGER",
-   "NO_RETRACE",
-   "ORIGIN_ZONE_NONE"
+   "DXY_AGAINST",
+   "V2_A_PLUS",
+   "CONTINUATION",
+   "RETRACE_1M",
+   "TIGHT_STOP",
+   "ORIGIN_ZONE_1H"
   ],
-  "macro_window": "ASIA_EARLY",
-  "opened_at": "2026-12-22T00:15:00+00:00",
-  "origin_label": "NYPM HIGH",
-  "outcome_r": 0.95,
-  "pd_eq_aligned": true,
+  "macro_window": "ASIA_MID",
+  "opened_at": "2026-12-22T01:34:00+00:00",
+  "origin_label": "ASIA LOW",
+  "outcome_r": -1.05,
+  "pd_eq_aligned": false,
   "pd_eq_bias": "SHORT",
-  "planned_rr": 4.73,
-  "premium_discount": "PREMIUM",
+  "planned_rr": 2.8,
+  "premium_discount": "EQUILIBRIUM",
   "session": null,
-  "signal_id": "SH-08e00b2ce6d34d66",
-  "stacked_dol_count": 3,
-  "stop": 27953.5,
-  "target": 27707.65,
+  "signal_id": "SH-00f357f875b6dc89",
+  "stacked_dol_count": 2,
+  "stop": 27884.5,
+  "target": 28014.5,
   "target_classification": "EXTERNAL",
-  "trigger_time": "2026-12-22T00:15:00+00:00",
-  "variant": "V2.1-D",
+  "trigger_time": "2026-12-22T01:34:00+00:00",
+  "variant": "V2.1-E",
   "would_have_reached_dol": false,
-  "zone_fresh": null
+  "zone_fresh": false
  },
  "live_price": {
-  "ask": 27885.2,
-  "bid": 27882.4,
-  "raw_timestamp": 1797906300,
+  "ask": 27890.5,
+  "bid": 27887.7,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
   "utc_time": "2026-12-22T02:25:00+00:00"
  },
- "open_signals": [
-  {
-   "bos_confirmed": false,
-   "direction": "LONG",
-   "dol_label": "ASIA HIGH",
-   "dol_price": 28014.5,
-   "entry": 27918.7,
-   "entry_model": "displacement",
-   "labels": [
-    "ASIA_RANGE",
-    "HTF_FVG",
-    "HTF_FVG_DEPTH",
-    "BIAS_AGREE",
-    "EMA_RECLAIM",
-    "PD_EQ_AGAINST",
-    "ZONE_1H",
-    "MITIGATED_ZONE",
-    "INSTITUTIONAL_ZONE",
-    "EXTERNAL_TARGET",
-    "DAY_TYPE_RANGE",
-    "VWAP_BELOW",
-    "DXY_AGAINST",
-    "V2_A_PLUS",
-    "CONTINUATION",
-    "RETRACE_1M",
-    "TIGHT_STOP",
-    "ORIGIN_ZONE_1H"
-   ],
-   "macro_window": "ASIA_MID",
-   "opened_at": "2026-12-22T01:34:00+00:00",
-   "origin_label": "ASIA LOW",
-   "pd_eq_aligned": false,
-   "pd_eq_bias": "SHORT",
-   "planned_rr": 2.8,
-   "premium_discount": "EQUILIBRIUM",
-   "session": null,
-   "signal_id": "SH-00f357f875b6dc89",
-   "stacked_dol_count": 2,
-   "stop": 27884.5,
-   "target": 28014.5,
-   "target_classification": "EXTERNAL",
-   "trigger_time": "2026-12-22T01:34:00+00:00",
-   "variant": "V2.1-E",
-   "zone_fresh": false
-  }
- ],
+ "open_signals": [],
  "price_history": [
-  [
-   1797895560,
-   27983.9
-  ],
-  [
-   1797895620,
-   27978.6
-  ],
   [
    1797895680,
    27977.1
@@ -815,7 +766,15 @@
   ],
   [
    1797906300,
-   27882.4
+   27881.0
+  ],
+  [
+   1797906360,
+   27892.1
+  ],
+  [
+   1797906420,
+   27886.7
   ]
  ],
  "schema_version": 1
