@@ -34,7 +34,7 @@ def at(hour, minute=0):
     return MONDAY.replace(hour=hour, minute=minute)
 
 
-def scenario(fill=True, expire_target=False, pd_eq_entry=False, pdh=27877):
+def scenario(fill=True, expire_target=False, pd_eq_entry=False, pdh=27877, pdl=27600):
     daily = [candle(MONDAY - timedelta(days=10 - i), 27700, 27850,
                     27550, 27750) for i in range(10)]
     if pd_eq_entry:
@@ -42,8 +42,8 @@ def scenario(fill=True, expire_target=False, pd_eq_entry=False, pdh=27877):
         daily.append(candle(MONDAY - timedelta(days=1), 27950, 28086,
                             27900, 27960))
     else:
-        daily.append(candle(MONDAY - timedelta(days=1), 27750, pdh,
-                            27600, 27800))  # PDH 27877 / PDL 27600
+        daily.append(candle(MONDAY - timedelta(days=1), pdl + 10, pdh,
+                            pdl, pdl + 20))  # PDH / PDL
     # Bearish-leaning HTF so compass does not block the short.
     one_hour = [candle(at(0) - timedelta(hours=30 - i),
                        28200 - i * 8, 28230 - i * 8,
@@ -97,7 +97,7 @@ def scenario(fill=True, expire_target=False, pd_eq_entry=False, pdh=27877):
         five.append(candle(t, 27960, 27985, 27940, 27960))
         t += timedelta(minutes=5)
     if expire_target:
-        five.append(candle(at(23, 35), 27960, 27970, 27870, 27880))
+        five.append(candle(at(23, 35), 27960, 27970, 27590, 27610))
     elif fill:
         five.append(candle(at(23, 35), 27960, 27996, 27950, 27990))
     else:
@@ -124,7 +124,8 @@ class VariantFTests(unittest.TestCase):
         self.assertEqual(plan["entry"], 27993)
         self.assertEqual(plan["origin_label"], "LONDON LOW")
         self.assertEqual(plan["stop"], 28023)  # exact FVG top, no buffer (Andy 22 Dec 09:43)
-        self.assertEqual(plan["target"], 27877)  # PDH, next key level
+        self.assertEqual(plan["target"], 27600)  # PDL (Andy 22 Dec PD target, through near levels)
+        self.assertIn("+variant-f-pd-target", plan["phase"])
         self.assertGreaterEqual(plan["planned_rr"], 2.0)
         self.assertIn("FVG_LIMIT", plan["labels"])
         self.assertIn("+variant-f-fvg-limit", plan["phase"])
@@ -145,9 +146,9 @@ class VariantFTests(unittest.TestCase):
 
     def test_no_rr_floor_low_rr_fills(self):
         # Andy 22 Dec 2026 09:39: "F shouldn't have a 1:2 rule."
-        # PDH 27938 -> target 55pts, stop width 30 -> RR 1.83 < 2;
+        # PDL 27938 -> target 55pts, stop width 30 -> RR 1.83 < 2;
         # must still fill at London Low. Phase-labelled.
-        snap, now = scenario(pdh=27938)
+        snap, now = scenario(pdh=28020, pdl=27938)
         result = evaluate_r8v2(
             snap, context={"now": now}, config=VARIANTS["V2.1-F"])
         plan = result["trade_plan"]
@@ -155,8 +156,18 @@ class VariantFTests(unittest.TestCase):
         self.assertEqual(plan["entry"], 27993)
         self.assertEqual(plan["target"], 27938)
         self.assertLess(plan["planned_rr"], 2.0)
-        self.assertIn("+variant-f-no-rr-floor", plan["phase"])
+        self.assertIn("+variant-f-no-rr-floor+variant-f-pd-target", plan["phase"])
         self.assertTrue(plan["plus1r_lock_enabled"])
+
+    def test_pd_target_nearest_fallback_when_pdl_passed(self):
+        # PDL 28000 already above short entry: nearest level
+        # below entry (27550 prior low) is target, PD-clean spec.
+        snap, now = scenario(pdh=28100, pdl=28000)
+        result = evaluate_r8v2(
+            snap, context={"now": now}, config=VARIANTS["V2.1-F"])
+        plan = result["trade_plan"]
+        self.assertIsNotNone(plan, result["audit_events"])
+        self.assertEqual(plan["target"], 27550)
 
     def test_rr_floor_removed_f_only(self):
         self.assertEqual(VARIANTS["V2.1-F"].min_planned_rr, 0.0)

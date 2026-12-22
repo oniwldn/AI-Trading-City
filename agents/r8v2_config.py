@@ -75,7 +75,7 @@ Demo/paper only.
 from dataclasses import dataclass, replace
 
 # Labelled phase marker stamped on every signal/audit record.
-SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor"
+SHADOW_PHASE = "phase2-continuation-2026-12-14+ny-a-plus+trigger-timing+no-short-cap+max2losses+no-cooldown-noflip+variant-d-continuation+bias-compass+vwap-daytype-logging+daily-net-stop-3r+variant-e-tight-stop+extended-levels-trend-target+two-stage-asia-runner+ny-paused+holiday-london-pause+variant-f-fvg-limit+variant-f-pd-eq+plus1r-stop-lock+plus1r-lock-adef+variant-f-no-rr-floor+variant-f-pd-target"
 
 
 @dataclass(frozen=True)

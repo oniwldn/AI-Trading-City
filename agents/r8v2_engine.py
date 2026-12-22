@@ -3729,8 +3729,18 @@ class _Engine:
                     key=lambda lv: sign * lv["price"])
                 if not targets:
                     continue
-                target_label, target = targets[0]["label"], \
-                    targets[0]["price"]
+                # Andy 22 Dec 2026: F target runs to PDH (long) /
+                # PDL (short) through intermediate levels, nearest
+                # level fallback when PD extreme already passed.
+                # Pending limit therefore expires only on PD
+                # extreme, not first near level (22 Dec Asia shorts
+                # expired on 19-41pt targets). Backtest PD-clean
+                # +23.23R/124 DD12.3 vs nearest +16.71R/78 DD16.4.
+                _want = "PDH" if sign > 0 else "PDL"
+                _ti = next((i for i, lv in enumerate(targets)
+                            if lv["label"] == _want), 0)
+                target_label, target = targets[_ti]["label"], \
+                    targets[_ti]["price"]
                 planned_rr = abs(target - entry) / width if width else None
                 sweep_idx = max(
                     (i for i, c in enumerate(self.c5)
