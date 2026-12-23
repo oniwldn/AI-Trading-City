@@ -1,18 +1,18 @@
 {
  "counts": {
-  "near_miss": 13885,
+  "near_miss": 13894,
   "open": 0,
   "outcomes": 60,
   "signals": 59
  },
- "generated_at": "2026-12-23T12:51:10.528818+00:00",
- "last_poll_at": "2026-12-23T12:51:10.528818+00:00",
+ "generated_at": "2026-12-23T12:56:59.662665+00:00",
+ "last_poll_at": "2026-12-23T12:56:59.662665+00:00",
  "live_price": {
-  "ask": 27565.9,
-  "bid": 27563.3,
+  "ask": 27567.3,
+  "bid": 27564.7,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 2.600000000002183,
-  "utc_time": "2026-12-23T12:50:00+00:00"
+  "spread": 2.599999999998545,
+  "utc_time": "2026-12-23T12:55:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 132,
@@ -31,7 +31,7 @@
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
-  "SR_LIMIT_PENDING": 912,
+  "SR_LIMIT_PENDING": 921,
   "STALE_TRIGGER": 2501,
   "STOP_TOO_WIDE": 5165,
   "SWEEP_FLAGGED": 1510
@@ -1027,6 +1027,350 @@
  ],
  "schema_version": 1,
  "shadow_on": true,
+ "sim_account": {
+  "account_type": "simulated_live",
+  "assumptions": {
+   "basis": "simulated live A$50k account per variant tower, never pooled; no prop rules; closed-trade equity only, Brisbane calendar days; drawdown descriptive",
+   "daily_brake_dollars": 1500.0,
+   "daily_brake_r": 3.0,
+   "dollars_per_r": 500.0,
+   "risk_fraction_per_trade": 0.01,
+   "starting_equity": 50000.0
+  },
+  "city_aggregate_forward": {
+   "note": "sum across towers for scale only; double-counts shared A/B/B2 entries, not a tradeable account, never pooled for judging",
+   "today_pnl_dollars": -50.0,
+   "total_pnl_dollars": -4624.04
+  },
+  "currency": "AUD",
+  "excluded_from_forward": [
+   {
+    "closed_at": "2026-12-22T23:45:00+00:00",
+    "outcome_r": 0.95,
+    "pnl_dollars": 475.0,
+    "reason": "SR_RETROACTIVE_FILL, not forward",
+    "variant": "V2.1-A"
+   },
+   {
+    "closed_at": "2026-12-23T00:00:00+00:00",
+    "outcome_r": 1.532738095238147,
+    "pnl_dollars": 766.37,
+    "reason": "SR_RETROACTIVE_FILL, not forward",
+    "variant": "V2.1-B"
+   },
+   {
+    "closed_at": "2026-12-23T00:00:00+00:00",
+    "outcome_r": 1.532738095238147,
+    "pnl_dollars": 766.37,
+    "reason": "SR_RETROACTIVE_FILL, not forward",
+    "variant": "V2.1-B2"
+   },
+   {
+    "closed_at": "2026-12-22T23:45:00+00:00",
+    "outcome_r": 0.95,
+    "pnl_dollars": 475.0,
+    "reason": "SR_RETROACTIVE_FILL, not forward",
+    "variant": "V2.1-D"
+   },
+   {
+    "closed_at": "2026-12-22T23:45:00+00:00",
+    "outcome_r": 0.95,
+    "pnl_dollars": 475.0,
+    "reason": "SR_RETROACTIVE_FILL, not forward",
+    "variant": "V2.1-E"
+   },
+   {
+    "closed_at": "2026-12-22T23:45:00+00:00",
+    "outcome_r": 0.95,
+    "pnl_dollars": 475.0,
+    "reason": "SR_RETROACTIVE_FILL, not forward",
+    "variant": "V2.1-F"
+   },
+   {
+    "closed_at": "2026-12-22T23:45:00+00:00",
+    "outcome_r": 0.95,
+    "pnl_dollars": 475.0,
+    "reason": "SR_RETROACTIVE_FILL, not forward",
+    "variant": "V2.1-G"
+   },
+   {
+    "closed_at": "2026-12-22T23:35:00+00:00",
+    "outcome_r": 0.95,
+    "pnl_dollars": 475.0,
+    "reason": "RESEARCH-TAG, not a variant",
+    "variant": "RESEARCH-TAG"
+   }
+  ],
+  "shadow_only": true,
+  "simulated": true,
+  "today_brisbane": "2026-12-23",
+  "towers": {
+   "V2.1-A": {
+    "all_time_incl_retroactive": {
+     "best_day_pnl_dollars": 2058.49,
+     "closed_trades": 11,
+     "drawdown_from_peak_dollars": 2200.0,
+     "drawdown_from_peak_pct": 4.23,
+     "equity": 49858.49,
+     "max_drawdown_seen_dollars": 3150.0,
+     "peak_equity": 52058.49,
+     "return_pct": -0.28,
+     "today_pnl_dollars": 475.0,
+     "total_pnl_dollars": -141.51,
+     "total_r": -0.283,
+     "trading_days": 7,
+     "worst_day_pnl_dollars": -1050.0
+    },
+    "forward": {
+     "best_day_pnl_dollars": 2058.49,
+     "closed_trades": 10,
+     "drawdown_from_peak_dollars": 2675.0,
+     "drawdown_from_peak_pct": 5.14,
+     "equity": 49383.49,
+     "max_drawdown_seen_dollars": 3150.0,
+     "peak_equity": 52058.49,
+     "return_pct": -1.23,
+     "today_pnl_dollars": 0.0,
+     "total_pnl_dollars": -616.51,
+     "total_r": -1.233,
+     "trading_days": 6,
+     "worst_day_pnl_dollars": -1050.0
+    },
+    "today_forward_pnl_dollars": 0
+   },
+   "V2.1-B": {
+    "all_time_incl_retroactive": {
+     "best_day_pnl_dollars": 1741.75,
+     "closed_trades": 11,
+     "drawdown_from_peak_dollars": 1658.63,
+     "drawdown_from_peak_pct": 3.21,
+     "equity": 50083.11,
+     "max_drawdown_seen_dollars": 3150.0,
+     "peak_equity": 51741.75,
+     "return_pct": 0.17,
+     "today_pnl_dollars": 766.37,
+     "total_pnl_dollars": 83.11,
+     "total_r": 0.166,
+     "trading_days": 7,
+     "worst_day_pnl_dollars": -1050.0
+    },
+    "forward": {
+     "best_day_pnl_dollars": 1741.75,
+     "closed_trades": 10,
+     "drawdown_from_peak_dollars": 2425.0,
+     "drawdown_from_peak_pct": 4.69,
+     "equity": 49316.75,
+     "max_drawdown_seen_dollars": 3150.0,
+     "peak_equity": 51741.75,
+     "return_pct": -1.37,
+     "today_pnl_dollars": 0.0,
+     "total_pnl_dollars": -683.25,
+     "total_r": -1.367,
+     "trading_days": 6,
+     "worst_day_pnl_dollars": -1050.0
+    },
+    "today_forward_pnl_dollars": 0
+   },
+   "V2.1-B2": {
+    "all_time_incl_retroactive": {
+     "best_day_pnl_dollars": 2058.49,
+     "closed_trades": 14,
+     "drawdown_from_peak_dollars": 1098.32,
+     "drawdown_from_peak_pct": 2.11,
+     "equity": 50960.17,
+     "max_drawdown_seen_dollars": 1864.69,
+     "peak_equity": 52058.49,
+     "return_pct": 1.92,
+     "today_pnl_dollars": 766.37,
+     "total_pnl_dollars": 960.17,
+     "total_r": 1.92,
+     "trading_days": 8,
+     "worst_day_pnl_dollars": -580.54
+    },
+    "forward": {
+     "best_day_pnl_dollars": 2058.49,
+     "closed_trades": 13,
+     "drawdown_from_peak_dollars": 1864.69,
+     "drawdown_from_peak_pct": 3.58,
+     "equity": 50193.8,
+     "max_drawdown_seen_dollars": 1864.69,
+     "peak_equity": 52058.49,
+     "return_pct": 0.39,
+     "today_pnl_dollars": 0.0,
+     "total_pnl_dollars": 193.8,
+     "total_r": 0.388,
+     "trading_days": 7,
+     "worst_day_pnl_dollars": -580.54
+    },
+    "today_forward_pnl_dollars": 0
+   },
+   "V2.1-C": {
+    "all_time_incl_retroactive": {
+     "best_day_pnl_dollars": 950.0,
+     "closed_trades": 4,
+     "drawdown_from_peak_dollars": 0.0,
+     "drawdown_from_peak_pct": 0.0,
+     "equity": 51900.0,
+     "max_drawdown_seen_dollars": 0.0,
+     "peak_equity": 51900.0,
+     "return_pct": 3.8,
+     "today_pnl_dollars": 475.0,
+     "total_pnl_dollars": 1900.0,
+     "total_r": 3.8,
+     "trading_days": 3,
+     "worst_day_pnl_dollars": 475.0
+    },
+    "forward": {
+     "best_day_pnl_dollars": 950.0,
+     "closed_trades": 4,
+     "drawdown_from_peak_dollars": 0.0,
+     "drawdown_from_peak_pct": 0.0,
+     "equity": 51900.0,
+     "max_drawdown_seen_dollars": 0.0,
+     "peak_equity": 51900.0,
+     "return_pct": 3.8,
+     "today_pnl_dollars": 475.0,
+     "total_pnl_dollars": 1900.0,
+     "total_r": 3.8,
+     "trading_days": 3,
+     "worst_day_pnl_dollars": 475.0
+    },
+    "today_forward_pnl_dollars": 475.0
+   },
+   "V2.1-D": {
+    "all_time_incl_retroactive": {
+     "best_day_pnl_dollars": 475.0,
+     "closed_trades": 6,
+     "drawdown_from_peak_dollars": 1150.0,
+     "drawdown_from_peak_pct": 2.3,
+     "equity": 48850.0,
+     "max_drawdown_seen_dollars": 1625.0,
+     "peak_equity": 50000.0,
+     "return_pct": -2.3,
+     "today_pnl_dollars": 475.0,
+     "total_pnl_dollars": -1150.0,
+     "total_r": -2.3,
+     "trading_days": 4,
+     "worst_day_pnl_dollars": -1050.0
+    },
+    "forward": {
+     "best_day_pnl_dollars": -50.0,
+     "closed_trades": 5,
+     "drawdown_from_peak_dollars": 1625.0,
+     "drawdown_from_peak_pct": 3.25,
+     "equity": 48375.0,
+     "max_drawdown_seen_dollars": 1625.0,
+     "peak_equity": 50000.0,
+     "return_pct": -3.25,
+     "today_pnl_dollars": 0.0,
+     "total_pnl_dollars": -1625.0,
+     "total_r": -3.25,
+     "trading_days": 3,
+     "worst_day_pnl_dollars": -1050.0
+    },
+    "today_forward_pnl_dollars": 0
+   },
+   "V2.1-E": {
+    "all_time_incl_retroactive": {
+     "best_day_pnl_dollars": 475.0,
+     "closed_trades": 9,
+     "drawdown_from_peak_dollars": 2268.08,
+     "drawdown_from_peak_pct": 4.54,
+     "equity": 47731.92,
+     "max_drawdown_seen_dollars": 2743.08,
+     "peak_equity": 50000.0,
+     "return_pct": -4.54,
+     "today_pnl_dollars": 475.0,
+     "total_pnl_dollars": -2268.08,
+     "total_r": -4.536,
+     "trading_days": 4,
+     "worst_day_pnl_dollars": -2100.0
+    },
+    "forward": {
+     "best_day_pnl_dollars": 406.92,
+     "closed_trades": 8,
+     "drawdown_from_peak_dollars": 2743.08,
+     "drawdown_from_peak_pct": 5.49,
+     "equity": 47256.92,
+     "max_drawdown_seen_dollars": 2743.08,
+     "peak_equity": 50000.0,
+     "return_pct": -5.49,
+     "today_pnl_dollars": 0.0,
+     "total_pnl_dollars": -2743.08,
+     "total_r": -5.486,
+     "trading_days": 3,
+     "worst_day_pnl_dollars": -2100.0
+    },
+    "today_forward_pnl_dollars": 0
+   },
+   "V2.1-F": {
+    "all_time_incl_retroactive": {
+     "best_day_pnl_dollars": 475.0,
+     "closed_trades": 2,
+     "drawdown_from_peak_dollars": 50.0,
+     "drawdown_from_peak_pct": 0.1,
+     "equity": 49950.0,
+     "max_drawdown_seen_dollars": 525.0,
+     "peak_equity": 50000.0,
+     "return_pct": -0.1,
+     "today_pnl_dollars": 475.0,
+     "total_pnl_dollars": -50.0,
+     "total_r": -0.1,
+     "trading_days": 2,
+     "worst_day_pnl_dollars": -525.0
+    },
+    "forward": {
+     "best_day_pnl_dollars": -525.0,
+     "closed_trades": 1,
+     "drawdown_from_peak_dollars": 525.0,
+     "drawdown_from_peak_pct": 1.05,
+     "equity": 49475.0,
+     "max_drawdown_seen_dollars": 525.0,
+     "peak_equity": 50000.0,
+     "return_pct": -1.05,
+     "today_pnl_dollars": 0.0,
+     "total_pnl_dollars": -525.0,
+     "total_r": -1.05,
+     "trading_days": 1,
+     "worst_day_pnl_dollars": -525.0
+    },
+    "today_forward_pnl_dollars": 0
+   },
+   "V2.1-G": {
+    "all_time_incl_retroactive": {
+     "best_day_pnl_dollars": -50.0,
+     "closed_trades": 2,
+     "drawdown_from_peak_dollars": 525.0,
+     "drawdown_from_peak_pct": 1.04,
+     "equity": 49950.0,
+     "max_drawdown_seen_dollars": 525.0,
+     "peak_equity": 50475.0,
+     "return_pct": -0.1,
+     "today_pnl_dollars": -50.0,
+     "total_pnl_dollars": -50.0,
+     "total_r": -0.1,
+     "trading_days": 1,
+     "worst_day_pnl_dollars": -50.0
+    },
+    "forward": {
+     "best_day_pnl_dollars": -525.0,
+     "closed_trades": 1,
+     "drawdown_from_peak_dollars": 525.0,
+     "drawdown_from_peak_pct": 1.05,
+     "equity": 49475.0,
+     "max_drawdown_seen_dollars": 525.0,
+     "peak_equity": 50000.0,
+     "return_pct": -1.05,
+     "today_pnl_dollars": -525.0,
+     "total_pnl_dollars": -525.0,
+     "total_r": -1.05,
+     "trading_days": 1,
+     "worst_day_pnl_dollars": -525.0
+    },
+    "today_forward_pnl_dollars": -525.0
+   }
+  }
+ },
  "variants": {
   "V2.1-A": {
    "closed": 11,
