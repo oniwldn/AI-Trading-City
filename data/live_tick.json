@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-23T15:10:28.713732+00:00",
+ "generated_at": "2026-12-23T15:14:00.167614+00:00",
  "last_closed_signal": {
   "bos_confirmed": false,
   "closed_at": "2026-12-23T14:55:00+00:00",
@@ -48,30 +48,58 @@
   "zone_fresh": null
  },
  "live_price": {
-  "ask": 27705.6,
-  "bid": 27704.5,
+  "ask": 27715.6,
+  "bid": 27714.5,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 1.0999999999985448,
   "utc_time": "2026-12-23T15:10:00+00:00"
  },
- "open_signals": [],
+ "open_signals": [
+  {
+   "bos_confirmed": false,
+   "direction": "SHORT",
+   "dol_label": "PDL",
+   "dol_price": 27316.35,
+   "entry": 27665.42,
+   "entry_model": "sr_limit_15m",
+   "labels": [
+    "SECOND_SWEEP",
+    "SHORT_MIRROR",
+    "OPENING_RANGE_RETEST",
+    "BIAS_AGAINST",
+    "RE_SWEEP",
+    "DISCOUNT_ENTRY",
+    "EXTERNAL_TARGET",
+    "DAY_TYPE_RANGE",
+    "DAILY_BIAS_LONG",
+    "VWAP_ABOVE",
+    "DXY_AGREE",
+    "NY_A_PLUS",
+    "BIAS_COUNTER_STRONG",
+    "SR_LIMIT",
+    "LIMIT_FILL",
+    "SR_15M",
+    "SR_FAST_APPROACH"
+   ],
+   "macro_window": "OTHER",
+   "opened_at": "2026-12-23T14:55:00+00:00",
+   "origin_label": "PD EQ",
+   "pd_eq_aligned": null,
+   "pd_eq_bias": "NEUTRAL",
+   "planned_rr": 8.31,
+   "premium_discount": "DISCOUNT",
+   "session": "NEW_YORK",
+   "signal_id": "SH-97092eea8c4e700c",
+   "stacked_dol_count": 3,
+   "stop": 27707.42,
+   "target": 27316.35,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-23T15:00:00+00:00",
+   "variant": "V2.1-F",
+   "zone_fresh": null
+  }
+ ],
  "price_history": [
-  [
-   1798027860,
-   27560.0
-  ],
-  [
-   1798027920,
-   27562.7
-  ],
-  [
-   1798027980,
-   27571.7
-  ],
-  [
-   1798028040,
-   27567.2
-  ],
   [
    1798028100,
    27574.0
@@ -774,7 +802,23 @@
   ],
   [
    1798038600,
-   27708.3
+   27708.0
+  ],
+  [
+   1798038660,
+   27720.9
+  ],
+  [
+   1798038720,
+   27726.0
+  ],
+  [
+   1798038780,
+   27714.6
+  ],
+  [
+   1798038840,
+   27714.6
   ]
  ],
  "schema_version": 1
