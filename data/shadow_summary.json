@@ -1,18 +1,18 @@
 {
  "counts": {
-  "near_miss": 15155,
+  "near_miss": 15172,
   "open": 0,
   "outcomes": 74,
   "signals": 71
  },
- "generated_at": "2026-12-23T23:25:20.075968+00:00",
- "last_poll_at": "2026-12-23T23:25:20.075968+00:00",
+ "generated_at": "2026-12-23T23:30:20.048468+00:00",
+ "last_poll_at": "2026-12-23T23:30:20.048468+00:00",
  "live_price": {
-  "ask": 27996.7,
-  "bid": 27993.9,
+  "ask": 27974.0,
+  "bid": 27971.2,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
-  "utc_time": "2026-12-23T23:25:00+00:00"
+  "utc_time": "2026-12-23T23:30:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 134,
@@ -31,10 +31,10 @@
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
-  "SR_LIMIT_PENDING": 1635,
-  "STALE_TRIGGER": 2603,
+  "SR_LIMIT_PENDING": 1647,
+  "STALE_TRIGGER": 2605,
   "STOP_TOO_WIDE": 5165,
-  "SWEEP_FLAGGED": 1551
+  "SWEEP_FLAGGED": 1553
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -958,6 +958,20 @@
  "recent_sweeps": [
   {
    "direction": "SHORT",
+   "origin_label": "ROUND 28,000",
+   "origin_price": 28000.0,
+   "sweep_time": "2026-12-23T23:25:00+00:00",
+   "trigger_time": "2026-12-23T23:25:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "ASIA HIGH",
+   "origin_price": 27998.5,
+   "sweep_time": "2026-12-23T23:25:00+00:00",
+   "trigger_time": "2026-12-23T23:25:00+00:00"
+  },
+  {
+   "direction": "SHORT",
    "origin_label": "ASIA HIGH",
    "origin_price": 27996.1,
    "sweep_time": "2026-12-23T23:15:00+00:00",
@@ -1025,20 +1039,6 @@
    "origin_price": 27831.45,
    "sweep_time": "2026-12-23T20:20:00+00:00",
    "trigger_time": "2026-12-23T20:20:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYPM HIGH",
-   "origin_price": 27830.45,
-   "sweep_time": "2026-12-23T20:15:00+00:00",
-   "trigger_time": "2026-12-23T20:15:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYPM HIGH",
-   "origin_price": 27811.65,
-   "sweep_time": "2026-12-23T20:05:00+00:00",
-   "trigger_time": "2026-12-23T20:05:00+00:00"
   }
  ],
  "schema_version": 1,
