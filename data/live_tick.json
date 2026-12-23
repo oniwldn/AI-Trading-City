@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-23T15:04:21.314869+00:00",
+ "generated_at": "2026-12-23T15:08:28.713172+00:00",
  "last_closed_signal": {
   "bos_confirmed": false,
   "closed_at": "2026-12-23T14:50:00+00:00",
@@ -46,30 +46,59 @@
   "zone_fresh": null
  },
  "live_price": {
-  "ask": 27720.9,
-  "bid": 27719.8,
+  "ask": 27704.1,
+  "bid": 27703.0,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 1.1000000000021828,
-  "utc_time": "2026-12-23T15:00:00+00:00"
+  "spread": 1.0999999999985448,
+  "utc_time": "2026-12-23T15:05:00+00:00"
  },
- "open_signals": [],
+ "open_signals": [
+  {
+   "bos_confirmed": false,
+   "direction": "SHORT",
+   "dol_label": "PDL",
+   "dol_price": 27316.35,
+   "entry": 27598.95,
+   "entry_model": "sr_limit_15m",
+   "labels": [
+    "SECOND_SWEEP",
+    "SHORT_MIRROR",
+    "BIAS_AGAINST",
+    "PD_EQ_AGAINST",
+    "RE_SWEEP",
+    "DISCOUNT_ENTRY",
+    "EXTERNAL_TARGET",
+    "DAY_TYPE_RANGE",
+    "DAILY_BIAS_LONG",
+    "VWAP_ABOVE",
+    "DXY_AGREE",
+    "NY_A_PLUS",
+    "BIAS_COUNTER_STRONG",
+    "SR_LIMIT",
+    "LIMIT_FILL",
+    "SR_15M",
+    "SR_STACKED",
+    "SR_FAST_APPROACH"
+   ],
+   "macro_window": "OTHER",
+   "opened_at": "2026-12-23T14:45:00+00:00",
+   "origin_label": "NYAM HIGH",
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "LONG",
+   "planned_rr": 6.73,
+   "premium_discount": "DISCOUNT",
+   "session": "NEW_YORK",
+   "signal_id": "SH-6bf0403d006f6acd",
+   "stacked_dol_count": 3,
+   "stop": 27640.95,
+   "target": 27316.35,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-23T14:50:00+00:00",
+   "variant": "V2.1-F",
+   "zone_fresh": null
+  }
+ ],
  "price_history": [
-  [
-   1798027500,
-   27553.8
-  ],
-  [
-   1798027560,
-   27555.6
-  ],
-  [
-   1798027620,
-   27550.8
-  ],
-  [
-   1798027680,
-   27546.0
-  ],
   [
    1798027740,
    27538.0
@@ -772,7 +801,23 @@
   ],
   [
    1798038240,
-   27719.8
+   27705.1
+  ],
+  [
+   1798038300,
+   27675.8
+  ],
+  [
+   1798038360,
+   27699.5
+  ],
+  [
+   1798038420,
+   27691.8
+  ],
+  [
+   1798038480,
+   27703.3
   ]
  ],
  "schema_version": 1
