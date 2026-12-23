@@ -1,26 +1,26 @@
 {
  "counts": {
-  "near_miss": 14229,
+  "near_miss": 14252,
   "open": 0,
   "outcomes": 73,
   "signals": 71
  },
- "generated_at": "2026-12-23T15:45:46.370133+00:00",
- "last_poll_at": "2026-12-23T15:45:46.370133+00:00",
+ "generated_at": "2026-12-23T15:55:30.321812+00:00",
+ "last_poll_at": "2026-12-23T15:55:30.321812+00:00",
  "live_price": {
-  "ask": 27667.6,
-  "bid": 27666.5,
+  "ask": 27645.7,
+  "bid": 27644.6,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 1.0999999999985448,
-  "utc_time": "2026-12-23T15:45:00+00:00"
+  "spread": 1.1000000000021828,
+  "utc_time": "2026-12-23T15:55:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 134,
   "CONTINUATION_NO_BOS": 17,
   "CONTINUATION_RETRACED": 31,
   "COOLDOWN": 27,
-  "DAILY_NET_STOP": 113,
-  "MAX_LOSSES_DAY": 42,
+  "DAILY_NET_STOP": 119,
+  "MAX_LOSSES_DAY": 47,
   "MAX_TRADES_DAY": 89,
   "NO_1H_FVG_ZONE": 162,
   "NO_5M_FVG": 574,
@@ -31,10 +31,10 @@
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
-  "SR_LIMIT_PENDING": 1170,
-  "STALE_TRIGGER": 2501,
+  "SR_LIMIT_PENDING": 1177,
+  "STALE_TRIGGER": 2504,
   "STOP_TOO_WIDE": 5165,
-  "SWEEP_FLAGGED": 1527
+  "SWEEP_FLAGGED": 1529
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -960,6 +960,20 @@
    "direction": "SHORT",
    "origin_label": "ASIA HIGH",
    "origin_price": 27669.5,
+   "sweep_time": "2026-12-23T15:50:00+00:00",
+   "trigger_time": "2026-12-23T15:50:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "ASIA HIGH",
+   "origin_price": 27669.5,
+   "sweep_time": "2026-12-23T15:45:00+00:00",
+   "trigger_time": "2026-12-23T15:45:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "ASIA HIGH",
+   "origin_price": 27669.5,
    "sweep_time": "2026-12-23T15:40:00+00:00",
    "trigger_time": "2026-12-23T15:40:00+00:00"
   },
@@ -1025,20 +1039,6 @@
    "origin_price": 27500.0,
    "sweep_time": "2026-12-23T14:20:00+00:00",
    "trigger_time": "2026-12-23T14:20:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "ROUND 27,500",
-   "origin_price": 27500.0,
-   "sweep_time": "2026-12-23T13:55:00+00:00",
-   "trigger_time": "2026-12-23T13:55:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "ROUND 27,500",
-   "origin_price": 27500.0,
-   "sweep_time": "2026-12-23T13:50:00+00:00",
-   "trigger_time": "2026-12-23T13:50:00+00:00"
   }
  ],
  "schema_version": 1,
