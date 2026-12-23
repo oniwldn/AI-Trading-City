@@ -1,18 +1,18 @@
 {
  "counts": {
-  "near_miss": 15079,
+  "near_miss": 15097,
   "open": 0,
   "outcomes": 73,
   "signals": 71
  },
- "generated_at": "2026-12-23T22:59:14.798509+00:00",
- "last_poll_at": "2026-12-23T22:59:14.798509+00:00",
+ "generated_at": "2026-12-23T23:06:18.274926+00:00",
+ "last_poll_at": "2026-12-23T23:06:18.274926+00:00",
  "live_price": {
-  "ask": 27942.7,
-  "bid": 27939.9,
+  "ask": 27944.7,
+  "bid": 27941.9,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
-  "utc_time": "2026-12-23T21:55:00+00:00"
+  "utc_time": "2026-12-23T23:05:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 134,
@@ -31,10 +31,10 @@
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
-  "SR_LIMIT_PENDING": 1574,
-  "STALE_TRIGGER": 2593,
+  "SR_LIMIT_PENDING": 1587,
+  "STALE_TRIGGER": 2595,
   "STOP_TOO_WIDE": 5165,
-  "SWEEP_FLAGGED": 1549
+  "SWEEP_FLAGGED": 1550
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -958,6 +958,13 @@
  "recent_sweeps": [
   {
    "direction": "SHORT",
+   "origin_label": "PDH",
+   "origin_price": 27945.3,
+   "sweep_time": "2026-12-23T23:00:00+00:00",
+   "trigger_time": "2026-12-23T23:00:00+00:00"
+  },
+  {
+   "direction": "SHORT",
    "origin_label": "NYPM HIGH",
    "origin_price": 27906.95,
    "sweep_time": "2026-12-23T21:20:00+00:00",
@@ -1032,13 +1039,6 @@
    "origin_price": 27799.85,
    "sweep_time": "2026-12-23T19:40:00+00:00",
    "trigger_time": "2026-12-23T19:40:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYPM HIGH",
-   "origin_price": 27798.65,
-   "sweep_time": "2026-12-23T19:35:00+00:00",
-   "trigger_time": "2026-12-23T19:35:00+00:00"
   }
  ],
  "schema_version": 1,
@@ -1055,8 +1055,8 @@
   },
   "city_aggregate_forward": {
    "note": "sum across towers for scale only; double-counts shared A/B/B2 entries, not a tradeable account, never pooled for judging",
-   "today_pnl_dollars": -5939.88,
-   "total_pnl_dollars": -10563.92
+   "today_pnl_dollars": -4725.0,
+   "total_pnl_dollars": -9349.04
   },
   "currency": "AUD",
   "excluded_from_forward": [
@@ -1363,34 +1363,34 @@
     "all_time_incl_retroactive": {
      "best_day_pnl_dollars": -50.0,
      "closed_trades": 4,
-     "drawdown_from_peak_dollars": 2264.88,
-     "drawdown_from_peak_pct": 4.49,
-     "equity": 48210.12,
-     "max_drawdown_seen_dollars": 2264.88,
+     "drawdown_from_peak_dollars": 1050.0,
+     "drawdown_from_peak_pct": 2.08,
+     "equity": 49425.0,
+     "max_drawdown_seen_dollars": 1050.0,
      "peak_equity": 50475.0,
-     "return_pct": -3.58,
-     "today_pnl_dollars": -1739.88,
-     "total_pnl_dollars": -1789.88,
-     "total_r": -3.58,
+     "return_pct": -1.15,
+     "today_pnl_dollars": -525.0,
+     "total_pnl_dollars": -575.0,
+     "total_r": -1.15,
      "trading_days": 2,
-     "worst_day_pnl_dollars": -1739.88
+     "worst_day_pnl_dollars": -525.0
     },
     "forward": {
      "best_day_pnl_dollars": -525.0,
      "closed_trades": 3,
-     "drawdown_from_peak_dollars": 2264.88,
-     "drawdown_from_peak_pct": 4.53,
-     "equity": 47735.12,
-     "max_drawdown_seen_dollars": 2264.88,
+     "drawdown_from_peak_dollars": 1050.0,
+     "drawdown_from_peak_pct": 2.1,
+     "equity": 48950.0,
+     "max_drawdown_seen_dollars": 1050.0,
      "peak_equity": 50000.0,
-     "return_pct": -4.53,
-     "today_pnl_dollars": -1739.88,
-     "total_pnl_dollars": -2264.88,
-     "total_r": -4.53,
+     "return_pct": -2.1,
+     "today_pnl_dollars": -525.0,
+     "total_pnl_dollars": -1050.0,
+     "total_r": -2.1,
      "trading_days": 2,
-     "worst_day_pnl_dollars": -1739.88
+     "worst_day_pnl_dollars": -525.0
     },
-    "today_forward_pnl_dollars": -1739.88
+    "today_forward_pnl_dollars": -525.0
    }
   }
  },
