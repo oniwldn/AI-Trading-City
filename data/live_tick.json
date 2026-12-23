@@ -1,19 +1,19 @@
 {
- "generated_at": "2026-12-23T15:16:00.168263+00:00",
+ "generated_at": "2026-12-23T15:17:00.168805+00:00",
  "last_closed_signal": {
   "bos_confirmed": false,
-  "closed_at": "2026-12-23T15:05:00+00:00",
+  "closed_at": "2026-12-23T14:50:00+00:00",
   "direction": "SHORT",
   "dol_label": "PDL",
   "dol_price": 27316.35,
-  "entry": 27669.5,
+  "entry": 27598.95,
   "entry_model": "sr_limit_15m",
   "labels": [
    "SECOND_SWEEP",
    "SHORT_MIRROR",
-   "OPENING_RANGE_RETEST",
    "BIAS_AGAINST",
-   "PD_EQ_ALIGNED",
+   "BELOW_VALUE",
+   "PD_EQ_AGAINST",
    "RE_SWEEP",
    "DISCOUNT_ENTRY",
    "EXTERNAL_TARGET",
@@ -30,83 +30,33 @@
    "SR_FAST_APPROACH"
   ],
   "macro_window": "OTHER",
-  "opened_at": "2026-12-23T15:00:00+00:00",
-  "origin_label": "ASIA HIGH",
-  "outcome_r": -1.05,
-  "pd_eq_aligned": true,
-  "pd_eq_bias": "SHORT",
-  "planned_rr": 8.41,
+  "opened_at": "2026-12-23T14:45:00+00:00",
+  "origin_label": "NYAM HIGH",
+  "outcome_r": -2.43,
+  "pd_eq_aligned": false,
+  "pd_eq_bias": "LONG",
+  "planned_rr": 6.73,
   "premium_discount": "DISCOUNT",
   "session": "NEW_YORK",
-  "signal_id": "SH-e6cd986f00ae52f2",
+  "signal_id": "SH-21400196173b79e2",
   "stacked_dol_count": 3,
-  "stop": 27711.5,
+  "stop": 27640.95,
   "target": 27316.35,
   "target_classification": "EXTERNAL",
-  "trigger_time": "2026-12-23T15:05:00+00:00",
-  "variant": "V2.1-F",
+  "trigger_time": "2026-12-23T14:50:00+00:00",
+  "variant": "V2.1-G",
   "would_have_reached_dol": false,
   "zone_fresh": null
  },
  "live_price": {
-  "ask": 27664.6,
-  "bid": 27663.5,
+  "ask": 27662.0,
+  "bid": 27660.9,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 1.0999999999985448,
   "utc_time": "2026-12-23T15:15:00+00:00"
  },
- "open_signals": [
-  {
-   "bos_confirmed": false,
-   "direction": "SHORT",
-   "dol_label": "PDL",
-   "dol_price": 27316.35,
-   "entry": 27598.95,
-   "entry_model": "sr_limit_15m",
-   "labels": [
-    "SECOND_SWEEP",
-    "SHORT_MIRROR",
-    "BIAS_AGAINST",
-    "BELOW_VALUE",
-    "PD_EQ_AGAINST",
-    "RE_SWEEP",
-    "DISCOUNT_ENTRY",
-    "EXTERNAL_TARGET",
-    "DAY_TYPE_RANGE",
-    "DAILY_BIAS_LONG",
-    "VWAP_ABOVE",
-    "DXY_AGREE",
-    "NY_A_PLUS",
-    "BIAS_COUNTER_STRONG",
-    "SR_LIMIT",
-    "LIMIT_FILL",
-    "SR_15M",
-    "SR_STACKED",
-    "SR_FAST_APPROACH"
-   ],
-   "macro_window": "OTHER",
-   "opened_at": "2026-12-23T14:45:00+00:00",
-   "origin_label": "NYAM HIGH",
-   "pd_eq_aligned": false,
-   "pd_eq_bias": "LONG",
-   "planned_rr": 6.73,
-   "premium_discount": "DISCOUNT",
-   "session": "NEW_YORK",
-   "signal_id": "SH-21400196173b79e2",
-   "stacked_dol_count": 3,
-   "stop": 27640.95,
-   "target": 27316.35,
-   "target_classification": "EXTERNAL",
-   "trigger_time": "2026-12-23T14:50:00+00:00",
-   "variant": "V2.1-G",
-   "zone_fresh": null
-  }
- ],
+ "open_signals": [],
  "price_history": [
-  [
-   1798028220,
-   27568.0
-  ],
   [
    1798028280,
    27569.8
@@ -821,7 +771,11 @@
   ],
   [
    1798038960,
-   27664.8
+   27662.8
+  ],
+  [
+   1798039020,
+   27660.9
   ]
  ],
  "schema_version": 1
