@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-23T00:00:12.489664+00:00",
+ "generated_at": "2026-12-23T00:09:30.279449+00:00",
  "last_closed_signal": {
   "bos_confirmed": false,
   "closed_at": "2026-12-22T14:10:00+00:00",
@@ -40,54 +40,54 @@
   "zone_fresh": true
  },
  "live_price": {
-  "ask": 27603.5,
-  "bid": 27600.7,
+  "ask": 27613.2,
+  "bid": 27610.4,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
-  "utc_time": "2026-12-22T23:55:00+00:00"
+  "utc_time": "2026-12-23T00:05:00+00:00"
  },
- "open_signals": [],
+ "open_signals": [
+  {
+   "bos_confirmed": false,
+   "direction": "SHORT",
+   "dol_label": "PDL",
+   "dol_price": 27316.35,
+   "entry": 27597.2,
+   "entry_model": "session_continuation",
+   "labels": [
+    "SECOND_SWEEP",
+    "SHORT_MIRROR",
+    "OPENING_RANGE_RETEST",
+    "BIAS_AGREE",
+    "PD_EQ_AGAINST",
+    "RE_SWEEP",
+    "PREMIUM_ENTRY",
+    "EXTERNAL_TARGET",
+    "VWAP_BELOW",
+    "SESSION_BIAS_ALIGNED",
+    "SESSION_CONTINUATION",
+    "DISPLACEMENT_CLOSE",
+    "NO_SWEEP_ORIGIN"
+   ],
+   "macro_window": "ASIA_EARLY",
+   "opened_at": "2026-12-23T00:00:00+00:00",
+   "origin_label": "SESSION DISPLACEMENT",
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "LONG",
+   "planned_rr": 5.63,
+   "premium_discount": "PREMIUM",
+   "session": null,
+   "signal_id": "SH-375e000fe91cf013",
+   "stacked_dol_count": 2,
+   "stop": 27647.1,
+   "target": 27316.35,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-23T00:00:00+00:00",
+   "variant": "V2.1-G",
+   "zone_fresh": null
+  }
+ ],
  "price_history": [
-  [
-   1797969600,
-   27475.0
-  ],
-  [
-   1797969660,
-   27483.6
-  ],
-  [
-   1797969720,
-   27488.4
-  ],
-  [
-   1797969780,
-   27487.4
-  ],
-  [
-   1797969840,
-   27478.1
-  ],
-  [
-   1797969900,
-   27474.9
-  ],
-  [
-   1797969960,
-   27479.5
-  ],
-  [
-   1797970020,
-   27471.1
-  ],
-  [
-   1797970080,
-   27468.9
-  ],
-  [
-   1797970140,
-   27471.4
-  ],
   [
    1797970200,
    27462.1
@@ -766,7 +766,47 @@
   ],
   [
    1797983940,
-   27599.6
+   27597.2
+  ],
+  [
+   1797984000,
+   27591.4
+  ],
+  [
+   1797984060,
+   27593.4
+  ],
+  [
+   1797984120,
+   27598.4
+  ],
+  [
+   1797984180,
+   27605.4
+  ],
+  [
+   1797984240,
+   27613.1
+  ],
+  [
+   1797984300,
+   27610.7
+  ],
+  [
+   1797984360,
+   27616.2
+  ],
+  [
+   1797984420,
+   27649.5
+  ],
+  [
+   1797984480,
+   27618.2
+  ],
+  [
+   1797984540,
+   27610.4
   ]
  ],
  "schema_version": 1
