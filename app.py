@@ -1498,7 +1498,7 @@ def _money(v):
 # Shown: phone lite first screen, PC first tab, and inside the
 # tower when the Eye is clicked. Inline styles so it renders
 # identically in Streamlit markdown and the 3D scene overlay.
-EYE_BUILD = "eye-command-centre-2026-12-24-v4"
+EYE_BUILD = "eye-command-centre-2026-12-24-v5"
 
 def _esc(v):
     return _html.escape(str(v if v is not None else "—"))
@@ -1536,15 +1536,15 @@ def _pct(v):
 
 def _bar(pct, colour):
     pct = max(0.0, min(100.0, pct or 0))
-    return (f'<div style="height:8px;background:#16202b;border-radius:99px;'
+    return (f'<div style="height:8px;background:#1a0b06;border-radius:99px;'
             f'overflow:hidden;margin-top:4px"><div style="height:100%;'
             f'width:{pct:.0f}%;background:{colour}"></div></div>')
 
 def eye_panel_html(summary, price=None):
-    """Eye command centre v4 (Andy 24 Dec 2026).
+    """Eye command centre v5 (Andy 24 Dec 2026).
 
     Visual language matched to the kruksi reel dashboard frame:
-    near-black panels, gold/amber accents, mac-dot top bar, big
+    near-black panels, Mordor lava accents, mac-dot top bar, big
     balance header with trades/wins/losses, left AGENTS column of
     stacked cards, right LIVE FLOW chips + central stage with big
     circular icons, four stat boxes, trade-details chart beside
@@ -1574,10 +1574,10 @@ def eye_panel_html(summary, price=None):
         if isinstance(sig, dict):
             open_by_variant.setdefault(sig.get("variant"), []).append(sig)
 
-    GOLD = "#f5b921"; GOLD2 = "#ffd34d"; INK = "#f3ead2"
-    MUT = "#a99f83"; DIM = "#6f6752"; RED = "#ff5a4e"; GRN = "#3ddc74"
-    PANEL = ("background:linear-gradient(180deg,#100e08,#0a0906);"
-             "border:1px solid #33290f;border-radius:12px;"
+    GOLD = "#ff5a00"; GOLD2 = "#ffc44d"; INK = "#cfc6bb"
+    MUT = "#c98a4b"; DIM = "#766b62"; RED = "#ff5a4e"; GRN = "#3ddc74"
+    PANEL = ("background:linear-gradient(180deg,#121009,#0d0b0a);"
+             "border:1px solid #30221b;border-top:2px solid #7a4a22;border-radius:12px;"
              "padding:12px 14px;box-sizing:border-box")
     LAB = ("font-size:10px;letter-spacing:2px;color:%s;"
            "text-transform:uppercase;font-weight:700" % MUT)
@@ -1617,18 +1617,18 @@ def eye_panel_html(summary, price=None):
         'align-items:flex-start;gap:14px;flex-wrap:wrap">'
         '<div style="display:flex;gap:14px;align-items:flex-start;'
         'min-width:250px;flex:1">'
-        # gold ring logo with eye dot (style echo, our own mark)
+        # lava ring logo with eye dot (style echo, our own mark)
         f'<div style="width:64px;height:64px;border-radius:50%;flex:none;'
         f'border:3px solid {GOLD};display:flex;align-items:center;'
-        f'justify-content:center;box-shadow:0 0 18px rgba(245,185,33,.35),'
-        f'inset 0 0 12px rgba(245,185,33,.25)">'
+        f'justify-content:center;box-shadow:0 0 18px rgba(255,90,0,.35),'
+        f'inset 0 0 12px rgba(255,90,0,.25)">'
         f'<div style="width:26px;height:26px;border-radius:50%;'
         f'border:3px solid {GOLD2};display:flex;align-items:center;'
         f'justify-content:center"><div style="width:9px;height:9px;'
         f'border-radius:50%;background:{GOLD}"></div></div></div>'
         '<div>'
-        f'<div style="font-size:30px;font-weight:900;letter-spacing:.3px;'
-        f'line-height:1.05;color:#fff">MORDOR <span style="color:{GOLD}">'
+        f'<div style="font-family:Cinzel,Georgia,serif;font-size:30px;font-weight:900;letter-spacing:.14em;text-shadow:0 0 18px rgba(255,90,0,.65);'
+        f'line-height:1.05;color:#ffd9a0">MORDOR <span style="color:{GOLD}">'
         f'Eye</span></div>'
         f'<div style="font-size:12px;color:{MUT};margin-top:5px;{MONO}">'
         f'<span style="color:{GOLD}">●</span> shadow running · {session} · '
@@ -1681,7 +1681,7 @@ def eye_panel_html(summary, price=None):
             f'font-weight:900">{icon}</span>'
             f'<span style="font-size:14px;font-weight:900;letter-spacing:1px;'
             f'color:{GOLD};flex:1">{_esc(name)}</span>'
-            f'<span style="border:1px solid #4a3a12;color:{GOLD2};'
+            f'<span style="border:1px solid #7a4a22;color:{GOLD2};'
             f'border-radius:5px;padding:1px 7px;font-size:9px;'
             f'letter-spacing:1.5px;font-weight:800">{tag}</span></div>'
             f'<div style="font-size:11.5px;color:{INK};margin-top:6px">'
@@ -1742,7 +1742,7 @@ def eye_panel_html(summary, price=None):
                  and bias_score > 0 else "NEUTRAL")
     stage = (
         f'<div style="{PANEL};margin-top:9px;position:relative;'
-        f'background-image:radial-gradient(rgba(245,185,33,.20) 1px,'
+        f'background-image:radial-gradient(rgba(255,90,0,.20) 1px,'
         f'transparent 1.4px);background-size:26px 26px">'
         '<div style="display:flex;justify-content:space-around;'
         'align-items:center;gap:10px;flex-wrap:wrap;padding:8px 0">'
@@ -1750,7 +1750,7 @@ def eye_panel_html(summary, price=None):
         f'<div style="width:84px;height:84px;border-radius:50%;margin:auto;'
         f'border:3px solid {GOLD};display:flex;align-items:center;'
         f'justify-content:center;font-size:30px;font-weight:900;'
-        f'color:{GOLD2};box-shadow:0 0 22px rgba(245,185,33,.30)">'
+        f'color:{GOLD2};box-shadow:0 0 22px rgba(255,90,0,.30)">'
         f'{bias_txt}</div>'
         f'<div style="font-size:11px;font-weight:900;letter-spacing:1.5px;'
         f'color:{GOLD};margin-top:7px">SESSION BIAS</div>'
@@ -1763,7 +1763,7 @@ def eye_panel_html(summary, price=None):
         f'<div style="text-align:center">'
         f'<div style="width:84px;height:84px;border-radius:50%;margin:auto;'
         f'border:3px solid {GOLD};display:flex;align-items:center;'
-        f'justify-content:center;box-shadow:0 0 22px rgba(245,185,33,.35)">'
+        f'justify-content:center;box-shadow:0 0 22px rgba(255,90,0,.35)">'
         f'<div style="width:38px;height:38px;border-radius:50%;'
         f'border:3px solid {GOLD2};display:flex;align-items:center;'
         f'justify-content:center"><div style="width:12px;height:12px;'
@@ -1804,8 +1804,8 @@ def eye_panel_html(summary, price=None):
 
     # --- trade details chart + activity (reel lower split) ---
     curves = dash.get("equity_curves_aud") or {}
-    colours = [GOLD, "#fff3d6", "#c98f1b", GOLD2, "#8a6d1f", RED,
-               "#ffe9a8", MUT]
+    colours = [GOLD, "#ffd9a0", "#c98a4b", GOLD2, "#7a4a22", RED,
+               "#ffd9a0", MUT]
     series, allpts = [], []
     for i, v in enumerate(VARIANT_KEYS):
         pts = [pt[1] for pt in (curves.get(v) or [])
@@ -1843,7 +1843,7 @@ def eye_panel_html(summary, price=None):
                      '</div>')
     activity_rows = "".join(
         f'<div style="font-size:11.5px;color:{INK};{MONO};padding:4px 0;'
-        f'border-top:1px solid #241c0a">'
+        f'border-top:1px solid #1a0b06">'
         f'{_esc(str(o.get("closed_at") or "")[11:16])} '
         f'<b style="color:{GOLD2}">'
         f'{_esc(str(o.get("variant") or "").replace("V2.1-", ""))}</b> '
@@ -1885,11 +1885,11 @@ def eye_panel_html(summary, price=None):
         f'<div style="display:flex;justify-content:space-between;'
         f'font-size:12px;{MONO}"><span style="color:{MUT}">NOW</span>'
         f'<b style="color:#fff">{_money(total_equity)}</b></div>'
-        f'<div style="position:relative;height:3px;background:#2a2110;'
+        f'<div style="position:relative;height:3px;background:#1a0b06;'
         f'border-radius:99px;margin:10px 0 8px">'
         f'<span style="position:absolute;left:{prog:.0f}%;top:-4px;'
         f'width:11px;height:11px;border-radius:50%;background:{GOLD};'
-        f'box-shadow:0 0 10px rgba(245,185,33,.8)"></span></div>'
+        f'box-shadow:0 0 10px rgba(255,90,0,.8)"></span></div>'
         f'<div style="display:flex;justify-content:space-between;'
         f'flex-wrap:wrap;gap:8px;font-size:11.5px;{MONO};color:{MUT}">'
         f'<span>{wins} W / {losses} L · '
@@ -1900,7 +1900,7 @@ def eye_panel_html(summary, price=None):
 
     right_col = flow + stage + stats_row + details + session_result
 
-    # --- variant trade cards (gold terminal) ---
+    # --- variant trade cards (Mordor terminal) ---
     variant_cards = ""
     for v in VARIANT_KEYS:
         short = VARIANT_LABELS[v].split(" ·")[0]
@@ -1912,7 +1912,7 @@ def eye_panel_html(summary, price=None):
             f'<span style="background:{RED};color:#fff;font-size:9.5px;'
             f'font-weight:900;padding:2px 8px;border-radius:99px;'
             f'letter-spacing:1px">● LIVE IN TRADE</span>' if opens else
-            f'<span style="border:1px solid #4a3a12;color:{MUT};'
+            f'<span style="border:1px solid #7a4a22;color:{MUT};'
             f'font-size:9.5px;font-weight:800;padding:2px 8px;'
             f'border-radius:99px;letter-spacing:1px">WATCHING</span>')
         trade_lines = ""
@@ -1942,13 +1942,13 @@ def eye_panel_html(summary, price=None):
                     f'<div style="font-size:10px;color:{MUT};{MONO};'
                     f'margin-top:5px">STOP {_fmt(stop)} → TARGET '
                     f'{_fmt(target)} · {pct:.0f}% of way</div>'
-                    f'<div style="height:7px;background:#241c0a;'
+                    f'<div style="height:7px;background:#1a0b06;'
                     f'border-radius:99px;overflow:hidden;margin-top:3px">'
                     f'<div style="height:100%;width:{pct:.0f}%;'
                     f'background:{GOLD}"></div></div>')
             trade_lines += (
                 f'<div style="font-size:12px;color:{INK};margin-top:7px;'
-                f'border-top:1px solid #33290f;padding-top:7px">'
+                f'border-top:1px solid #30221b;padding-top:7px">'
                 f'<b style="color:{GOLD2}">{direction}</b> @ {_fmt(entry)} · '
                 f'stop {_fmt(stop)} · target {_fmt(target)} '
                 f'({_esc(sig.get("dol_label"))})<br>'
@@ -2013,7 +2013,7 @@ def eye_panel_html(summary, price=None):
                 f'118px;gap:8px;align-items:center;font-size:11px;{MONO};'
                 f'padding:2px 0"><span style="color:{GOLD2}">{n}</span>'
                 f'<span style="position:relative;height:6px;'
-                f'background:#241c0a;border-radius:99px">'
+                f'background:#1a0b06;border-radius:99px">'
                 f'<span style="position:absolute;left:{pos:.0f}%;top:-3px;'
                 f'width:3px;height:12px;background:{GOLD}"></span></span>'
                 f'<span style="color:{INK}">{_fmt(val)} '
@@ -2034,7 +2034,7 @@ def eye_panel_html(summary, price=None):
         board_rows += (
             f'<div style="display:grid;grid-template-columns:26px 52px 1fr '
             f'auto;gap:8px;font-size:11.5px;{MONO};padding:5px 0;'
-            f'border-top:1px solid #241c0a;align-items:center">'
+            f'border-top:1px solid #1a0b06;align-items:center">'
             f'<span style="color:{GOLD};font-weight:900">#{i + 1}</span>'
             f'<b style="color:#fff">'
             f'{_esc(str(v).replace("V2.1-", ""))}</b>'
@@ -2046,7 +2046,7 @@ def eye_panel_html(summary, price=None):
             f'{_signed_money(d.get("pnl_dollars"))}</b></div>')
     pending_lines = "".join(
         f'<div style="font-size:11.5px;color:{INK};{MONO};padding:4px 0;'
-        f'border-top:1px solid #241c0a"><b style="color:{GOLD2}">'
+        f'border-top:1px solid #1a0b06"><b style="color:{GOLD2}">'
         f'{_esc(p.get("variant"))} {_esc(p.get("direction"))}</b> '
         f'{_esc(p.get("level"))} @ {_fmt(p.get("limit_price"))} · stop '
         f'{_fmt(p.get("stop"))} · target {_fmt(p.get("target"))} · '
@@ -2059,7 +2059,7 @@ def eye_panel_html(summary, price=None):
     log_rows = "".join(
         f'<div style="display:grid;grid-template-columns:44px 62px 1fr auto;'
         f'gap:8px;font-size:11px;{MONO};padding:5px 0;'
-        f'border-top:1px solid #241c0a;align-items:center">'
+        f'border-top:1px solid #1a0b06;align-items:center">'
         f'<b style="color:{GOLD2}">'
         f'{_esc(str(o.get("variant") or "").replace("V2.1-", ""))}</b>'
         f'<span style="color:{MUT}">{_esc(o.get("direction"))}</span>'
@@ -2085,14 +2085,14 @@ def eye_panel_html(summary, price=None):
         "</style>")
     return (
         style_tag
-        + '<div id="eyeCommandCentre" style="background:#060605;'
-        'border:1px solid #3a2f16;border-radius:16px;padding:14px 16px;'
+        + '<div id="eyeCommandCentre" style="background:#050403;'
+        'border:1px solid #30221b;border-radius:16px;padding:14px 16px;'
         'font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,'
-        'Roboto,sans-serif;color:#f3ead2;box-sizing:border-box;width:100%;'
-        'box-shadow:0 0 32px rgba(245,185,33,.08)">'
+        'Roboto,sans-serif;color:#cfc6bb;box-sizing:border-box;width:100%;'
+        'box-shadow:0 0 32px rgba(255,90,0,.08)">'
         # mac-dot top bar (reel)
         f'<div style="display:flex;align-items:center;gap:7px;'
-        f'padding-bottom:10px;border-bottom:1px solid #241c0a;'
+        f'padding-bottom:10px;border-bottom:1px solid #1a0b06;'
         f'margin-bottom:12px">'
         f'<span style="width:11px;height:11px;border-radius:50%;'
         f'background:#ff5f57"></span>'
