@@ -229,7 +229,7 @@ def _dashboard_block(records, signals, outcomes, now, poll_status,
          "status": "MORDOR OFF", "detail": "shadow only, no trades placed"},
     ]
     return {
-        "build_marker": "eye-command-centre-2026-12-24-v4",
+        "build_marker": "eye-command-centre-2026-12-24-v5",
         "agents": agents,
         "equity_curves_aud": curves,
         "recent_outcomes": list(reversed(recent_outcomes[-15:])),
