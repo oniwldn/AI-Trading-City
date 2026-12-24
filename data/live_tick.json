@@ -1,50 +1,54 @@
 {
- "generated_at": "2026-12-24T00:59:55.135717+00:00",
+ "generated_at": "2026-12-24T01:01:54.999137+00:00",
  "last_closed_signal": {
   "bos_confirmed": false,
-  "closed_at": "2026-12-24T00:40:00+00:00",
-  "direction": "LONG",
-  "dol_label": "PDH",
-  "dol_price": 27945.3,
-  "entry": 27906.95,
+  "closed_at": "2026-12-23T23:15:00+00:00",
+  "direction": "SHORT",
+  "dol_label": "PDL",
+  "dol_price": 27327.0,
+  "entry": 27945.3,
   "entry_model": "sr_limit_15m",
   "labels": [
-   "BIAS_AGREE",
-   "PD_EQ_AGAINST",
-   "DISCOUNT_ENTRY",
+   "SHORT_MIRROR",
+   "OPENING_RANGE_RETEST",
+   "BIAS_AGAINST",
+   "PD_EQ_ALIGNED",
    "EXTERNAL_TARGET",
-   "DAY_TYPE_RANGE",
-   "VWAP_BELOW",
+   "DAILY_BIAS_LONG",
+   "VWAP_ABOVE",
+   "SESSION_BIAS_ALIGNED",
    "SR_LIMIT",
    "LIMIT_FILL",
    "SR_15M",
-   "SR_STACKED"
+   "SR_EQ_DIRECTION",
+   "SR_STACKED",
+   "SR_RETROACTIVE_FILL"
   ],
   "macro_window": "ASIA_EARLY",
-  "opened_at": "2026-12-24T00:10:00+00:00",
-  "origin_label": "NYPM HIGH",
-  "outcome_r": -0.342,
-  "pd_eq_aligned": false,
+  "opened_at": "2026-12-23T23:00:00+00:00",
+  "origin_label": "PDH",
+  "outcome_r": -1.05,
+  "pd_eq_aligned": true,
   "pd_eq_bias": "SHORT",
-  "planned_rr": 0.91,
-  "premium_discount": "DISCOUNT",
+  "planned_rr": 14.72,
+  "premium_discount": "EQUILIBRIUM",
   "session": "ASIA",
-  "signal_id": "SH-5b670bf63330b321",
-  "stacked_dol_count": 1,
-  "stop": 27864.95,
-  "target": 27945.3,
+  "signal_id": "SH-cdfa462257d2a597",
+  "stacked_dol_count": 2,
+  "stop": 27987.3,
+  "target": 27327.0,
   "target_classification": "EXTERNAL",
-  "trigger_time": "2026-12-24T00:15:00+00:00",
-  "variant": "V2.1-F",
+  "trigger_time": "2026-12-23T23:05:00+00:00",
+  "variant": "V2.1-G",
   "would_have_reached_dol": false,
   "zone_fresh": null
  },
  "live_price": {
-  "ask": 27846.1,
-  "bid": 27843.3,
+  "ask": 27830.4,
+  "bid": 27827.6,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 2.7999999999992724,
-  "utc_time": "2026-12-24T00:55:00+00:00"
+  "spread": 2.8000000000029104,
+  "utc_time": "2026-12-24T01:00:00+00:00"
  },
  "open_signals": [
   {
@@ -72,7 +76,7 @@
     "SR_EQ_DIRECTION",
     "SR_RETROACTIVE_FILL"
    ],
-   "macro_window": "ASIA_EARLY",
+   "macro_window": "ASIA_MID",
    "opened_at": "2026-12-23T23:25:00+00:00",
    "origin_label": "ROUND 28,000",
    "pd_eq_aligned": true,
@@ -80,65 +84,17 @@
    "planned_rr": 16.02,
    "premium_discount": "DISCOUNT",
    "session": "ASIA",
-   "signal_id": "SH-71dfcd4833a022f2",
+   "signal_id": "SH-7c560e4d3b7bd73a",
    "stacked_dol_count": 2,
    "stop": 28042.0,
    "target": 27327.0,
    "target_classification": "EXTERNAL",
    "trigger_time": "2026-12-23T23:30:00+00:00",
-   "variant": "V2.1-F",
-   "zone_fresh": null
-  },
-  {
-   "bos_confirmed": false,
-   "direction": "SHORT",
-   "dol_label": "PDL",
-   "dol_price": 27327.0,
-   "entry": 27945.3,
-   "entry_model": "sr_limit_15m",
-   "labels": [
-    "SHORT_MIRROR",
-    "OPENING_RANGE_RETEST",
-    "BIAS_AGAINST",
-    "PD_EQ_ALIGNED",
-    "EXTERNAL_TARGET",
-    "DAILY_BIAS_LONG",
-    "VWAP_ABOVE",
-    "SESSION_BIAS_ALIGNED",
-    "SR_LIMIT",
-    "LIMIT_FILL",
-    "SR_15M",
-    "SR_EQ_DIRECTION",
-    "SR_STACKED",
-    "SR_RETROACTIVE_FILL"
-   ],
-   "macro_window": "ASIA_EARLY",
-   "opened_at": "2026-12-23T23:00:00+00:00",
-   "origin_label": "PDH",
-   "pd_eq_aligned": true,
-   "pd_eq_bias": "SHORT",
-   "planned_rr": 14.72,
-   "premium_discount": "EQUILIBRIUM",
-   "session": "ASIA",
-   "signal_id": "SH-cdfa462257d2a597",
-   "stacked_dol_count": 2,
-   "stop": 27987.3,
-   "target": 27327.0,
-   "target_classification": "EXTERNAL",
-   "trigger_time": "2026-12-23T23:05:00+00:00",
    "variant": "V2.1-G",
    "zone_fresh": null
   }
  ],
  "price_history": [
-  [
-   1798059600,
-   27900.4
-  ],
-  [
-   1798059660,
-   27900.6
-  ],
   [
    1798059720,
    27914.4
@@ -849,7 +805,15 @@
   ],
   [
    1798073940,
-   27843.3
+   27845.3
+  ],
+  [
+   1798074000,
+   27835.3
+  ],
+  [
+   1798074060,
+   27827.6
   ]
  ],
  "schema_version": 1
