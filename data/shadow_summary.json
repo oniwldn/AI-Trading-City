@@ -1,21 +1,21 @@
 {
  "counts": {
-  "near_miss": 15496,
+  "near_miss": 15506,
   "open": 3,
   "outcomes": 81,
   "signals": 80
  },
- "generated_at": "2026-12-24T02:44:36.482109+00:00",
- "last_poll_at": "2026-12-24T02:44:36.482109+00:00",
+ "generated_at": "2026-12-24T03:00:17.249576+00:00",
+ "last_poll_at": "2026-12-24T03:00:17.249576+00:00",
  "live_price": {
-  "ask": 27876.0,
-  "bid": 27873.2,
+  "ask": 27902.7,
+  "bid": 27899.9,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
-  "utc_time": "2026-12-24T02:40:00+00:00"
+  "utc_time": "2026-12-24T03:00:00+00:00"
  },
  "near_miss_counts": {
-  "BIAS_COUNTER_WEAK": 162,
+  "BIAS_COUNTER_WEAK": 163,
   "CONTINUATION_NO_BOS": 17,
   "CONTINUATION_RETRACED": 31,
   "COOLDOWN": 27,
@@ -31,10 +31,10 @@
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
-  "SR_LIMIT_PENDING": 1851,
-  "STALE_TRIGGER": 2655,
+  "SR_LIMIT_PENDING": 1856,
+  "STALE_TRIGGER": 2657,
   "STOP_TOO_WIDE": 5165,
-  "SWEEP_FLAGGED": 1568
+  "SWEEP_FLAGGED": 1570
  },
  "open_signals": [
   {
@@ -1085,6 +1085,20 @@
    "direction": "SHORT",
    "origin_label": "NYPM HIGH",
    "origin_price": 27906.95,
+   "sweep_time": "2026-12-24T02:55:00+00:00",
+   "trigger_time": "2026-12-24T02:55:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "NYPM HIGH",
+   "origin_price": 27906.95,
+   "sweep_time": "2026-12-24T02:50:00+00:00",
+   "trigger_time": "2026-12-24T02:50:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "NYPM HIGH",
+   "origin_price": 27906.95,
    "sweep_time": "2026-12-24T01:45:00+00:00",
    "trigger_time": "2026-12-24T01:45:00+00:00"
   },
@@ -1150,20 +1164,6 @@
    "origin_price": 27945.3,
    "sweep_time": "2026-12-23T23:50:00+00:00",
    "trigger_time": "2026-12-23T23:50:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "PDH",
-   "origin_price": 27945.3,
-   "sweep_time": "2026-12-23T23:45:00+00:00",
-   "trigger_time": "2026-12-23T23:45:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "PDH",
-   "origin_price": 27945.3,
-   "sweep_time": "2026-12-23T23:40:00+00:00",
-   "trigger_time": "2026-12-23T23:40:00+00:00"
   }
  ],
  "schema_version": 1,
