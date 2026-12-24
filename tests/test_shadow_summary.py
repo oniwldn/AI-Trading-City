@@ -79,14 +79,16 @@ class ShadowSummaryTests(unittest.TestCase):
         self.assertEqual(summary["counts"]["signals"], 0)
         self.assertEqual(set(summary["variants"]), {"V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-C", "V2.1-D", "V2.1-E", "V2.1-F", "V2.1-G"})
 
-    def test_publisher_throttles_unless_counts_change(self):
+    def test_publisher_publishes_every_poll(self):
         _seed(self.log)
         calls = []
         pub = SummaryPublisher(
             log_path=self.log,
             publish_fn=lambda s: calls.append(s) or (True, "ok"))
         self.assertTrue(pub.maybe_publish(now=NOW)[0])
-        self.assertFalse(
+        # v8 audit: price/bias/pending must not sit stale
+        # when flat, so every poll publishes.
+        self.assertTrue(
             pub.maybe_publish(now=NOW + timedelta(minutes=5))[0])
         self.assertTrue(
             pub.maybe_publish(now=NOW + timedelta(minutes=16))[0])
@@ -94,7 +96,25 @@ class ShadowSummaryTests(unittest.TestCase):
             {"variant": "V2.1-B", "reason": "ZONE_FAILED"}, self.log, now=NOW)
         self.assertTrue(
             pub.maybe_publish(now=NOW + timedelta(minutes=17))[0])
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 4)
+
+    def test_corrected_outcome_in_dashboard_stats(self):
+        _seed(self.log)
+        shadow_journal.append_record({
+            "record_type": "outcome_correction",
+            "signal_id": "s1", "variant": "V2.1-A",
+            "corrected_outcome_r": -1.05,
+            "corrected_exit_price": 90.0,
+            "corrected_closed_at": NOW.isoformat(),
+        }, self.log)
+        summary = build_summary(self.log, now=NOW)
+        st = summary["dashboard"]["variant_stats"]["V2.1-A"]
+        self.assertEqual(st["closed"], 1)
+        self.assertEqual(st["losses"], 1)
+        self.assertEqual(st["total_r"], -1.05)
+        self.assertEqual(
+            summary["dashboard"]["equity_curves_aud"]["V2.1-A"][-1][1],
+            49475.0)
 
     def test_publish_summary_put_with_sha(self):
         calls = []
