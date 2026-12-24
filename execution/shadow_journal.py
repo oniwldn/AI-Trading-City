@@ -34,6 +34,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 from agents.magnets import candle_start
+from execution import sim_account
 
 DEFAULT_SHADOW_LOG = (
     Path(__file__).resolve().parent.parent / "data" / "shadow_r8v2.jsonl"
@@ -50,7 +51,53 @@ DEFAULT_SHADOW_LOG = (
 # variant; an explicit plus1r_lock_enabled on the signal wins
 # (backtest harness overrides).
 PLUS1R_LOCK_FROM = datetime(2026, 12, 21, 14, 20, tzinfo=timezone.utc)
-PLUS1R_LOCK_VARIANTS = ("V2.1-A", "V2.1-D", "V2.1-E", "V2.1-F", "V2.1-G")
+PLUS1R_LOCK_VARIANTS = ("V2.1-A", "V2.1-D", "V2.1-E", "V2.1-F", "V2.1-G")  # C=R8/FX4 James 23 Dec
+
+# Step trailing lock (Andy 24 Dec 2026 14:21 Brisbane, phase
+# +step-trail-lock): every 1R higher, stop moves 1R higher
+# with 1R breathing room -- price touches +2R, stop locks
+# +1R; touches +3R, stop +2R; etc.  Replaces the +1R-at-+1R
+# lock on A/D/E/F/G and adds trailing to B/B2 (Andy cited
+# B/B2 +2.39R / E +3.34R aiming at far TPs).  C (James)
+# rides to full TP unchanged.  Touch-based (Andy: "once
+# price hits"), ratchet applied from the next candle,
+# stop-first intrabar order unchanged.  Effective from the
+# 14:20 Brisbane candle containing Andy's order so already-
+# open B/B2/E ratchet prospectively; earlier candles never
+# arm it and closed outcomes are never rewritten.  Explicit
+# step_trail_enabled / step_trail_from on a signal win
+# (backtest harness overrides).
+STEP_TRAIL_FROM = datetime(2026, 12, 24, 4, 20, tzinfo=timezone.utc)
+STEP_TRAIL_VARIANTS = ("V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-D",
+                       "V2.1-E", "V2.1-F", "V2.1-G")
+
+# Hybrid lock (Andy 24 Dec 2026 14:26 Brisbane, phase
+# +hybrid-lock): +1R lock as it was (5M close past +1R ->
+# stop +1R), touch +2R -> stop +1.5R, +3R -> +2R,
+# +4R -> +3R, etc.  A/D/E/F/G + B/B2 trailing; C (James)
+# rides to full TP unchanged.  Effective from the 14:25
+# Brisbane candle containing Andy's order so already-open
+# B/B2/E ratchet prospectively; earlier candles keep the
+# step-trail rule that was live then, closed outcomes are
+# never rewritten.  Explicit hybrid_lock_enabled /
+# hybrid_lock_from on a signal win (backtest overrides).
+HYBRID_LOCK_FROM = datetime(2026, 12, 24, 4, 25, tzinfo=timezone.utc)
+HYBRID_LOCK_VARIANTS = STEP_TRAIL_VARIANTS
+
+# Capped serious-reversal exit (Andy approved 23 Dec 2026 09:09
+# Brisbane, phase +reversal-exit-disp-cap15; study
+# plus1r-lock-breathe-reversal-study-2026-12-23.md): lock
+# variants A/D/E/F/G only, after the +1R lock has armed, a
+# strict opposite 5M displacement close (Variant G definition:
+# body/range >= 0.65, body >= 1.8x avg body of prior 10 candles,
+# body >= 25pts, close in outer 20% against the position) exits
+# at that close -- but only while the close is still <= +1.5R
+# in the trade's favour, so PD runners past +1.5R are never
+# clipped.  B/B2/C unchanged; no exit before the lock arms.
+# Effective from approval: pre-deploy displacement closes never
+# exit retroactively; closed outcomes are never rewritten.
+REVERSAL_EXIT_FROM = datetime(2026, 12, 22, 23, 10, tzinfo=timezone.utc)
+REVERSAL_EXIT_MAX_CLOSE_R = 1.5
 
 # Quality labels recognised for journal splits.  Labels never gate;
 # unknown labels are still recorded verbatim.
@@ -118,20 +165,45 @@ def _now_iso(now=None):
     return moment.astimezone(timezone.utc).isoformat()
 
 
+# Incremental journal cache (23 Dec 2026 feed repair): the journal
+# passed 67MB and every poll re-parsed it many times (open_signals,
+# read_records, each log_* dedupe scan), stretching polls past the
+# 60s interval and past the recovery heartbeat threshold, so a
+# slow-but-alive daemon looked hung and relaunches hit the lock.
+# Parse only bytes appended since the last read; a torn final line
+# (no trailing newline yet) is left for the next read.  Truncation
+# or replacement (size shrink / inode change) resets the cache.
+_RECORDS_CACHE = {}
+
+
 def read_records(path=DEFAULT_SHADOW_LOG):
     path = Path(path)
     if not path.exists():
+        _RECORDS_CACHE.pop(str(path), None)
         return []
-    records = []
-    for line in path.read_text(encoding="utf-8").splitlines():
-        line = line.strip()
-        if not line:
-            continue
-        try:
-            records.append(json.loads(line))
-        except ValueError:
-            continue  # a torn final line must not kill the journal
-    return records
+    stat = path.stat()
+    cached = _RECORDS_CACHE.get(str(path))
+    if cached is None or cached["inode"] != stat.st_ino \
+            or stat.st_size < cached["offset"]:
+        cached = {"inode": stat.st_ino, "offset": 0, "records": []}
+        _RECORDS_CACHE[str(path)] = cached
+    if stat.st_size > cached["offset"]:
+        with path.open("rb") as handle:
+            handle.seek(cached["offset"])
+            chunk = handle.read()
+        complete, sep, _torn = chunk.rpartition(b"\n")
+        if sep:
+            cached["offset"] += len(complete) + 1
+            for line in complete.decode(
+                    "utf-8", errors="replace").splitlines():
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    cached["records"].append(json.loads(line))
+                except ValueError:
+                    continue  # torn/corrupt line must not kill journal
+    return list(cached["records"])
 
 
 def append_record(record, path=DEFAULT_SHADOW_LOG):
@@ -149,6 +221,9 @@ def log_signal(signal, path=DEFAULT_SHADOW_LOG, now=None):
     record["signal_id"] = signal.get("signal_id") or signal_id(signal)
     record.setdefault("logged_at", _now_iso(now))
     record.setdefault("labels", [])
+    # Simulated A$50k live account (Andy 23 Dec 2026): dollar
+    # risk/target stamped at entry; display only, never gates.
+    record.setdefault("sim_account", sim_account.stamp_signal(record))
     if record.get("entry") is not None and record.get("stop") is not None:
         record.setdefault(
             "stop_width_points", abs(record["entry"] - record["stop"]))
@@ -163,11 +238,49 @@ def log_signal(signal, path=DEFAULT_SHADOW_LOG, now=None):
     return record, True
 
 
+def effective_records(records):
+    """Apply outcome_correction records (append-only journal).
+
+    Original outcomes are never rewritten; a correction record
+    supersedes outcome_r/exit_price/closed_at for reporting,
+    sim-account equity and guards. 24 Dec 2026 limit-fill bug.
+    """
+    corrections = {}
+    for r in records or []:
+        if r.get("record_type") == "outcome_correction" \
+                and r.get("signal_id"):
+            corrections[r["signal_id"]] = r
+    if not corrections:
+        return list(records or [])
+    out = []
+    for r in records or []:
+        c = corrections.get(r.get("signal_id")) \
+            if r.get("record_type") == "outcome" else None
+        if c:
+            r = dict(r)
+            r["original_outcome_r"] = r.get("outcome_r")
+            r["original_exit_price"] = r.get("exit_price")
+            if c.get("corrected_outcome_r") is not None:
+                r["outcome_r"] = c["corrected_outcome_r"]
+            if c.get("corrected_exit_price") is not None:
+                r["exit_price"] = c["corrected_exit_price"]
+            if c.get("corrected_closed_at"):
+                r["closed_at"] = c["corrected_closed_at"]
+            r["corrected"] = True
+            r["correction_reason"] = c.get("reason")
+            if isinstance(r.get("sim_account"), dict):
+                r["sim_account"] = sim_account.stamp_outcome(r)
+        out.append(r)
+    return out
+
+
 def log_outcome(outcome, path=DEFAULT_SHADOW_LOG, now=None):
     """Append an outcome for a signal once.  Returns (record, created)."""
     record = dict(outcome)
     record["record_type"] = "outcome"
     record.setdefault("logged_at", _now_iso(now))
+    # Simulated A$50k live account dollar P&L (Andy 23 Dec 2026).
+    record.setdefault("sim_account", sim_account.stamp_outcome(record))
     existing = {
         row.get("signal_id")
         for row in read_records(path)
@@ -285,7 +398,8 @@ def _two_stage_confirmed(history, sign, adr20, session_open):
         "full_gate":full,"provisional_p2":p2}
 
 
-def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
+def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05,
+                            return_open_state=False):
     """Resolve a shadow signal against closed 5M candles.
 
     Honest fills, same as the backtest harness: long exits on bid,
@@ -313,6 +427,18 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
     C's fixed 1:1 target exits as before.  A lock stop-out
     records +1.00R gross, +0.95R net of the standard 0.05R
     slippage/cost.
+
+    Capped serious-reversal exit (Andy 23 Dec 2026, phase
+    +reversal-exit-disp-cap15): on lock variants A/D/E/F/G,
+    once the lock was already armed at a candle's start, a
+    strict opposite 5M displacement close (G definition)
+    with the close still <= +1.5R exits at that close,
+    reason REVERSAL_EXIT_DISP, net of the standard cost.
+    Precedence is conservative and exactly as studied: the
+    intrabar stop/target/runner-cap resolution runs first,
+    so a lock-stop or target touch in the same candle wins
+    over the close-based reversal exit; the arming candle
+    itself can never reversal-exit (armed-at-start rule).
 
     Returns an outcome dict, or None while unresolved (neither
     stop nor target touched yet).  Candles are mid OHLC dicts with
@@ -362,6 +488,7 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
 
     mfe_r = mae_r = 0.0
     mae_at = None  # post-entry retest depth (Andy 14 Dec: logged, not gated)
+    mfe_at = None  # research-team logging 23 Dec: MAE/MFE timing
     exit_price = close_reason = closed_at = None
     reached_dol = False
     dol_reached_at = None
@@ -369,6 +496,18 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
     partial_taken = False
     be_external_taken = False
     partial_exit_price = None
+    # Andy 24 Dec 11:36 EQ partial (+eq-partial-targets):
+    # 50% exits at PD EQ, remainder stop -> breakeven
+    # (ratchet only; +1R lock floor still wins). Signals
+    # without eq_partial_price (pre-phase, C) unchanged.
+    eq_partial_price = signal.get("eq_partial_price")
+    if eq_partial_price is not None and \
+            sign * (eq_partial_price - entry) <= 0:
+        eq_partial_price = None
+    eq_partial_fraction = signal.get("eq_partial_fraction") or 0.5
+    eq_partial_taken = False
+    eq_partial_exit_price = None
+    eq_partial_events = []
     active_stop = stop
     # Trend runner (Andy 18 Dec 10:34): A/D/E trend-aligned only
     # (engine stamps trend_runner; B/B2/C never carry it).  As
@@ -436,7 +575,9 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
     # 15M swing / passed key level minus buffer, tightening
     # only, applied from the next candle (no intrabar lookahead).
     # Full position to target or trailed stop; no partials.
-    fvg_trail = signal.get("fvg_limit") or {}
+    # F-anticipatory plans carry f_limit (same trail fields);
+    # reactive F carries fvg_limit.  Either arms the F trail.
+    fvg_trail = signal.get("fvg_limit") or signal.get("f_limit") or {}
     fvg_trail_on = signal.get("variant") == "V2.1-F" and bool(fvg_trail)
     fvg_be_r = fvg_trail.get("trail_be_r") or 1.0
     fvg_trail_buffer = fvg_trail.get("trail_buffer_points")
@@ -467,6 +608,78 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
             pass
     plus1r_armed = False
     plus1r_events = []
+    # Step trailing lock state (see header).  When enabled it
+    # supersedes +1R arming; reversal exit keys off either.
+    _step_flag = signal.get("step_trail_enabled")
+    step_enabled = (signal.get("variant") in STEP_TRAIL_VARIANTS
+                    if _step_flag is None else bool(_step_flag))
+    step_from = STEP_TRAIL_FROM
+    if isinstance(signal.get("step_trail_from"), str):
+        try:
+            step_from = datetime.fromisoformat(
+                signal["step_trail_from"].replace("Z", "+00:00"))
+        except ValueError:
+            pass
+    # Supersede +1R arming only for trades opened under the
+    # step phase (or explicit harness override); already-open
+    # pre-phase trades keep any +1R floor and gain step above.
+    step_supersedes_plus1r = step_enabled and (
+        _step_flag is True
+        or (opened_dt is not None and opened_dt >= step_from))
+    step_armed = False
+    step_floor_r = 0.0
+    step_price = None
+    step_events = []
+    # Hybrid lock state (see header).
+    _hybrid_flag = signal.get("hybrid_lock_enabled")
+    hybrid_enabled = (signal.get("variant") in HYBRID_LOCK_VARIANTS
+                      if _hybrid_flag is None else bool(_hybrid_flag))
+    hybrid_from = HYBRID_LOCK_FROM
+    if isinstance(signal.get("hybrid_lock_from"), str):
+        try:
+            hybrid_from = datetime.fromisoformat(
+                signal["hybrid_lock_from"].replace("Z", "+00:00"))
+        except ValueError:
+            pass
+    hybrid_armed = False
+    hybrid_floor_r = 0.0
+    hybrid_price = None
+    hybrid_events = []
+
+    def _lock_floor_price():
+        cands = [entry]
+        if plus1r_armed:
+            cands.append(plus1r_price)
+        if step_armed and step_price is not None:
+            cands.append(step_price)
+        if hybrid_armed and hybrid_price is not None:
+            cands.append(hybrid_price)
+        return max(cands, key=lambda px: sign * px)
+    # Capped serious-reversal exit state (see header).  Default
+    # by variant like the lock; explicit signal flag wins
+    # (backtest harness overrides).  Requires the lock armed,
+    # so a signal with the lock disabled can never exit this way.
+    _reversal_flag = signal.get("reversal_exit_enabled")
+    reversal_enabled = (signal.get("variant") in PLUS1R_LOCK_VARIANTS
+                        if _reversal_flag is None
+                        else bool(_reversal_flag))
+    reversal_from = REVERSAL_EXIT_FROM
+    if isinstance(signal.get("reversal_exit_from"), str):
+        try:
+            reversal_from = datetime.fromisoformat(
+                signal["reversal_exit_from"].replace("Z", "+00:00"))
+        except ValueError:
+            pass
+    # Acceptance exit (PD EQ study 23 Dec 2026): S/R fade
+    # plans exit at market after 3 consecutive 5m closes
+    # beyond entry+5 against the fade (level accepted, not
+    # rejected) instead of riding to the full stop.
+    # Backtest EQ touches: -88.3R -> -72.0R.  Flag on signal.
+    acceptance_enabled = bool(signal.get("acceptance_exit_enabled"))
+    acceptance_closes = 0
+    reversal_max_close_r = signal.get("reversal_exit_max_close_r")
+    if reversal_max_close_r is None:
+        reversal_max_close_r = REVERSAL_EXIT_MAX_CLOSE_R
 
     def tighten_stop(new_stop):
         """Ratchet active_stop favourable only (floor rule)."""
@@ -478,6 +691,10 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
 
     for candle in candles_5m or []:
         start = candle_start(candle)
+        # Reversal exit requires the lock armed at candle start
+        # (study definition): the arming candle itself, whose
+        # close is past +1R in favour, can never reversal-exit.
+        plus1r_armed_at_start = plus1r_armed or step_armed or hybrid_armed
         confirm_history.append(candle)
         if opened_dt is not None and start is not None and start < opened_dt:
             continue
@@ -497,6 +714,9 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
             be_external_hit = be_external_price is not None and (
                 open_ >= be_external_price
                 or high >= be_external_price)
+            eq_partial_hit = eq_partial_price is not None and (
+                open_ >= eq_partial_price
+                or high >= eq_partial_price)
         else:
             open_ = candle.get("ask_open", candle["open"])
             high = candle.get("ask_high", candle["high"])
@@ -513,8 +733,13 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
             be_external_hit = be_external_price is not None and (
                 open_ <= be_external_price
                 or low <= be_external_price)
+            eq_partial_hit = eq_partial_price is not None and (
+                open_ <= eq_partial_price
+                or low <= eq_partial_price)
 
         if not measurement_done or exit_price is None:
+            if fav > mfe_r:
+                mfe_at = start
             mfe_r = max(mfe_r, fav)
             if adv > mae_r:
                 mae_r = adv
@@ -532,9 +757,16 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                     (direction == "SHORT" and open_ >= active_stop)
                 exit_price = open_ if gap else active_stop
                 close_reason = (
-                    "PLUS1R_LOCK_HIT" if plus1r_armed
+                    "HYBRID_LOCK_HIT" if hybrid_armed
+                    and hybrid_price is not None
+                    and abs(active_stop - hybrid_price) < 1e-9
+                    else "STEP_TRAIL_HIT" if step_armed
+                    and step_price is not None
+                    and abs(active_stop - step_price) < 1e-9
+                    else "PLUS1R_LOCK_HIT" if plus1r_armed
                     and abs(active_stop - plus1r_price) < 1e-9
                     else "TRAILED_STOP_HIT" if runner_extensions
+                    or step_armed or hybrid_armed
                     or (plus1r_armed
                         and sign * (active_stop - plus1r_price) > 0)
                                 or (runner_enabled
@@ -543,11 +775,28 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                                 or (fvg_trail_on and fvg_be_taken
                                     and sign * (active_stop - entry) > 0)
                                 else "BE_STOP_HIT" if partial_taken
+                                or eq_partial_taken
                                 or be_external_taken
                                 or (fvg_trail_on and fvg_be_taken)
                                 else "STOP_HIT")
                 closed_at = start
             else:
+                if not eq_partial_taken and eq_partial_hit:
+                    gap = (direction == "LONG"
+                           and open_ >= eq_partial_price) or \
+                        (direction == "SHORT"
+                         and open_ <= eq_partial_price)
+                    eq_partial_exit_price = open_ if gap \
+                        else eq_partial_price
+                    eq_partial_taken = True
+                    tighten_stop(entry)  # BE remainder; lock floor wins
+                    eq_partial_events.append({
+                        "type": "EQ_PARTIAL_TAKEN",
+                        "fraction": eq_partial_fraction,
+                        "price": eq_partial_exit_price,
+                        "label": signal.get("eq_partial_label"),
+                        "at": start.isoformat() if start else None,
+                        "new_stop": active_stop})
                 if not partial_taken and partial_hit:
                     gap = (direction == "LONG" and open_ >= partial_price) \
                         or (direction == "SHORT"
@@ -692,7 +941,7 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                 anchors.append(
                     ("DISPLACEMENT", extreme - sign * trail_buffer))
             for reason, anchor in anchors:
-                floor = plus1r_price if plus1r_armed else entry
+                floor = _lock_floor_price()
                 if sign * (anchor - floor) >= 0 and \
                         sign * (anchor - active_stop) > 0:
                     active_stop = anchor
@@ -757,7 +1006,7 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                             "SWING_15M",
                             centre["high"] + fvg_trail_buffer, None))
                 for reason, anchor, label in anchors:
-                    floor = plus1r_price if plus1r_armed else entry
+                    floor = _lock_floor_price()
                     if sign * (anchor - floor) >= 0 and \
                             sign * (anchor - active_stop) > 0:
                         active_stop = anchor
@@ -771,13 +1020,16 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
         # long / ask close short), effective next candle via
         # stop_hit being computed at candle start.  Wick-only
         # excursions do not arm.  Post-deploy closes only.
-        if plus1r_enabled and not plus1r_armed \
+        close_px = (candle.get("bid_close", candle["close"])
+                    if direction == "LONG"
+                    else candle.get("ask_close", candle["close"]))
+        _hybrid_live = hybrid_enabled and start is not None \
+            and start >= hybrid_from
+        if (plus1r_enabled or _hybrid_live) and not plus1r_armed \
+                and not (step_supersedes_plus1r and not _hybrid_live) \
                 and exit_price is None \
                 and start is not None and start >= plus1r_from \
                 and (opened_dt is None or start >= opened_dt):
-            close_px = (candle.get("bid_close", candle["close"])
-                        if direction == "LONG"
-                        else candle.get("ask_close", candle["close"]))
             if sign * (close_px - plus1r_price) > 0:
                 plus1r_armed = True
                 tighten_stop(plus1r_price)
@@ -787,6 +1039,108 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
                     "close": close_px,
                     "lock_price": plus1r_price,
                     "new_stop": active_stop})
+
+        # Step trailing lock arming/ratchet: intrabar touch
+        # of +2R locks +1R, +3R locks +2R, etc. (floor =
+        # floor(fav) - 1).  Applied here, after intrabar
+        # stop/target resolution, so it binds from the next
+        # candle; stop-first order within the touch candle
+        # is unchanged.  Ratchet favourable only.
+        if step_enabled and not _hybrid_live and exit_price is None \
+                and start is not None and start >= step_from \
+                and (opened_dt is None or start >= opened_dt) \
+                and fav >= 2.0:
+            import math as _math
+            new_floor_r = float(_math.floor(fav) - 1)
+            if new_floor_r > step_floor_r:
+                first = not step_armed
+                step_armed = True
+                step_floor_r = new_floor_r
+                step_price = entry + sign * step_floor_r * risk
+                tighten_stop(step_price)
+                step_events.append({
+                    "type": "STEP_TRAIL_ARMED" if first
+                    else "STEP_TRAIL_RATCHETED",
+                    "at": start.isoformat(),
+                    "fav_r": round(fav, 4),
+                    "floor_r": step_floor_r,
+                    "lock_price": step_price,
+                    "new_stop": active_stop})
+
+        # Hybrid lock ratchet: touch +2R -> stop +1.5R,
+        # +3R -> +2R, +4R -> +3R, etc. (+1R floor comes from
+        # the restored +1R lock above).  Binds next candle,
+        # ratchet favourable only.
+        if _hybrid_live and exit_price is None \
+                and (opened_dt is None or start >= opened_dt) \
+                and fav >= 2.0:
+            import math as _math
+            new_floor_r = 1.5 if fav < 3.0 else float(
+                _math.floor(fav) - 1)
+            if new_floor_r > hybrid_floor_r:
+                first = not hybrid_armed
+                hybrid_armed = True
+                hybrid_floor_r = new_floor_r
+                hybrid_price = entry + sign * hybrid_floor_r * risk
+                tighten_stop(hybrid_price)
+                hybrid_events.append({
+                    "type": "HYBRID_LOCK_ARMED" if first
+                    else "HYBRID_LOCK_RATCHETED",
+                    "at": start.isoformat(),
+                    "fav_r": round(fav, 4),
+                    "floor_r": hybrid_floor_r,
+                    "lock_price": hybrid_price,
+                    "new_stop": active_stop})
+
+        # Capped serious-reversal exit, at candle close (Andy
+        # 23 Dec 2026; exactly the studied rev_post_disp_cap15).
+        # Intrabar stop/target above already resolved first, so
+        # a same-candle lock-stop or target touch wins; this
+        # only fires on a still-open trade whose lock was armed
+        # at candle start.  Displacement measured on mid OHLC,
+        # prior bodies = 10 candles before this one; cap and
+        # exit price on bid close (long) / ask close (short).
+        if reversal_enabled and exit_price is None \
+                and plus1r_armed_at_start \
+                and start is not None and start >= reversal_from \
+                and (opened_dt is None or start >= opened_dt):
+            body = -sign * (candle["close"] - candle["open"])
+            rng = candle["high"] - candle["low"]
+            prior = [abs(c["close"] - c["open"])
+                     for c in candle_history[-11:-1]]
+            if body >= 25 and rng > 0 and body / rng >= 0.65 \
+                    and prior and body >= 1.8 * (
+                        sum(prior) / len(prior)):
+                pos = (candle["close"] - candle["low"]) / rng
+                rev = (pos <= 0.20) if sign > 0 else (pos >= 0.80)
+                close_r = sign * (close_px - entry) / risk
+                if rev and close_r <= reversal_max_close_r:
+                    exit_price = close_px
+                    close_reason = "REVERSAL_EXIT_DISP"
+                    closed_at = start
+                    plus1r_events.append({
+                        "type": "REVERSAL_EXIT_DISP",
+                        "at": start.isoformat(),
+                        "close": close_px,
+                        "close_r": close_r})
+
+        # Acceptance exit at candle close (see header note).
+        if acceptance_enabled and exit_price is None \
+                and (opened_dt is None or start is None
+                     or start >= opened_dt):
+            if sign * (close_px - entry) < -5.0:
+                acceptance_closes += 1
+            else:
+                acceptance_closes = 0
+            if acceptance_closes >= 3:
+                exit_price = close_px
+                close_reason = "ACCEPTANCE_EXIT"
+                closed_at = start
+                plus1r_events.append({
+                    "type": "ACCEPTANCE_EXIT",
+                    "at": start.isoformat() if start else None,
+                    "close": close_px,
+                    "close_r": sign * (close_px - entry) / risk})
 
         if not measurement_done:
             # Measurement uses the original stop, stop-first.
@@ -804,11 +1158,42 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
             break
 
     if exit_price is None:
+        if return_open_state:
+            # Display truth for city-now/dashboard (Andy audit
+            # 24 Dec): resolver active stop incl. hybrid/step/
+            # +1R floors, not the original signal stop.
+            return {
+                "open_state": True,
+                "signal_id": signal.get("signal_id"),
+                "variant": signal.get("variant"),
+                "active_stop": active_stop,
+                "original_stop": stop,
+                "active_target": active_target,
+                "mfe_r": mfe_r, "mae_r": mae_r,
+                "eq_partial_taken": eq_partial_taken,
+                "eq_partial_price": eq_partial_price,
+                "partial_taken": partial_taken or eq_partial_taken,
+                "hybrid_lock_armed": hybrid_armed,
+                "hybrid_lock_floor_r": hybrid_floor_r if hybrid_armed else None,
+                "hybrid_lock_price": hybrid_price,
+                "step_trail_armed": step_armed,
+                "step_trail_floor_r": step_floor_r if step_armed else None,
+                "plus1r_lock_armed": plus1r_armed,
+                "plus1r_lock_price": plus1r_price,
+            }
         return None
     runner_r = sign * (exit_price - entry) / risk
+    eq_partial_gross_r = None
+    if eq_partial_taken:
+        eq_partial_gross_r = sign * \
+            (eq_partial_exit_price - entry) / risk
     if runner_enabled and runner_partials:
         gross_r = runner_realised_r + runner_remaining * runner_r
         partial_gross_r = None
+    elif eq_partial_taken:
+        partial_gross_r = eq_partial_gross_r
+        gross_r = eq_partial_fraction * eq_partial_gross_r \
+            + (1 - eq_partial_fraction) * runner_r
     elif partial_taken:
         partial_gross_r = sign * (partial_exit_price - entry) / risk
         gross_r = partial_fraction * partial_gross_r \
@@ -829,12 +1214,38 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
         "close_reason": close_reason,
         "gross_r": gross_r,
         "outcome_r": gross_r - slippage_r,
-        "partial_taken": partial_taken,
+        "partial_taken": partial_taken or eq_partial_taken,
+        "eq_partial_taken": eq_partial_taken,
+        "eq_partial_price": eq_partial_price,
+        "eq_partial_exit_price": eq_partial_exit_price,
+        "eq_partial_fraction": eq_partial_fraction
+        if eq_partial_price is not None else None,
+        "eq_partial_r_realised": eq_partial_gross_r,
+        "eq_partial_events": eq_partial_events,
         "be_external_taken": be_external_taken,
         "be_external_price": be_external_price,
         "partial_r_realised": partial_gross_r,
         "mfe_r": mfe_r,
         "mae_r": mae_r,
+        # Research-team logging (23 Dec 2026, report 05 #3):
+        # excursion timing; measurement window matches mfe_r
+        # (may extend past exit while DOL measurement runs).
+        "mfe_at": ((mfe_at + timedelta(minutes=5)).isoformat()
+                   if mfe_at else None),
+        "mae_at": ((mae_at + timedelta(minutes=5)).isoformat()
+                   if mae_at else None),
+        "mae_before_mfe": (
+            None if mae_at is None or mfe_at is None
+            else mae_at < mfe_at),
+        "time_to_mfe_min": (
+            round((mfe_at - opened_dt).total_seconds() / 60, 1)
+            if mfe_at and opened_dt else None),
+        "time_to_mae_min": (
+            round((mae_at - opened_dt).total_seconds() / 60, 1)
+            if mae_at and opened_dt else None),
+        "hold_minutes": (
+            round((closed_at - opened_dt).total_seconds() / 60, 1)
+            if closed_at and opened_dt else None),
         # Retracement-after-entry factor: did price retest the
         # entry point, and how deep (R) before resolving?
         "entry_retested": mae_r > 0.02,
@@ -868,6 +1279,18 @@ def evaluate_shadow_outcome(signal, candles_5m, slippage_r=0.05):
         "plus1r_lock_armed": plus1r_armed,
         "plus1r_lock_price": plus1r_price,
         "plus1r_lock_events": plus1r_events,
+        "step_trail_enabled": step_enabled,
+        "step_trail_armed": step_armed,
+        "step_trail_floor_r": step_floor_r if step_armed else None,
+        "step_trail_price": step_price,
+        "step_trail_events": step_events,
+        "hybrid_lock_enabled": hybrid_enabled,
+        "hybrid_lock_armed": hybrid_armed,
+        "hybrid_lock_floor_r": hybrid_floor_r if hybrid_armed else None,
+        "hybrid_lock_price": hybrid_price,
+        "hybrid_lock_events": hybrid_events,
+        "reversal_exit_enabled": reversal_enabled,
+        "reversal_exit_max_close_r": reversal_max_close_r,
     }
 
 
@@ -1061,7 +1484,7 @@ def summarise(path=DEFAULT_SHADOW_LOG):
     Reporting only: no variant is selected or killed here; the
     design's success/kill criteria are applied by humans at review.
     """
-    records = read_records(path)
+    records = effective_records(read_records(path))
     signals = {
         row["signal_id"]: row
         for row in records if row.get("record_type") == "signal"
