@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 16060,
+  "near_miss": 16069,
   "open": 0,
   "outcomes": 87,
   "signals": 83
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-24T12:44:34.918182+00:00",
+    "detail": "last poll 2026-12-24T12:58:24.214022+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "60s evaluator poll (only live process here)",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 16060,
-   "blocked_gate": 12361,
-   "informational": 3699
+   "audit_total": 16069,
+   "blocked_gate": 12368,
+   "informational": 3701
   },
   "bias": {
    "ema_trend": "LONG",
@@ -405,22 +405,22 @@
    ]
   },
   "feed": {
-   "ask": 27943.5,
-   "bid": 27940.9,
+   "ask": 27958.8,
+   "bid": 27956.2,
    "cadence": "60s REST poll (hook), tick stream pending OANDA reconnect",
-   "last_poll_at": "2026-12-24T12:44:34.918182+00:00",
+   "last_poll_at": "2026-12-24T12:58:24.214022+00:00",
    "latest_5m": {
-    "close": 27942.2,
-    "high": 27958.8,
-    "low": 27941.5,
-    "open": 27956.7,
-    "raw_timestamp": 1798116000,
-    "start_brisbane": "2026-12-24T22:40:00+10:00"
+    "close": 27957.5,
+    "high": 27960.7,
+    "low": 27938.1,
+    "open": 27938.1,
+    "raw_timestamp": 1798116900,
+    "start_brisbane": "2026-12-24T22:55:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 2.6,
-   "written_at_brisbane": "2026-12-24T22:44:34.918182+10:00"
+   "written_at_brisbane": "2026-12-24T22:58:24.214022+10:00"
   },
   "leaderboard": [
    {
@@ -709,7 +709,7 @@
   "regime": {
    "adx14_d": 19.3,
    "asia_bucket": "ASIA_NARROW_LT220",
-   "atr14_15m": 28.5,
+   "atr14_15m": 28.8,
    "composite": "RANGE",
    "gap_tag": "GAP_SMALL",
    "vol_bucket": "MID",
@@ -1430,18 +1430,18 @@
    }
   }
  },
- "generated_at": "2026-12-24T12:44:34.918182+00:00",
- "last_poll_at": "2026-12-24T12:44:34.918182+00:00",
+ "generated_at": "2026-12-24T12:58:24.214022+00:00",
+ "last_poll_at": "2026-12-24T12:58:24.214022+00:00",
  "live_price": {
-  "ask": 27943.5,
-  "bid": 27940.9,
+  "ask": 27958.8,
+  "bid": 27956.2,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.599999999998545,
-  "utc_time": "2026-12-24T12:40:00+00:00"
+  "utc_time": "2026-12-24T12:55:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 199,
-  "BIAS_DISARM": 97,
+  "BIAS_DISARM": 102,
   "CONTINUATION_RETRACED": 31,
   "COOLDOWN": 27,
   "DAILY_NET_STOP": 293,
@@ -1457,9 +1457,9 @@
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_LIMIT_PENDING": 2100,
-  "STALE_TRIGGER": 2798,
+  "STALE_TRIGGER": 2800,
   "STOP_TOO_WIDE": 5165,
-  "SWEEP_FLAGGED": 1594
+  "SWEEP_FLAGGED": 1596
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -2539,6 +2539,20 @@
  "recent_sweeps": [
   {
    "direction": "SHORT",
+   "origin_label": "PDH",
+   "origin_price": 27945.3,
+   "sweep_time": "2026-12-24T12:40:00+00:00",
+   "trigger_time": "2026-12-24T12:40:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "PDH",
+   "origin_price": 27945.3,
+   "sweep_time": "2026-12-24T12:35:00+00:00",
+   "trigger_time": "2026-12-24T12:35:00+00:00"
+  },
+  {
+   "direction": "SHORT",
    "origin_label": "ROUND 28,000",
    "origin_price": 28000.0,
    "sweep_time": "2026-12-24T11:50:00+00:00",
@@ -2606,20 +2620,6 @@
    "origin_price": 27906.95,
    "sweep_time": "2026-12-24T06:40:00+00:00",
    "trigger_time": "2026-12-24T06:40:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYPM HIGH",
-   "origin_price": 27906.95,
-   "sweep_time": "2026-12-24T06:35:00+00:00",
-   "trigger_time": "2026-12-24T06:35:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYPM HIGH",
-   "origin_price": 27906.95,
-   "sweep_time": "2026-12-24T06:05:00+00:00",
-   "trigger_time": "2026-12-24T06:05:00+00:00"
   }
  ],
  "schema_version": 1,
