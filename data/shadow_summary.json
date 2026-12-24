@@ -1,18 +1,18 @@
 {
  "counts": {
-  "near_miss": 15238,
-  "open": 0,
+  "near_miss": 15254,
+  "open": 1,
   "outcomes": 75,
-  "signals": 71
+  "signals": 72
  },
- "generated_at": "2026-12-24T00:13:19.355618+00:00",
- "last_poll_at": "2026-12-24T00:13:19.355618+00:00",
+ "generated_at": "2026-12-24T00:28:18.834212+00:00",
+ "last_poll_at": "2026-12-24T00:28:18.834212+00:00",
  "live_price": {
-  "ask": 27916.6,
-  "bid": 27913.8,
+  "ask": 27898.5,
+  "bid": 27895.7,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
-  "utc_time": "2026-12-24T00:10:00+00:00"
+  "utc_time": "2026-12-24T00:25:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 134,
@@ -31,14 +31,87 @@
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
-  "SR_LIMIT_PENDING": 1697,
-  "STALE_TRIGGER": 2613,
+  "SR_LIMIT_PENDING": 1707,
+  "STALE_TRIGGER": 2615,
   "STOP_TOO_WIDE": 5165,
-  "SWEEP_FLAGGED": 1559
+  "SWEEP_FLAGGED": 1563
  },
- "open_signals": [],
+ "open_signals": [
+  {
+   "bos_confirmed": false,
+   "direction": "LONG",
+   "dol_label": "PDH",
+   "dol_price": 27945.3,
+   "entry": 27906.95,
+   "entry_model": "sr_limit_15m",
+   "labels": [
+    "BIAS_AGREE",
+    "PD_EQ_AGAINST",
+    "DISCOUNT_ENTRY",
+    "EXTERNAL_TARGET",
+    "DAY_TYPE_RANGE",
+    "VWAP_BELOW",
+    "SR_LIMIT",
+    "LIMIT_FILL",
+    "SR_15M",
+    "SR_STACKED"
+   ],
+   "macro_window": "ASIA_EARLY",
+   "opened_at": "2026-12-24T00:10:00+00:00",
+   "origin_label": "NYPM HIGH",
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "SHORT",
+   "planned_rr": 0.91,
+   "premium_discount": "DISCOUNT",
+   "session": "ASIA",
+   "signal_id": "SH-5b670bf63330b321",
+   "stacked_dol_count": 1,
+   "stop": 27864.95,
+   "target": 27945.3,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-24T00:15:00+00:00",
+   "variant": "V2.1-F",
+   "zone_fresh": null
+  }
+ ],
  "poll_status": "OK",
  "recent_signals": [
+  {
+   "bos_confirmed": false,
+   "direction": "LONG",
+   "dol_label": "PDH",
+   "dol_price": 27945.3,
+   "entry": 27906.95,
+   "entry_model": "sr_limit_15m",
+   "labels": [
+    "BIAS_AGREE",
+    "PD_EQ_AGAINST",
+    "DISCOUNT_ENTRY",
+    "EXTERNAL_TARGET",
+    "DAY_TYPE_RANGE",
+    "VWAP_BELOW",
+    "SR_LIMIT",
+    "LIMIT_FILL",
+    "SR_15M",
+    "SR_STACKED"
+   ],
+   "macro_window": "ASIA_EARLY",
+   "opened_at": "2026-12-24T00:10:00+00:00",
+   "origin_label": "NYPM HIGH",
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "SHORT",
+   "planned_rr": 0.91,
+   "premium_discount": "DISCOUNT",
+   "session": "ASIA",
+   "signal_id": "SH-5b670bf63330b321",
+   "stacked_dol_count": 1,
+   "stop": 27864.95,
+   "target": 27945.3,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-24T00:15:00+00:00",
+   "variant": "V2.1-F",
+   "zone_fresh": null
+  },
   {
    "bos_confirmed": false,
    "closed_at": "2026-12-23T14:50:00+00:00",
@@ -911,51 +984,37 @@
    "variant": "V2.1-A",
    "would_have_reached_dol": true,
    "zone_fresh": null
-  },
-  {
-   "bos_confirmed": false,
-   "closed_at": "2026-12-23T00:10:00+00:00",
-   "direction": "SHORT",
-   "dol_label": "PDL",
-   "dol_price": 27316.35,
-   "entry": 27597.2,
-   "entry_model": "session_continuation",
-   "labels": [
-    "SECOND_SWEEP",
-    "SHORT_MIRROR",
-    "OPENING_RANGE_RETEST",
-    "BIAS_AGREE",
-    "PD_EQ_AGAINST",
-    "RE_SWEEP",
-    "PREMIUM_ENTRY",
-    "EXTERNAL_TARGET",
-    "VWAP_BELOW",
-    "SESSION_BIAS_ALIGNED",
-    "SESSION_CONTINUATION",
-    "DISPLACEMENT_CLOSE",
-    "NO_SWEEP_ORIGIN"
-   ],
-   "macro_window": "ASIA_EARLY",
-   "opened_at": "2026-12-23T00:00:00+00:00",
-   "origin_label": "SESSION DISPLACEMENT",
-   "outcome_r": -1.05,
-   "pd_eq_aligned": false,
-   "pd_eq_bias": "LONG",
-   "planned_rr": 5.63,
-   "premium_discount": "PREMIUM",
-   "session": null,
-   "signal_id": "SH-375e000fe91cf013",
-   "stacked_dol_count": 2,
-   "stop": 27647.1,
-   "target": 27316.35,
-   "target_classification": "EXTERNAL",
-   "trigger_time": "2026-12-23T00:00:00+00:00",
-   "variant": "V2.1-G",
-   "would_have_reached_dol": false,
-   "zone_fresh": null
   }
  ],
  "recent_sweeps": [
+  {
+   "direction": "SHORT",
+   "origin_label": "NYPM HIGH",
+   "origin_price": 27906.95,
+   "sweep_time": "2026-12-24T00:15:00+00:00",
+   "trigger_time": "2026-12-24T00:15:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "NYPM HIGH",
+   "origin_price": 27906.95,
+   "sweep_time": "2026-12-24T00:10:00+00:00",
+   "trigger_time": "2026-12-24T00:10:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "NYPM HIGH",
+   "origin_price": 27906.95,
+   "sweep_time": "2026-12-24T00:05:00+00:00",
+   "trigger_time": "2026-12-24T00:05:00+00:00"
+  },
+  {
+   "direction": "LONG",
+   "origin_label": "ASIA LOW",
+   "origin_price": 27897.5,
+   "sweep_time": "2026-12-24T00:15:00+00:00",
+   "trigger_time": "2026-12-24T00:15:00+00:00"
+  },
   {
    "direction": "SHORT",
    "origin_label": "PDH",
@@ -1011,34 +1070,6 @@
    "origin_price": 27998.5,
    "sweep_time": "2026-12-23T23:25:00+00:00",
    "trigger_time": "2026-12-23T23:25:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "ASIA HIGH",
-   "origin_price": 27996.1,
-   "sweep_time": "2026-12-23T23:15:00+00:00",
-   "trigger_time": "2026-12-23T23:15:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "PDH",
-   "origin_price": 27945.3,
-   "sweep_time": "2026-12-23T23:00:00+00:00",
-   "trigger_time": "2026-12-23T23:00:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYPM HIGH",
-   "origin_price": 27906.95,
-   "sweep_time": "2026-12-23T21:20:00+00:00",
-   "trigger_time": "2026-12-23T21:20:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYPM HIGH",
-   "origin_price": 27906.95,
-   "sweep_time": "2026-12-23T21:15:00+00:00",
-   "trigger_time": "2026-12-23T21:15:00+00:00"
   }
  ],
  "schema_version": 1,
@@ -8227,9 +8258,9 @@
     }
    },
    "losses": 6,
-   "open": 0,
+   "open": 1,
    "reached_dol": 1,
-   "signals": 7,
+   "signals": 8,
    "total_r": -9.867,
    "win_rate": 0.1429,
    "wins": 1
