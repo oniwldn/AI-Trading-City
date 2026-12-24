@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 15631,
+  "near_miss": 15641,
   "open": 3,
   "outcomes": 81,
   "signals": 80
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-24T04:44:17.416448+00:00",
+    "detail": "last poll 2026-12-24T04:45:17.396904+00:00",
     "name": "EYE \u00b7 FEED POLL",
     "role": "60s evaluator poll",
     "status": "OK"
@@ -58,7 +58,7 @@
    "poc": 27575,
    "price_vs_value": "ABOVE_VAH",
    "session": "CONTINUOUS",
-   "session_bias_score": 0,
+   "session_bias_score": 1,
    "sub_session": "ASIA",
    "vah": 27700,
    "val": 27410
@@ -339,22 +339,22 @@
    ]
   },
   "feed": {
-   "ask": 27905.9,
-   "bid": 27903.1,
+   "ask": 27898.6,
+   "bid": 27895.8,
    "cadence": "60s REST poll (hook), tick stream pending OANDA reconnect",
-   "last_poll_at": "2026-12-24T04:44:17.416448+00:00",
+   "last_poll_at": "2026-12-24T04:45:17.396904+00:00",
    "latest_5m": {
-    "close": 27904.5,
-    "high": 27907.699999999997,
-    "low": 27899.199999999997,
-    "open": 27907.699999999997,
-    "raw_timestamp": 1798087200,
-    "start_brisbane": "2026-12-24T14:40:00+10:00"
+    "close": 27897.199999999997,
+    "high": 27901.199999999997,
+    "low": 27897.0,
+    "open": 27901.199999999997,
+    "raw_timestamp": 1798087500,
+    "start_brisbane": "2026-12-24T14:45:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 2.8,
-   "written_at_brisbane": "2026-12-24T14:44:17.416448+10:00"
+   "written_at_brisbane": "2026-12-24T14:45:17.396904+10:00"
   },
   "leaderboard": [
    {
@@ -480,7 +480,7 @@
   ],
   "pending_limits": [
    {
-    "detail": "S/R limit resting at ROUND 28,000 28000.00, EQ-location+bias-stack, stop 30pts, target PDH 27945.30, session ASIA, session bias score 0",
+    "detail": "S/R limit resting at ROUND 28,000 28000.00, EQ-location+bias-stack, stop 30pts, target PDH 27945.30, session ASIA, session bias score 1",
     "direction": "SHORT",
     "level": "ROUND 28,000",
     "limit_price": 28000.0,
@@ -490,7 +490,7 @@
     "variant": "V2.1-E"
    },
    {
-    "detail": "S/R limit resting at PDH 27945.30, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session ASIA, session bias score 0, stacked ['NYPM HIGH']",
+    "detail": "S/R limit resting at PDH 27945.30, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session ASIA, session bias score 1, stacked ['NYPM HIGH']",
     "direction": "SHORT",
     "level": "PDH",
     "limit_price": 27945.3,
@@ -500,7 +500,7 @@
     "variant": "V2.1-F"
    },
    {
-    "detail": "S/R limit resting at ROUND 28,000 28000.00, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session ASIA, session bias score 0",
+    "detail": "S/R limit resting at ROUND 28,000 28000.00, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session ASIA, session bias score 1",
     "direction": "SHORT",
     "level": "ROUND 28,000",
     "limit_price": 28000.0,
@@ -510,7 +510,7 @@
     "variant": "V2.1-F"
    },
    {
-    "detail": "S/R limit resting at PDH 27945.30, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session ASIA, session bias score 0, stacked ['NYPM HIGH']",
+    "detail": "S/R limit resting at PDH 27945.30, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session ASIA, session bias score 1, stacked ['NYPM HIGH']",
     "direction": "SHORT",
     "level": "PDH",
     "limit_price": 27945.3,
@@ -520,7 +520,7 @@
     "variant": "V2.1-G"
    },
    {
-    "detail": "S/R limit resting at ROUND 28,000 28000.00, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session ASIA, session bias score 0",
+    "detail": "S/R limit resting at ROUND 28,000 28000.00, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session ASIA, session bias score 1",
     "direction": "SHORT",
     "level": "ROUND 28,000",
     "limit_price": 28000.0,
@@ -685,7 +685,7 @@
   "regime": {
    "adx14_d": 19.3,
    "asia_bucket": "ASIA_NARROW_LT220",
-   "atr14_15m": 38.1,
+   "atr14_15m": 36.6,
    "composite": "RANGE",
    "gap_tag": "GAP_SMALL",
    "vol_bucket": "MID",
@@ -1398,17 +1398,17 @@
    }
   }
  },
- "generated_at": "2026-12-24T04:44:17.416448+00:00",
- "last_poll_at": "2026-12-24T04:44:17.416448+00:00",
+ "generated_at": "2026-12-24T04:45:17.396904+00:00",
+ "last_poll_at": "2026-12-24T04:45:17.396904+00:00",
  "live_price": {
-  "ask": 27905.9,
-  "bid": 27903.1,
+  "ask": 27898.6,
+  "bid": 27895.8,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 2.8000000000029104,
-  "utc_time": "2026-12-24T04:40:00+00:00"
+  "spread": 2.7999999999992724,
+  "utc_time": "2026-12-24T04:45:00+00:00"
  },
  "near_miss_counts": {
-  "BIAS_COUNTER_WEAK": 178,
+  "BIAS_COUNTER_WEAK": 179,
   "CONTINUATION_NO_BOS": 17,
   "CONTINUATION_RETRACED": 31,
   "COOLDOWN": 27,
@@ -1424,10 +1424,10 @@
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
-  "SR_LIMIT_PENDING": 1931,
-  "STALE_TRIGGER": 2687,
+  "SR_LIMIT_PENDING": 1936,
+  "STALE_TRIGGER": 2689,
   "STOP_TOO_WIDE": 5165,
-  "SWEEP_FLAGGED": 1575
+  "SWEEP_FLAGGED": 1577
  },
  "open_signals": [
   {
@@ -2478,6 +2478,20 @@
    "direction": "SHORT",
    "origin_label": "NYPM HIGH",
    "origin_price": 27906.95,
+   "sweep_time": "2026-12-24T04:40:00+00:00",
+   "trigger_time": "2026-12-24T04:40:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "NYPM HIGH",
+   "origin_price": 27906.95,
+   "sweep_time": "2026-12-24T04:35:00+00:00",
+   "trigger_time": "2026-12-24T04:35:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "NYPM HIGH",
+   "origin_price": 27906.95,
    "sweep_time": "2026-12-24T04:30:00+00:00",
    "trigger_time": "2026-12-24T04:30:00+00:00"
   },
@@ -2543,20 +2557,6 @@
    "origin_price": 27906.95,
    "sweep_time": "2026-12-24T00:30:00+00:00",
    "trigger_time": "2026-12-24T00:30:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYPM HIGH",
-   "origin_price": 27906.95,
-   "sweep_time": "2026-12-24T00:25:00+00:00",
-   "trigger_time": "2026-12-24T00:25:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYPM HIGH",
-   "origin_price": 27906.95,
-   "sweep_time": "2026-12-24T00:20:00+00:00",
-   "trigger_time": "2026-12-24T00:20:00+00:00"
   }
  ],
  "schema_version": 1,
