@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 15983,
+  "near_miss": 15990,
   "open": 0,
   "outcomes": 87,
   "signals": 83
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-24T10:39:07.640419+00:00",
+    "detail": "last poll 2026-12-24T10:40:07.671967+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "60s evaluator poll (only live process here)",
@@ -58,8 +58,8 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 15983,
-   "blocked_gate": 12289,
+   "audit_total": 15990,
+   "blocked_gate": 12296,
    "informational": 3694
   },
   "bias": {
@@ -408,19 +408,19 @@
    "ask": 27949.0,
    "bid": 27946.4,
    "cadence": "60s REST poll (hook), tick stream pending OANDA reconnect",
-   "last_poll_at": "2026-12-24T10:39:07.640419+00:00",
+   "last_poll_at": "2026-12-24T10:40:07.671967+00:00",
    "latest_5m": {
     "close": 27947.7,
-    "high": 27961.5,
-    "low": 27942.1,
-    "open": 27960.5,
-    "raw_timestamp": 1798108500,
-    "start_brisbane": "2026-12-24T20:35:00+10:00"
+    "high": 27947.7,
+    "low": 27945.5,
+    "open": 27945.5,
+    "raw_timestamp": 1798108800,
+    "start_brisbane": "2026-12-24T20:40:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 2.6,
-   "written_at_brisbane": "2026-12-24T20:39:07.640419+10:00"
+   "written_at_brisbane": "2026-12-24T20:40:07.671967+10:00"
   },
   "leaderboard": [
    {
@@ -1430,18 +1430,18 @@
    }
   }
  },
- "generated_at": "2026-12-24T10:39:07.640419+00:00",
- "last_poll_at": "2026-12-24T10:39:07.640419+00:00",
+ "generated_at": "2026-12-24T10:40:07.671967+00:00",
+ "last_poll_at": "2026-12-24T10:40:07.671967+00:00",
  "live_price": {
   "ask": 27949.0,
   "bid": 27946.4,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.599999999998545,
-  "utc_time": "2026-12-24T10:35:00+00:00"
+  "utc_time": "2026-12-24T10:40:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 199,
-  "BIAS_DISARM": 49,
+  "BIAS_DISARM": 54,
   "CONTINUATION_RETRACED": 31,
   "COOLDOWN": 27,
   "DAILY_NET_STOP": 293,
@@ -1457,7 +1457,7 @@
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_LIMIT_PENDING": 2100,
-  "STALE_TRIGGER": 2774,
+  "STALE_TRIGGER": 2776,
   "STOP_TOO_WIDE": 5165,
   "SWEEP_FLAGGED": 1589
  },
