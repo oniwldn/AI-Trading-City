@@ -447,7 +447,7 @@ def _variant_line(summary, variant):
     return line
 
 
-def _scene_html(cfg, city_data):
+def _scene_html(cfg, city_data, summary=None):
     template_path = PROJECT_ROOT / "dashboard" / "mordor_scene.html"
     try:
         html = template_path.read_text(encoding="utf-8")
@@ -485,6 +485,15 @@ def _scene_html(cfg, city_data):
             live_trades,
             price_label=city_data.get("live_trade_price_label"),
             last_closed=city_data.get("last_closed_signal"))
+        # Eye command centre inside the tower (Andy 24 Dec):
+        # clicking the Eye opens the terminal panel first.
+        if interior and summary is not None:
+            panel = eye_panel_html(summary, price=city_data.get("price"))
+            interior = interior.replace(
+                '<div class="ti-scene">',
+                '<div style="position:relative;max-width:1100px;'
+                'margin:14px auto 0;text-align:left">' + panel +
+                '</div><div class="ti-scene">', 1)
     html = html.replace("__TOWER_INTERIOR__", interior)
     html = html.replace(
         "__EYE_ENTER_CLASS__", "" if interior else "eye-hidden")
@@ -912,7 +921,7 @@ def render_nasdaq(cfg):
             (r for r in (summary or {}).get("recent_signals") or []
              if isinstance(r, dict) and r.get("closed_at")), None),
     }
-    scene = _scene_html(cfg, city_data)
+    scene = _scene_html(cfg, city_data, summary=summary)
     if scene:
         components.html(scene, height=780, scrolling=False)
     else:
@@ -1367,7 +1376,7 @@ def render_gold(cfg):
         "nazgul": {"mode": "hidden", "label": "", "detail": "",
                    "signal_id": None},
     }
-    scene = _scene_html(cfg, city_data)
+    scene = _scene_html(cfg, city_data, summary=None)
     if scene:
         components.html(scene, height=780, scrolling=False)
     else:
@@ -1484,6 +1493,232 @@ def render_journal():
 def _money(v):
     return f"A${v:,.0f}" if isinstance(v,(int,float)) else "—"
 
+# --- EYE COMMAND CENTRE (Andy 24 Dec 2026) ---
+# Kruksi-reel style terminal panel, our real shadow numbers.
+# Shown: phone lite first screen, PC first tab, and inside the
+# tower when the Eye is clicked. Inline styles so it renders
+# identically in Streamlit markdown and the 3D scene overlay.
+EYE_BUILD = "eye-command-centre-2026-12-24-v2"
+
+def _esc(v):
+    return _html.escape(str(v if v is not None else "—"))
+
+def _signed_money(v):
+    if isinstance(v, (int, float)):
+        sign = "+" if v >= 0 else "−"
+        return f"{sign}A${abs(v):,.0f}"
+    return "—"
+
+def _pnl_colour(v):
+    if isinstance(v, (int, float)):
+        return "#2ee66b" if v >= 0 else "#ff4d4d"
+    return "#9aa4b2"
+
+def _sparkline(points, colour):
+    pts = [p[1] for p in (points or [])
+           if isinstance(p, list) and len(p) > 1
+           and isinstance(p[1], (int, float))]
+    if len(pts) < 2:
+        pts = [50000, pts[0] if pts else 50000]
+    lo, hi = min(pts), max(pts)
+    span = (hi - lo) or 1
+    coords = " ".join(
+        f"{i / (len(pts) - 1) * 100:.1f},{26 - (p - lo) / span * 22:.1f}"
+        for i, p in enumerate(pts))
+    return (f'<svg viewBox="0 0 100 28" preserveAspectRatio="none" '
+            f'style="width:100%;height:28px;display:block">'
+            f'<polyline points="{coords}" fill="none" '
+            f'stroke="{colour}" stroke-width="2" '
+            f'vector-effect="non-scaling-stroke"/></svg>')
+
+def eye_panel_html(summary, price=None):
+    summary = summary or {}
+    dash = summary.get("dashboard") or {}
+    sim = summary.get("sim_account") or {}
+    towers = sim.get("towers") or {}
+    variants = summary.get("variants") or {}
+    open_signals = summary.get("open_signals") or []
+    if price is None:
+        live = summary.get("live_price") or {}
+        price = live.get("bid") if isinstance(live, dict) else live
+    bias = dash.get("bias") or {}
+    regime = dash.get("regime") or {}
+    feed = dash.get("feed") or {}
+    agg = sim.get("city_aggregate_forward") or {}
+    open_by_variant = {}
+    for sig in open_signals:
+        if isinstance(sig, dict):
+            open_by_variant.setdefault(sig.get("variant"), []).append(sig)
+    pending = dash.get("pending_limits") or []
+
+    card = ("background:#0b0f14;border:1px solid #1e2a36;"
+            "border-radius:10px;padding:10px 12px;box-sizing:border-box")
+    label = ("font-size:10px;letter-spacing:1.6px;color:#7d8a99;"
+             "text-transform:uppercase")
+    # Agent team cards
+    agents = dash.get("agents") or [
+        {"name": "EYE", "status": "WATCHING", "role": "Feed poll",
+         "detail": "60s REST"},
+        {"name": "EXECUTOR", "status": "MORDOR OFF",
+         "role": "Shadow only", "detail": "Nothing trades"},
+    ]
+    agent_cards = "".join(
+        f'<div style="{card}"><div style="{label}">'
+        f'<span style="color:#2ee66b">●</span> {_esc(a.get("name"))}</div>'
+        f'<div style="font-size:15px;font-weight:800;color:#e8eef4;'
+        f'margin-top:3px">{_esc(a.get("status"))}</div>'
+        f'<div style="font-size:11px;color:#9aa4b2;margin-top:2px">'
+        f'{_esc(a.get("role"))} — {_esc(a.get("detail"))}</div></div>'
+        for a in agents)
+    # Variant cards A-G, live first-class
+    variant_cards = ""
+    for v in VARIANT_KEYS:
+        short = VARIANT_LABELS[v].split(" ·")[0]
+        fwd = (towers.get(v) or {}).get("forward") or {}
+        bucket = variants.get(v) or {}
+        opens = open_by_variant.get(v) or []
+        live_badge = (
+            '<span style="background:#ff4d4d;color:#fff;font-size:10px;'
+            'font-weight:800;padding:2px 7px;border-radius:99px">'
+            '● LIVE IN TRADE</span>' if opens else
+            '<span style="background:#16202b;color:#7d8a99;font-size:10px;'
+            'font-weight:700;padding:2px 7px;border-radius:99px">'
+            'WATCHING</span>')
+        trade_lines = ""
+        for sig in opens:
+            entry, stop = sig.get("entry"), sig.get("stop")
+            target = sig.get("target") or sig.get("dol_price")
+            direction = str(sig.get("direction") or "").upper()
+            live_r = None
+            if all(isinstance(x, (int, float))
+                   for x in (price, entry, stop)) and entry != stop:
+                sign = 1 if direction == "LONG" else -1
+                live_r = sign * (price - entry) / abs(entry - stop)
+            live_text = (f'<b style="color:{_pnl_colour(live_r)}">'
+                         f'{live_r:+.2f}R / {_signed_money(live_r * 500)}'
+                         f'</b>' if live_r is not None else "live R —")
+            trade_lines += (
+                f'<div style="font-size:12px;color:#e8eef4;margin-top:6px;'
+                f'border-top:1px solid #1e2a36;padding-top:6px">'
+                f'<b>{direction}</b> @ {_fmt(entry)} · stop {_fmt(stop)} · '
+                f'target {_fmt(target)} ({_esc(sig.get("dol_label"))})<br>'
+                f'planned {_fmt(sig.get("planned_rr"), 2)}R · {live_text}'
+                f'</div>')
+        if not opens:
+            pend = [p for p in pending
+                    if str(p.get("variant") or "").endswith(short)
+                    or p.get("variant") == v]
+            if pend:
+                p = pend[0]
+                trade_lines = (
+                    f'<div style="font-size:12px;color:#9aa4b2;'
+                    f'margin-top:6px">Limit armed: '
+                    f'{_esc(p.get("direction"))} {_esc(p.get("level"))} @ '
+                    f'{_fmt(p.get("limit_price"))}</div>')
+        pnl = fwd.get("total_pnl_dollars")
+        variant_cards += (
+            f'<div style="{card}">'
+            f'<div style="display:flex;justify-content:space-between;'
+            f'align-items:center;gap:8px"><span style="font-size:16px;'
+            f'font-weight:900;color:#e8eef4">VARIANT {_esc(short)}</span>'
+            f'{live_badge}</div>'
+            f'<div style="font-size:11px;color:#7d8a99">'
+            f'{_esc(VARIANT_LABELS[v])}</div>'
+            f'<div style="font-size:24px;font-weight:900;'
+            f'color:#e8eef4;margin-top:6px">'
+            f'{_money(fwd.get("equity"))}</div>'
+            f'<div style="font-size:12px;color:{_pnl_colour(pnl)}">'
+            f'{_signed_money(pnl)} total · today '
+            f'{_signed_money(fwd.get("today_pnl_dollars"))}</div>'
+            + _sparkline((dash.get("equity_curves_aud") or {}).get(v),
+                         _pnl_colour(pnl))
+            + f'<div style="font-size:11px;color:#9aa4b2">'
+            f'DD {_money(fwd.get("drawdown_from_peak_dollars"))} · '
+            f'{bucket.get("wins") or 0}W/{bucket.get("losses") or 0}L · '
+            f'{bucket.get("total_r") or 0:+.2f}R</div>'
+            f'{trade_lines}</div>')
+    outcomes = dash.get("recent_outcomes") or []
+    outcome_lines = "".join(
+        f'<div style="display:flex;justify-content:space-between;gap:10px;'
+        f'font-size:12px;padding:5px 0;border-top:1px solid #16202b">'
+        f'<span style="color:#e8eef4">{_esc(o.get("variant"))} '
+        f'{_esc(o.get("direction"))} {_esc(o.get("origin_label"))}</span>'
+        f'<b style="color:{_pnl_colour(o.get("pnl_dollars"))}">'
+        f'{(o.get("outcome_r") or 0):+.2f}R / '
+        f'{_signed_money(o.get("pnl_dollars"))}</b></div>'
+        for o in outcomes[:8]) or (
+        '<div style="font-size:12px;color:#9aa4b2">None yet.</div>')
+    pending_lines = "".join(
+        f'<div style="font-size:12px;color:#c7d0da;padding:4px 0;'
+        f'border-top:1px solid #16202b"><b>{_esc(p.get("variant"))} '
+        f'{_esc(p.get("direction"))}</b> {_esc(p.get("level"))} @ '
+        f'{_fmt(p.get("limit_price"))} · stop {_fmt(p.get("stop"))} · '
+        f'target {_fmt(p.get("target"))} · '
+        f'{_fmt(p.get("planned_rr"), 2)}R</div>'
+        for p in pending[:12]) or (
+        '<div style="font-size:12px;color:#9aa4b2">None armed.</div>')
+    today_pnl = agg.get("today_pnl_dollars")
+    return (
+        '<div id="eyeCommandCentre" style="background:#05080c;'
+        'border:1px solid #243447;border-radius:14px;padding:14px;'
+        'font-family:ui-monospace,Menlo,Consolas,monospace;'
+        'color:#e8eef4;box-sizing:border-box;width:100%">'
+        '<div style="display:flex;justify-content:space-between;'
+        'flex-wrap:wrap;gap:8px;align-items:center">'
+        '<div style="font-size:20px;font-weight:900;letter-spacing:1px">'
+        '👁 EYE · COMMAND CENTRE</div>'
+        '<span style="background:#2ee66b;color:#04140a;font-size:11px;'
+        'font-weight:900;padding:3px 9px;border-radius:99px">'
+        '● SHADOW LIVE</span></div>'
+        f'<div style="font-size:11px;color:#7d8a99;margin-top:4px">'
+        f'Build {EYE_BUILD} · simulated A$50k per tower · A$500/R · '
+        f'Mordor off · nothing trades</div>'
+        '<div style="display:grid;grid-template-columns:'
+        'repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px">'
+        f'<div style="{card}"><div style="{label}">US100</div>'
+        f'<div style="font-size:24px;font-weight:900">{_fmt(price)}</div>'
+        f'<div style="font-size:11px;color:#9aa4b2">'
+        f'{_esc(bias.get("sub_session"))} · bias '
+        f'{_esc(bias.get("session_bias_score"))} · EMA '
+        f'{_esc(bias.get("ema_trend"))}</div></div>'
+        f'<div style="{card}"><div style="{label}">City today</div>'
+        f'<div style="font-size:24px;font-weight:900;'
+        f'color:{_pnl_colour(today_pnl)}">{_signed_money(today_pnl)}</div>'
+        f'<div style="font-size:11px;color:#9aa4b2">aggregate scale only, '
+        f'variants never pooled</div></div>'
+        f'<div style="{card}"><div style="{label}">Live in trade</div>'
+        f'<div style="font-size:24px;font-weight:900">'
+        f'{len(open_signals)} variant{"s" if len(open_signals) != 1 else ""}'
+        f'</div><div style="font-size:11px;color:#9aa4b2">'
+        f'{len(pending)} limits armed</div></div>'
+        f'<div style="{card}"><div style="{label}">Regime / feed</div>'
+        f'<div style="font-size:16px;font-weight:800;margin-top:4px">'
+        f'{_esc(regime.get("composite"))} · {_esc(regime.get("vol_bucket"))}'
+        f' vol</div><div style="font-size:11px;color:#9aa4b2">'
+        f'{_esc(feed.get("poll_status"))} · {_esc(feed.get("cadence"))} · '
+        f'last {_esc(feed.get("last_poll_at") or summary.get("last_poll_at"))}'
+        f'</div></div></div>'
+        f'<div style="font-size:12px;color:#9aa4b2;margin-top:10px">'
+        f'PDH {_fmt(bias.get("pdh"))} · EQ {_fmt(bias.get("pd_eq"))} · '
+        f'PDL {_fmt(bias.get("pdl"))} · POC {_fmt(bias.get("poc"))} · '
+        f'{_esc(bias.get("price_vs_value"))}</div>'
+        '<div style="font-size:13px;font-weight:900;letter-spacing:1.5px;'
+        'margin:16px 0 8px">AGENT TEAM</div>'
+        '<div style="display:grid;grid-template-columns:'
+        'repeat(auto-fit,minmax(160px,1fr));gap:8px">'
+        + agent_cards + '</div>'
+        '<div style="font-size:13px;font-weight:900;letter-spacing:1.5px;'
+        'margin:16px 0 8px">VARIANTS · LIVE & EQUITY</div>'
+        '<div style="display:grid;grid-template-columns:'
+        'repeat(auto-fit,minmax(210px,1fr));gap:8px">'
+        + variant_cards + '</div>'
+        '<div style="display:grid;grid-template-columns:'
+        'repeat(auto-fit,minmax(240px,1fr));gap:8px;margin-top:14px">'
+        f'<div style="{card}"><div style="{label}">Pending limits '
+        f'({len(pending)})</div>{pending_lines}</div>'
+        f'<div style="{card}"><div style="{label}">Recent outcomes</div>'
+        f'{outcome_lines}</div></div></div>')
+
 def render_command_centre(summary):
     """Agent/equity command centre (Andy 24 Dec 2026, kruksi-style
     information density, our real shadow data)."""
@@ -1492,7 +1727,8 @@ def render_command_centre(summary):
     sim = summary.get("sim_account") or {}
     towers = sim.get("towers") or {}
     st.markdown("#### 🏰 COMMAND CENTRE · AGENTS & EQUITY")
-    st.caption("Build command-centre-2026-12-24 · simulated live "
+    st.markdown(eye_panel_html(summary), unsafe_allow_html=True)
+    st.caption("Build " + EYE_BUILD + " · simulated live "
                "A$50k per tower · A$500/R · shadow only · Mordor off")
     # Agent team status
     agents = dash.get("agents") or []
@@ -1606,6 +1842,16 @@ def render_lite():
     if st.button("↻ Refresh", key="refresh_lite"):
         _fetch_shadow_summary.clear()
         st.rerun()
+    # Eye command centre FIRST on phone (Andy 24 Dec: could not
+    # find it below the banner). Big tap target, open by default.
+    if "eye_open" not in st.session_state:
+        st.session_state.eye_open = True
+    if st.button("👁 ENTER THE EYE · COMMAND CENTRE",
+                 key="eye_toggle_lite"):
+        st.session_state.eye_open = not st.session_state.eye_open
+    if st.session_state.eye_open:
+        st.markdown(eye_panel_html(summary, price=bid),
+                    unsafe_allow_html=True)
 
     # Live trade banner (Andy, 18 Dec): numbers only, ticks in place
     # by polling the published live_tick.json — no 3D scene/canvas.
@@ -1761,7 +2007,6 @@ tick(); setInterval(tick,20000);
             f"({sig.get('dol_label') or '—'}) · planned "
             f"{_fmt(sig.get('planned_rr'), 2)}R")
 
-    render_command_centre(summary)
     st.markdown("#### Variants")
     for variant in VARIANT_KEYS:
         st.write(f"- **{VARIANT_LABELS[variant]}** — "
@@ -1850,7 +2095,7 @@ if _lite_param or (_is_mobile_ua() and not _full_param):
     st.stop()
 
 _tab_cmd, _tab_nasdaq, _tab_gold, _tab_journal = st.tabs(
-    ["🏰 COMMAND CENTRE", "NASDAQ TOWER · US100",
+    ["👁 EYE · COMMAND CENTRE", "NASDAQ TOWER · US100",
      "GOLD TOWER · XAU/USD", "📖 JOURNAL"])
 with _tab_cmd:
     render_command_centre(_fetch_shadow_summary() or {})
