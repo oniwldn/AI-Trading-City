@@ -382,7 +382,7 @@ def _prune_legacy_demo_rows():
             pass
 
 
-@st.cache_data(ttl=120, show_spinner=False)
+@st.cache_data(ttl=60, show_spinner=False)
 def _fetch_shadow_summary():
     """Shadow summary published by the VM evaluator to the repo."""
     local = PROJECT_ROOT / "data" / "shadow_summary.json"
@@ -1498,7 +1498,7 @@ def _money(v):
 # Shown: phone lite first screen, PC first tab, and inside the
 # tower when the Eye is clicked. Inline styles so it renders
 # identically in Streamlit markdown and the 3D scene overlay.
-EYE_BUILD = "eye-command-centre-2026-12-24-v7"
+EYE_BUILD = "eye-command-centre-2026-12-24-v8"
 
 # Eye of Sauron mark (Andy 24 Dec 2026): original inline SVG drawn
 # here — flaming almond eye, vertical slit pupil, lava gradient.
@@ -1605,7 +1605,7 @@ def eye_panel_html(summary, price=None):
     towers = sim.get("towers") or {}
     variants = summary.get("variants") or {}
     stats = dash.get("variant_stats") or {}
-    open_signals = summary.get("open_signals") or []
+    open_signals = (dash.get("open_signals") or summary.get("open_signals") or [])
     if price is None:
         live = summary.get("live_price") or {}
         price = live.get("bid") if isinstance(live, dict) else live
@@ -1639,10 +1639,11 @@ def eye_panel_html(summary, price=None):
                 for v in VARIANT_KEYS]
     total_equity = sum(e for e in equities if isinstance(e, (int, float)))
     start_equity = 50000 * len(VARIANT_KEYS)
-    wins = sum((variants.get(v) or {}).get("wins") or 0 for v in VARIANT_KEYS)
-    losses = sum((variants.get(v) or {}).get("losses") or 0
+    wins = sum((stats.get(v) or {}).get("wins") or 0 for v in VARIANT_KEYS)
+    losses = sum((stats.get(v) or {}).get("losses") or 0
                  for v in VARIANT_KEYS)
-    trades = wins + losses
+    scratches = sum((stats.get(v) or {}).get("scratches") or 0 for v in VARIANT_KEYS)
+    trades = wins + losses + scratches
     win_rate = (wins / trades) if trades else None
     today_pnl = agg.get("today_pnl_dollars")
     total_pnl = agg.get("total_pnl_dollars")
@@ -1686,17 +1687,17 @@ def eye_panel_html(summary, price=None):
         f'<div style="text-align:right"><div style="font-size:32px;'
         f'font-weight:900;color:#fff;line-height:1">{_money(total_equity)}'
         f'</div><div style="font-size:10px;color:{MUT};margin-top:3px">'
-        f'balance · {len(VARIANT_KEYS)} towers × A$50k</div>'
+        f'closed forward equity · {len(VARIANT_KEYS)} towers × A$50k</div>'
         f'<div style="font-size:12px;font-weight:800;color:{pnl_c(total_pnl)};'
         f'margin-top:2px">{_signed_money(total_pnl)} all-time</div></div>'
-        + hstat(trades, "trades")
+        + hstat(trades, "fwd closed")
         + hstat(wins, "wins", GOLD)
         + hstat(losses, "losses", RED)
         + '</div></div>'
         f'<div style="font-size:10px;color:{DIM};margin-top:8px;{MONO}">'
-        f'Build {EYE_BUILD} · simulated A$500/R · shadow only · '
+        f'Build {EYE_BUILD} · data as of {_esc(str(summary.get("generated_at") or last_poll)[:19])} UTC · simulated A$500/R · shadow only · '
         f'{counts.get("signals", 0)} signals · {counts.get("outcomes", 0)} '
-        f'outcomes · last poll {_esc(str(last_poll)[:19])} · '
+        f'outcomes (incl. research-tag) · last poll {_esc(str(last_poll)[:19])} · '
         f'aggregate is scale only, variants never pooled</div>')
 
     # --- left AGENTS column (reel stacked cards) ---
@@ -1713,6 +1714,7 @@ def eye_panel_html(summary, price=None):
             if key in name.upper():
                 icon, tag = ic, tg
                 break
+        tag = str(a.get("kind") or tag)
         agent_cards += (
             f'<div style="{PANEL};margin-bottom:9px">'
             f'<div style="display:flex;align-items:center;gap:9px">'
@@ -1739,7 +1741,7 @@ def eye_panel_html(summary, price=None):
         f'<div style="display:flex;justify-content:space-between;'
         f'align-items:center;margin-bottom:9px"><span style="{LAB}">'
         f'Agents</span><span style="font-size:11px;color:{MUT};{MONO}">'
-        f'{len(agents)} online</span></div>' + agent_cards)
+        f'{len(agents)} roles · 1 live poll</span></div>' + agent_cards)
 
     # --- LIVE FLOW chips (reel ticker chips) ---
     chips_src = []
@@ -1747,7 +1749,7 @@ def eye_panel_html(summary, price=None):
         chips_src.append((
             f'{str(sig.get("variant") or "").replace("V2.1-", "")} '
             f'{str(sig.get("direction") or "").upper()}',
-            f'@ {_fmt(sig.get("entry"))} · {_esc(sig.get("dol_label"))}',
+            f'@ {_fmt(sig.get("entry"))} · {_esc(sig.get("dol_label"))}' + (" · RETROACTIVE" if sig.get("retroactive") else ""),
             RED))
     for p in pending:
         if len(chips_src) >= 4:
@@ -1770,17 +1772,14 @@ def eye_panel_html(summary, price=None):
         f'align-items:center;margin-bottom:8px"><span style="{LAB}">'
         f'Live flow · scan &gt; check &gt; size &gt; exec &gt; log</span>'
         f'<span style="font-size:11px;color:{MUT};{MONO}">'
-        f'{len(pending)} armed · {len(open_signals)} live</span></div>'
+        f'{len(pending)} armed · {len(open_signals)} open shadow</span></div>'
         f'<div style="display:flex;gap:8px;flex-wrap:wrap">{chips}</div>')
 
     # --- central stage (reel big circles + dotted field) ---
     bias_txt = ("—" if bias_score is None else
                 f"{bias_score:+d}" if isinstance(bias_score, (int, float))
                 else str(bias_score))
-    bias_word = ("SHORT BIAS" if isinstance(bias_score, (int, float))
-                 and bias_score < 0 else
-                 "LONG BIAS" if isinstance(bias_score, (int, float))
-                 and bias_score > 0 else "NEUTRAL")
+    bias_word = ("SHORT BIAS (established)" if isinstance(bias_score, (int, float)) and bias_score <= -2 else "LONG BIAS (established)" if isinstance(bias_score, (int, float)) and bias_score >= 2 else "lean only · not established (|score|<2, no disarm)" if isinstance(bias_score, (int, float)) and bias_score != 0 else "NEUTRAL")
     stage = (
         f'<div style="{PANEL};margin-top:9px;position:relative;'
         f'background-image:radial-gradient(rgba(255,90,0,.20) 1px,'
@@ -1812,7 +1811,7 @@ def eye_panel_html(summary, price=None):
         f'<div style="font-size:11px;font-weight:900;letter-spacing:1.5px;'
         f'color:{GOLD};margin-top:7px">EXECUTOR</div>'
         f'<div style="font-size:10.5px;color:{MUT};{MONO}">'
-        f'{"LIVE " + str(len(open_signals)) if open_signals else "FLAT"} · '
+        f'{"OPEN " + str(len(open_signals)) if open_signals else "FLAT"} · '
         f'MORDOR OFF</div></div>'
         '</div></div>')
 
@@ -1820,9 +1819,11 @@ def eye_panel_html(summary, price=None):
     log = dash.get("trade_log") or dash.get("recent_outcomes") or []
     last = log[0] if log else {}
     near = summary.get("near_miss_counts") or {}
-    blocked = sum(v for v in near.values() if isinstance(v, (int, float)))
+    blocked = (dash.get("audit_counts") or {}).get("blocked_gate")
+    if not isinstance(blocked, (int, float)):
+        blocked = sum(v for v in near.values() if isinstance(v, (int, float)))
     stat_boxes = [
-        ("⚠ BLOCKED", f"{blocked:,}", "gate audits logged"),
+        ("⚠ BLOCKED", f"{blocked:,}", "gate-block audits (excl. sweeps/pending flags)"),
         ("◐ ALLOCATION", "A$500", "1% risk per 1R, per tower"),
         ("▤ JOURNAL", f"#{counts.get('outcomes', 0)}",
          f"{counts.get('signals', 0)} signals logged"),
@@ -1952,13 +1953,15 @@ def eye_panel_html(summary, price=None):
         badge = (
             f'<span style="background:{RED};color:#fff;font-size:9.5px;'
             f'font-weight:900;padding:2px 8px;border-radius:99px;'
-            f'letter-spacing:1px">● LIVE IN TRADE</span>' if opens else
+            f'letter-spacing:1px">● {"RETROACTIVE OPEN" if all(x.get("retroactive") for x in opens) else "LIVE IN TRADE"}</span>' if opens else
             f'<span style="border:1px solid #7a4a22;color:{MUT};'
             f'font-size:9.5px;font-weight:800;padding:2px 8px;'
             f'border-radius:99px;letter-spacing:1px">WATCHING</span>')
         trade_lines = ""
         for sig in opens:
-            entry, stop = sig.get("entry"), sig.get("stop")
+            entry = sig.get("entry")
+            stop = sig.get("original_stop") or sig.get("stop")
+            active_stop = sig.get("active_stop") or stop
             target = sig.get("target") or sig.get("dol_price")
             direction = str(sig.get("direction") or "").upper()
             live_r = None
@@ -1972,16 +1975,16 @@ def eye_panel_html(summary, price=None):
                 if live_r is not None else "live R —")
             prog_html = ""
             if all(isinstance(x, (int, float))
-                   for x in (price, entry, stop, target)) and target != stop:
+                   for x in (price, entry, active_stop, target)) and target != active_stop:
                 if direction == "SHORT":
-                    pct = ((stop - price) / (stop - target) * 100
-                           if stop != target else 0)
+                    pct = ((active_stop - price) / (active_stop - target) * 100
+                           if active_stop != target else 0)
                 else:
-                    pct = (price - stop) / (target - stop) * 100
+                    pct = (price - active_stop) / (target - active_stop) * 100
                 pct = max(0.0, min(100.0, pct))
                 prog_html = (
                     f'<div style="font-size:10px;color:{MUT};{MONO};'
-                    f'margin-top:5px">STOP {_fmt(stop)} → TARGET '
+                    f'margin-top:5px">ACTIVE STOP {_fmt(active_stop)} → TARGET '
                     f'{_fmt(target)} · {pct:.0f}% of way</div>'
                     f'<div style="height:7px;background:#1a0b06;'
                     f'border-radius:99px;overflow:hidden;margin-top:3px">'
@@ -1991,8 +1994,12 @@ def eye_panel_html(summary, price=None):
                 f'<div style="font-size:12px;color:{INK};margin-top:7px;'
                 f'border-top:1px solid #30221b;padding-top:7px">'
                 f'<b style="color:{GOLD2}">{direction}</b> @ {_fmt(entry)} · '
-                f'stop {_fmt(stop)} · target {_fmt(target)} '
-                f'({_esc(sig.get("dol_label"))})<br>'
+                f'active stop {_fmt(active_stop)}'
+                + (f' (orig {_fmt(stop)}, hybrid +{sig.get("hybrid_lock_floor_r")}R locked)' if active_stop != stop else '')
+                + f' · target {_fmt(target)} ({_esc(sig.get("dol_label"))})'
+                + (f' · 50% partial @ {_fmt(sig.get("eq_partial_price"))} PD EQ' if sig.get("eq_partial_price") else '')
+                + (' · RETROACTIVE fill, excluded from forward equity' if sig.get("retroactive") else '')
+                + '<br>'
                 f'<span style="{MONO};font-size:11px;color:{MUT}">planned '
                 f'{_fmt(sig.get("planned_rr"), 2)}R · </span>{live_text}'
                 f'{prog_html}</div>')
@@ -2028,13 +2035,13 @@ def eye_panel_html(summary, price=None):
             + f'<div style="font-size:11px;color:{MUT};{MONO};'
             f'line-height:1.65">DD '
             f'{_money(fwd.get("drawdown_from_peak_dollars"))} · '
-            f'{bucket.get("wins") or 0}W/{bucket.get("losses") or 0}L · '
+            f'{st.get("wins") or 0}W/{st.get("losses") or 0}L fwd · '
             f'WR {_pct(st.get("win_rate"))} · PF '
             f'{_fmt(st.get("profit_factor"), 2)}<br>avg '
             f'{_fmt(st.get("avg_r"), 2)}R · best '
             f'{_fmt(st.get("best_r"), 2)}R · worst '
             f'{_fmt(st.get("worst_r"), 2)}R · total '
-            f'{bucket.get("total_r") or 0:+.2f}R</div>{trade_lines}</div>')
+            f'{st.get("total_r") or 0:+.2f}R fwd</div>{trade_lines}</div>')
 
     # --- levels / leaderboard / pending / trade log ---
     levels = [("PDH", bias.get("pdh")), ("VAH", bias.get("vah")),
@@ -2145,7 +2152,7 @@ def eye_panel_html(summary, price=None):
         + f'<div style="display:flex;justify-content:space-between;'
         + f'align-items:center;margin-bottom:9px"><span style="{LAB}">'
         + f'Agents</span><span style="font-size:11px;color:{MUT};{MONO}">'
-        + f'{len(agents)} online</span></div>'
+        + f'{len(agents)} roles · 1 live poll</span></div>'
         + f'<div class="eye4-agents">{agent_cards}</div></div>'
         + f'<div style="flex:1 1 430px;min-width:min(430px,100%)">'
         + f'{right_col}</div>'
@@ -2166,8 +2173,8 @@ def eye_panel_html(summary, price=None):
         + (head % "TRADE LOG")
         + f'<div style="{PANEL}"><div style="display:flex;'
         + f'justify-content:space-between"><span style="{LAB}">'
-        + f'Last 20 forward closes</span><span style="font-size:10.5px;'
-        + f'color:{MUT};{MONO}">Mordor Eye / {trades} closed</span></div>'
+        + f'Last 20 forward closes (corrections applied)</span><span style="font-size:10.5px;'
+        + f'color:{MUT};{MONO}">Mordor Eye / {trades} fwd closed</span></div>'
         + f'{log_rows}</div>'
         + '</div>')
 
@@ -2214,7 +2221,7 @@ def render_command_centre(summary):
     rows = []
     for v in VARIANT_KEYS:
         fwd = (towers.get(v) or {}).get("forward") or {}
-        bucket = (summary.get("variants") or {}).get(v) or {}
+        bucket = ((summary.get("dashboard") or {}).get("variant_stats") or {}).get(v) or {}
         rows.append({
             "Tower": VARIANT_LABELS[v].split(" ·")[0],
             "Equity": _money(fwd.get("equity")),
@@ -2223,7 +2230,7 @@ def render_command_centre(summary):
             "Today": (f"{fwd.get('today_pnl_dollars'):+,.0f}"
                       if isinstance(fwd.get("today_pnl_dollars"),(int,float)) else "—"),
             "Drawdown": _money(fwd.get("drawdown_from_peak_dollars")),
-            "W/L": f"{bucket.get('wins') or 0}/{bucket.get('losses') or 0}",
+            "W/L fwd": f"{bucket.get('wins') or 0}/{bucket.get('losses') or 0}",
             "R": f"{bucket.get('total_r') or 0:+.2f}",
         })
     st.dataframe(rows, use_container_width=True, hide_index=True)
