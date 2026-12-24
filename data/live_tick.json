@@ -1,143 +1,53 @@
 {
- "generated_at": "2026-12-24T00:29:17.198163+00:00",
+ "generated_at": "2026-12-24T00:40:36.208511+00:00",
  "last_closed_signal": {
   "bos_confirmed": false,
-  "closed_at": "2026-12-23T14:50:00+00:00",
-  "direction": "SHORT",
-  "dol_label": "PDL",
-  "dol_price": 27316.35,
-  "entry": 27598.95,
+  "closed_at": "2026-12-24T00:40:00+00:00",
+  "direction": "LONG",
+  "dol_label": "PDH",
+  "dol_price": 27945.3,
+  "entry": 27906.95,
   "entry_model": "sr_limit_15m",
   "labels": [
-   "SECOND_SWEEP",
-   "SHORT_MIRROR",
-   "BIAS_AGAINST",
-   "BELOW_VALUE",
+   "BIAS_AGREE",
    "PD_EQ_AGAINST",
-   "RE_SWEEP",
    "DISCOUNT_ENTRY",
    "EXTERNAL_TARGET",
    "DAY_TYPE_RANGE",
-   "DAILY_BIAS_LONG",
-   "VWAP_ABOVE",
-   "DXY_AGREE",
-   "NY_A_PLUS",
-   "BIAS_COUNTER_STRONG",
+   "VWAP_BELOW",
    "SR_LIMIT",
    "LIMIT_FILL",
    "SR_15M",
-   "SR_STACKED",
-   "SR_FAST_APPROACH"
+   "SR_STACKED"
   ],
-  "macro_window": "OTHER",
-  "opened_at": "2026-12-23T14:45:00+00:00",
-  "origin_label": "NYAM HIGH",
-  "outcome_r": -2.43,
+  "macro_window": "ASIA_EARLY",
+  "opened_at": "2026-12-24T00:10:00+00:00",
+  "origin_label": "NYPM HIGH",
+  "outcome_r": -0.342,
   "pd_eq_aligned": false,
-  "pd_eq_bias": "LONG",
-  "planned_rr": 6.73,
+  "pd_eq_bias": "SHORT",
+  "planned_rr": 0.91,
   "premium_discount": "DISCOUNT",
-  "session": "NEW_YORK",
-  "signal_id": "SH-21400196173b79e2",
-  "stacked_dol_count": 3,
-  "stop": 27640.95,
-  "target": 27316.35,
+  "session": "ASIA",
+  "signal_id": "SH-5b670bf63330b321",
+  "stacked_dol_count": 1,
+  "stop": 27864.95,
+  "target": 27945.3,
   "target_classification": "EXTERNAL",
-  "trigger_time": "2026-12-23T14:50:00+00:00",
-  "variant": "V2.1-G",
+  "trigger_time": "2026-12-24T00:15:00+00:00",
+  "variant": "V2.1-F",
   "would_have_reached_dol": false,
   "zone_fresh": null
  },
  "live_price": {
-  "ask": 27903.9,
-  "bid": 27901.1,
+  "ask": 27890.9,
+  "bid": 27888.1,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.8000000000029104,
-  "utc_time": "2026-12-24T00:25:00+00:00"
+  "utc_time": "2026-12-24T00:40:00+00:00"
  },
- "open_signals": [
-  {
-   "bos_confirmed": false,
-   "direction": "LONG",
-   "dol_label": "PDH",
-   "dol_price": 27945.3,
-   "entry": 27906.95,
-   "entry_model": "sr_limit_15m",
-   "labels": [
-    "BIAS_AGREE",
-    "PD_EQ_AGAINST",
-    "DISCOUNT_ENTRY",
-    "EXTERNAL_TARGET",
-    "DAY_TYPE_RANGE",
-    "VWAP_BELOW",
-    "SR_LIMIT",
-    "LIMIT_FILL",
-    "SR_15M",
-    "SR_STACKED"
-   ],
-   "macro_window": "ASIA_EARLY",
-   "opened_at": "2026-12-24T00:10:00+00:00",
-   "origin_label": "NYPM HIGH",
-   "pd_eq_aligned": false,
-   "pd_eq_bias": "SHORT",
-   "planned_rr": 0.91,
-   "premium_discount": "DISCOUNT",
-   "session": "ASIA",
-   "signal_id": "SH-5b670bf63330b321",
-   "stacked_dol_count": 1,
-   "stop": 27864.95,
-   "target": 27945.3,
-   "target_classification": "EXTERNAL",
-   "trigger_time": "2026-12-24T00:15:00+00:00",
-   "variant": "V2.1-F",
-   "zone_fresh": null
-  }
- ],
+ "open_signals": [],
  "price_history": [
-  [
-   1798057800,
-   27810.3
-  ],
-  [
-   1798057860,
-   27804.1
-  ],
-  [
-   1798057920,
-   27810.3
-  ],
-  [
-   1798057980,
-   27815.1
-  ],
-  [
-   1798058040,
-   27827.4
-  ],
-  [
-   1798058100,
-   27826.6
-  ],
-  [
-   1798058160,
-   27828.1
-  ],
-  [
-   1798058220,
-   27833.5
-  ],
-  [
-   1798058280,
-   27822.8
-  ],
-  [
-   1798058340,
-   27825.1
-  ],
-  [
-   1798058400,
-   27818.9
-  ],
   [
    1798058460,
    27815.6
@@ -812,7 +722,51 @@
   ],
   [
    1798072140,
-   27901.1
+   27897.8
+  ],
+  [
+   1798072200,
+   27900.8
+  ],
+  [
+   1798072260,
+   27901.9
+  ],
+  [
+   1798072320,
+   27903.9
+  ],
+  [
+   1798072380,
+   27906.2
+  ],
+  [
+   1798072440,
+   27898.8
+  ],
+  [
+   1798072500,
+   27901.7
+  ],
+  [
+   1798072560,
+   27898.6
+  ],
+  [
+   1798072620,
+   27899.3
+  ],
+  [
+   1798072680,
+   27896.1
+  ],
+  [
+   1798072740,
+   27894.7
+  ],
+  [
+   1798072800,
+   27888.1
   ]
  ],
  "schema_version": 1
