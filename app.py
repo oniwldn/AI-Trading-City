@@ -480,20 +480,20 @@ def _scene_html(cfg, city_data, summary=None):
     # chart/numbers; flat shows the Eye watching + last closed.
     # Never on the gold tower (strategy deferred).
     interior = ""
-    if cfg.get("key") != "gold" and render_tower_interior is not None:
-        interior = render_tower_interior(
-            live_trades,
-            price_label=city_data.get("live_trade_price_label"),
-            last_closed=city_data.get("last_closed_signal"))
-        # Eye command centre inside the tower (Andy 24 Dec):
-        # clicking the Eye opens the terminal panel first.
-        if interior and summary is not None:
-            panel = eye_panel_html(summary, price=city_data.get("price"))
-            interior = interior.replace(
-                '<div class="ti-scene">',
-                '<div style="position:relative;max-width:1100px;'
-                'margin:14px auto 0;text-align:left">' + panel +
-                '</div><div class="ti-scene">', 1)
+    if cfg.get("key") != "gold" and summary is not None:
+        # v9 (Andy 24 Dec): Eye panel replaces Sauron figure
+        # + old trade graphs inside the tower. Panel only;
+        # Eye title graphic stays in the panel header.
+        panel = eye_panel_html(summary, price=city_data.get("price"))
+        interior = (
+            '<div id="towerInterior" class="ti-eye" hidden '
+            'role="dialog" aria-label="Eye command centre">'
+            '<button id="towerExitBtn" type="button" '
+            'aria-label="Exit the tower, back to the city view">'
+            '✕ EXIT TO CITY</button>'
+            '<div style="position:relative;max-width:1100px;'
+            'margin:14px auto 0;text-align:left">' + panel +
+            '</div></div>')
     html = html.replace("__TOWER_INTERIOR__", interior)
     html = html.replace(
         "__EYE_ENTER_CLASS__", "" if interior else "eye-hidden")
@@ -1498,7 +1498,7 @@ def _money(v):
 # Shown: phone lite first screen, PC first tab, and inside the
 # tower when the Eye is clicked. Inline styles so it renders
 # identically in Streamlit markdown and the 3D scene overlay.
-EYE_BUILD = "eye-command-centre-2026-12-24-v8"
+EYE_BUILD = "eye-command-centre-2026-12-24-v9"
 
 # Eye of Sauron mark (Andy 24 Dec 2026): original inline SVG drawn
 # here — flaming almond eye, vertical slit pupil, lava gradient.
@@ -2179,100 +2179,14 @@ def eye_panel_html(summary, price=None):
         + '</div>')
 
 def render_command_centre(summary):
-    """Agent/equity command centre (Andy 24 Dec 2026, kruksi-style
-    information density, our real shadow data)."""
+    """Eye command centre only (Andy 24 Dec v9): new panel
+    replaces old sections below it -- duplicate agents, tower
+    table, equity graph, pending/recent lists removed. Eye
+    title graphic kept inside the panel."""
     summary = summary or {}
-    dash = summary.get("dashboard") or {}
-    sim = summary.get("sim_account") or {}
-    towers = sim.get("towers") or {}
-    st.markdown("#### 🏰 COMMAND CENTRE · AGENTS & EQUITY")
     st.markdown(eye_panel_html(summary), unsafe_allow_html=True)
     st.caption("Build " + EYE_BUILD + " · simulated live "
                "A$50k per tower · A$500/R · shadow only · Mordor off")
-    # Agent team status
-    agents = dash.get("agents") or []
-    if agents:
-        cols = st.columns(2)
-        for i, a in enumerate(agents):
-            with cols[i % 2]:
-                st.markdown(
-                    f"**{a.get('name')}** · {a.get('status')}  \n"
-                    f"{a.get('role')} — {a.get('detail')}")
-    else:
-        st.write("Agent status arrives with the next summary publish.")
-    # Bias / regime / feed strip
-    bias = dash.get("bias") or {}; regime = dash.get("regime") or {}
-    feed = dash.get("feed") or {}
-    st.markdown(
-        f"**Session** {bias.get('sub_session') or '—'} · "
-        f"**bias score** {bias.get('session_bias_score')} · "
-        f"**EMA** {bias.get('ema_trend') or '—'} · "
-        f"**regime** {regime.get('composite') or '—'}/"
-        f"{regime.get('vol_bucket') or '—'} vol · "
-        f"**Asia** {regime.get('asia_bucket') or '—'}  \n"
-        f"PDH {_fmt(bias.get('pdh'))} · EQ {_fmt(bias.get('pd_eq'))} · "
-        f"PDL {_fmt(bias.get('pdl'))} · POC {_fmt(bias.get('poc'))} · "
-        f"{bias.get('price_vs_value') or ''}  \n"
-        f"**Feed** {feed.get('poll_status') or '—'} · "
-        f"{feed.get('cadence') or ''} · last poll "
-        f"{feed.get('last_poll_at') or summary.get('last_poll_at') or '—'}")
-    # Tower equity table
-    st.markdown("#### Towers · equity / today / drawdown")
-    rows = []
-    for v in VARIANT_KEYS:
-        fwd = (towers.get(v) or {}).get("forward") or {}
-        bucket = ((summary.get("dashboard") or {}).get("variant_stats") or {}).get(v) or {}
-        rows.append({
-            "Tower": VARIANT_LABELS[v].split(" ·")[0],
-            "Equity": _money(fwd.get("equity")),
-            "P&L": (f"{fwd.get('total_pnl_dollars'):+,.0f}"
-                    if isinstance(fwd.get("total_pnl_dollars"),(int,float)) else "—"),
-            "Today": (f"{fwd.get('today_pnl_dollars'):+,.0f}"
-                      if isinstance(fwd.get("today_pnl_dollars"),(int,float)) else "—"),
-            "Drawdown": _money(fwd.get("drawdown_from_peak_dollars")),
-            "W/L fwd": f"{bucket.get('wins') or 0}/{bucket.get('losses') or 0}",
-            "R": f"{bucket.get('total_r') or 0:+.2f}",
-        })
-    st.dataframe(rows, use_container_width=True, hide_index=True)
-    # Equity curves (forward, A$)
-    curves = dash.get("equity_curves_aud") or {}
-    series = {}
-    for v in VARIANT_KEYS:
-        pts = [pt[1] for pt in (curves.get(v) or [])
-               if isinstance(pt, list) and len(pt) > 1
-               and isinstance(pt[1], (int, float))]
-        if len(pts) > 1:
-            series[VARIANT_LABELS[v].split(" ·")[0]] = pts
-    if series:
-        st.markdown("#### Equity curves · A$ (forward, per closed trade)")
-        longest = max(len(v) for v in series.values())
-        chart = {k: v + [v[-1]] * (longest - len(v))
-                 for k, v in series.items()}
-        st.line_chart(chart, height=220)
-    # Pending limits
-    pending = dash.get("pending_limits") or []
-    st.markdown(f"#### Pending limits ({len(pending)})")
-    if not pending:
-        st.write("None armed right now.")
-    for row in pending:
-        st.write(f"- **{row.get('variant')} {row.get('direction')}** "
-                 f"{row.get('level')} @ {_fmt(row.get('limit_price'))} · "
-                 f"stop {_fmt(row.get('stop'))} · target "
-                 f"{_fmt(row.get('target'))} · "
-                 f"{_fmt(row.get('planned_rr'),2)}R")
-    # Recent outcomes with dollars
-    outcomes = dash.get("recent_outcomes") or []
-    st.markdown("#### Recent outcomes")
-    if not outcomes:
-        st.write("None yet in this summary.")
-    for o in outcomes[:10]:
-        st.write(f"- {o.get('variant')} {o.get('direction')} "
-                 f"{o.get('origin_label') or ''} "
-                 f"**{o.get('outcome_r'):+.2f}R / "
-                 f"A${o.get('pnl_dollars'):+,.0f}** · "
-                 f"{o.get('exit_reason') or ''} · "
-                 f"{str(o.get('closed_at') or '')[:16]}")
-
 
 def render_lite():
     """Phone-lite dashboard: numbers only, no 3D scene or live evaluation.
@@ -2311,209 +2225,7 @@ def render_lite():
     if st.session_state.eye_open:
         st.markdown(eye_panel_html(summary, price=bid),
                     unsafe_allow_html=True)
-
-    # Live trade banner (Andy, 18 Dec): numbers only, ticks in place
-    # by polling the published live_tick.json — no 3D scene/canvas.
-    components.html(
-        """
-<style>*{box-sizing:border-box}html,body{margin:0;padding:0 0 6px;width:100%;
- max-width:100vw;overflow-x:hidden;overflow-y:visible;height:auto}
-.lt-bar{position:relative;height:10px;margin:6px 0 2px;border:1px solid rgba(190,120,70,.55);border-radius:5px;background:linear-gradient(90deg,rgba(255,82,82,.35),rgba(255,179,71,.25) 45%,rgba(46,204,113,.35))}
-.lt-fill{position:absolute;left:0;top:0;bottom:0;border-radius:5px;background:rgba(255,224,163,.55);transition:width .6s ease}
-.lt-fill.down{background:rgba(255,107,94,.55)}
-.lt-fill.up{background:rgba(46,204,113,.55)}
-.lt-entry-tick{position:absolute;top:-3px;bottom:-3px;width:2px;background:#ffd9a0}
-.lt-marker{position:absolute;top:50%;width:12px;height:12px;border-radius:50%;background:#fff;border:2px solid #7a4a22;transform:translate(-50%,-50%);transition:left .6s ease}
-.lt-bar-labels{display:flex;justify-content:space-between;font-size:11px;letter-spacing:1px;color:#a68a6d}
-.lt-chart{width:100%;height:130px;display:block;margin:8px 0 2px;background:rgba(0,0,0,.35);border:1px solid rgba(190,120,70,.35);border-radius:8px}
-.lt-chart-legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:11px;letter-spacing:1px;color:#a68a6d}</style>
-<div id="lite-banner" style="font-family:system-ui,sans-serif;width:100%;
- max-width:100%;overflow-wrap:break-word;word-break:break-word;
- background:linear-gradient(180deg,#1a0f06,#0d0b0a);border:1px solid #7a4a22;
- border-radius:10px;padding:12px 14px 16px;color:#cfc6bb;font-size:17px;
- line-height:1.5">👁️ Live banner loading…</div>
-<script>
-const TICK="https://raw.githubusercontent.com/oniwldn/AI-Trading-City/master/data/live_tick.json";
-const fmt=(v,d=1)=>(v==null||isNaN(v))?"—":Number(v).toLocaleString(undefined,{minimumFractionDigits:d,maximumFractionDigits:d});
-// Lightweight live chart (Andy, 18 Dec): plain SVG line from the
-// published M1 closes, entry/stop/target lines per open trade,
-// redrawn on each 20s tick. No charting library.
-function chart(hist,open,bid){
- const pts=hist.filter(p=>Array.isArray(p)&&isFinite(p[0])&&isFinite(p[1]))
-               .map(p=>[Number(p[0]),Number(p[1])]);
- if(bid!=null&&isFinite(bid)){
-  const nowS=Date.now()/1000;
-  if(!pts.length||nowS>pts[pts.length-1][0])pts.push([nowS,Number(bid)]);
-  else pts[pts.length-1][1]=Number(bid);
- }
- if(pts.length<2)return "";
- const levels=[];const seen=new Set();
- for(const s of open){
-  for(const [kind,val,col] of [["ENTRY",s.entry,"#ffd9a0"],
-      ["STOP",s.stop,"#ff7b72"],["TARGET",s.target??s.dol_price,"#7ee787"]]){
-   if(val==null||!isFinite(val))continue;
-   const key=kind+":"+Number(val).toFixed(1);
-   if(seen.has(key))continue;seen.add(key);
-   levels.push({kind,val:Number(val),col});
-  }
- }
- let lo=Math.min(...pts.map(p=>p[1])),hi=Math.max(...pts.map(p=>p[1]));
- for(const l of levels){lo=Math.min(lo,l.val);hi=Math.max(hi,l.val);}
- const pad=Math.max((hi-lo)*0.08,1);lo-=pad;hi+=pad;
- const t0=pts[0][0],t1=Math.max(pts[pts.length-1][0],t0+60);
- const X=t=>((t-t0)/(t1-t0)*100).toFixed(2);
- const Y=v=>((hi-v)/(hi-lo)*100).toFixed(2);
- const line=pts.map((p,i)=>(i?"L":"M")+X(p[0])+" "+Y(p[1])).join(" ");
- const up=pts[pts.length-1][1]>=pts[0][1];
- let svg='<svg class="lt-chart" viewBox="0 0 100 100" preserveAspectRatio="none" aria-label="US100 live chart">';
- for(const l of levels){
-  svg+='<line x1="0" x2="100" y1="'+Y(l.val)+'" y2="'+Y(l.val)+'" stroke="'+l.col+
-       '" stroke-width="1" stroke-dasharray="3 2" vector-effect="non-scaling-stroke" opacity="0.85"/>';
- }
- svg+='<path d="'+line+'" fill="none" stroke="'+(up?"#7ee787":"#ff7b72")+
-      '" stroke-width="1.6" vector-effect="non-scaling-stroke" stroke-linejoin="round"/>';
- const last=pts[pts.length-1];
- svg+='<circle cx="'+X(last[0])+'" cy="'+Y(last[1])+'" r="1.6" fill="#fff" vector-effect="non-scaling-stroke"/></svg>';
- const mins=Math.round((t1-t0)/60);
- let legend='<div class="lt-chart-legend"><span>US100 · last '+mins+'m</span>'+
-   '<span>HI '+fmt(hi-pad)+'</span><span>LO '+fmt(lo+pad)+'</span>';
- for(const l of levels){
-  legend+='<span style="color:'+l.col+'">'+l.kind+' '+fmt(l.val)+'</span>';
- }
- return svg+legend+"</div>";
-}
-async function tick(){
- try{
-  const r=await fetch(TICK+"?t="+Date.now(),{cache:"no-store"});
-  const d=await r.json();
-  const lp=d.live_price||{}; const bid=(typeof lp==="object")?(lp.bid??lp.price):lp;
-  const open=d.open_signals||[];
-  let h="<b>US100 "+fmt(bid)+"</b> · live banner · shadow only";
-  h+=chart(d.price_history||[],open,bid);
-  if(!open.length){h+="<br>No open shadow trade — city watching.";}
-  for(const s of open){
-   const dir=(s.direction||"").toUpperCase();
-   const risk=Math.abs(s.entry-s.stop);
-   let liveR=null;
-   if(bid!=null&&risk>0){liveR=((dir==="LONG"?bid-s.entry:s.entry-bid)/risk);}
-   const col=liveR==null?"#cfc6bb":(liveR>=0?"#7ee787":"#ff7b72");
-   const tgt=(s.target??s.dol_price);
-   h+="<br><b>"+(s.variant||"")+" "+dir+"</b> entry "+fmt(s.entry)+
-      " · stop "+fmt(s.stop)+" · target "+fmt(tgt)+
-      " ("+(s.dol_label||"—")+") · planned "+fmt(s.planned_rr,2)+"R"+
-      (liveR==null?"":" · <b style='color:"+col+"'>"+(liveR>=0?"+":"")+liveR.toFixed(2)+"R live</b>");
-   // Live stop→entry→target progress bar (Andy, 18 Dec), same
-   // design as the city popup: gradient track, fill to live price,
-   // entry tick, price marker moving on each 20s tick.
-   const span=tgt-s.stop;
-   if(bid!=null&&span){
-    const clamp=v=>Math.min(100,Math.max(0,v));
-    const prog=clamp((bid-s.stop)/span*100);
-    const entryPct=clamp((s.entry-s.stop)/span*100);
-    const cls=liveR==null?"":(liveR>=0?"up":"down");
-    h+='<div class="lt-bar"><span class="lt-fill '+cls+'" style="width:'+prog.toFixed(1)+'%"></span>'+
-       '<span class="lt-entry-tick" style="left:'+entryPct.toFixed(1)+'%"></span>'+
-       '<span class="lt-marker" style="left:'+prog.toFixed(1)+'%"></span></div>'+
-       '<div class="lt-bar-labels"><span>STOP '+fmt(s.stop)+'</span><span>ENTRY '+fmt(s.entry)+'</span><span>TARGET '+fmt(tgt)+'</span></div>';
-   }
-  }
-  document.getElementById("lite-banner").innerHTML=h;
-  resize();
-  requestAnimationFrame(resize);
-  setTimeout(resize,80); setTimeout(resize,350);
- }catch(e){/* keep last banner */}
-}
-// Auto-size the iframe to the banner (Andy, 19 Dec: box cut off
-// again after the chart landed). Measure the rendered box incl.
-// border, add breathing room, and re-check whenever layout moves
-// (font swap, text autosizing, rotation) so nothing clips.
-let lastH=0;
-function resize(){
- const el=document.getElementById("lite-banner");
- if(!el)return;
- const h=Math.ceil(el.getBoundingClientRect().height)+22;
- if(Math.abs(h-lastH)<2)return;
- lastH=h;
- window.parent.postMessage({isStreamlitMessage:true,
-  type:"streamlit:setFrameHeight",height:h},"*");
-}
-window.addEventListener("resize",resize);
-if(window.ResizeObserver){
- const ro=new ResizeObserver(resize);
- ro.observe(document.getElementById("lite-banner"));
-}
-if(document.fonts&&document.fonts.ready)document.fonts.ready.then(resize);
-// Re-post periodically even if unchanged: if an early resize was
-// missed before the parent was listening, the iframe would stay
-// at its starting height with a giant black gap (Andy, 19 Dec).
-setInterval(()=>{lastH=0;resize();},2000);
-resize();
-tick(); setInterval(tick,20000);
-</script>
-""", height=285 + 125 * len(summary.get("open_signals") or []),
-        scrolling=False)
-
-    open_signals = summary.get("open_signals") or []
-    st.markdown(f"#### Open shadow trades ({len(open_signals)})")
-    if not open_signals:
-        st.write("None — city is watching.")
-    for sig in open_signals:
-        st.write(
-            f"- **{sig.get('variant')} {sig.get('direction')}** "
-            f"entry {_fmt(sig.get('entry'))} · stop "
-            f"{_fmt(sig.get('stop'))} · target "
-            f"{_fmt(sig.get('target') or sig.get('dol_price'))} "
-            f"({sig.get('dol_label') or '—'}) · planned "
-            f"{_fmt(sig.get('planned_rr'), 2)}R")
-
-    st.markdown("#### Variants")
-    for variant in VARIANT_KEYS:
-        st.write(f"- **{VARIANT_LABELS[variant]}** — "
-                 f"{_variant_line(summary, variant)}")
-
-    recent = summary.get("recent_signals") or []
-    day_start = now.replace(hour=9, minute=0, second=0, microsecond=0)
-    if now < day_start:
-        day_start -= timedelta(days=1)
-    todays = []
-    for sig in recent:
-        closed = sig.get("closed_at")
-        if not closed:
-            continue
-        try:
-            when = datetime.fromisoformat(
-                str(closed).replace("Z", "+00:00")).astimezone(BRISBANE_TZ)
-        except Exception:
-            continue
-        if when >= day_start and isinstance(sig.get("outcome_r"),
-                                            (int, float)):
-            todays.append((when, sig))
-    st.markdown("#### Today (from 9am Brisbane)")
-    if not todays:
-        st.write("No closed shadow trades yet today.")
-    for when, sig in sorted(todays, key=lambda item: item[0]):
-        st.write(f"- {when:%H:%M} {sig.get('variant')} "
-                 f"{sig.get('direction')} **{sig['outcome_r']:+.2f}R**")
-
-    sweeps = summary.get("recent_sweeps") or []
-    st.markdown("#### Recent sweeps")
-    if not sweeps:
-        st.write("None recorded.")
-    for sweep in sweeps[:8]:
-        st.write(f"- {sweep.get('origin_label')} "
-                 f"{_fmt(sweep.get('origin_price'))} — looking "
-                 f"{sweep.get('direction')}")
-
-    st.markdown("#### Recent signals")
-    for sig in recent[:10]:
-        outcome = sig.get("outcome_r")
-        tail = (f" → {outcome:+.2f}R"
-                if isinstance(outcome, (int, float)) else " → open")
-        st.write(f"- {sig.get('variant')} {sig.get('direction')} "
-                 f"@ {_fmt(sig.get('entry'))}{tail}")
-    st.caption("Full 3D city: add ?full=1 to the address. "
-               "Phones get this lite view automatically.")
-
+    return  # v9: old sections below Eye panel removed
 
 from data import gold_source as _gold_source
 from data import nasdaq_source as _nasdaq_source
