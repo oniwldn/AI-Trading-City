@@ -1498,7 +1498,7 @@ def _money(v):
 # Shown: phone lite first screen, PC first tab, and inside the
 # tower when the Eye is clicked. Inline styles so it renders
 # identically in Streamlit markdown and the 3D scene overlay.
-EYE_BUILD = "eye-command-centre-2026-12-24-v5"
+EYE_BUILD = "eye-command-centre-2026-12-24-v6"
 
 def _esc(v):
     return _html.escape(str(v if v is not None else "—"))
@@ -1541,10 +1541,10 @@ def _bar(pct, colour):
             f'width:{pct:.0f}%;background:{colour}"></div></div>')
 
 def eye_panel_html(summary, price=None):
-    """Eye command centre v5 (Andy 24 Dec 2026).
+    """Eye command centre v6 (Andy 24 Dec 2026).
 
     Visual language matched to the kruksi reel dashboard frame:
-    near-black panels, Mordor lava accents, mac-dot top bar, big
+    near-black panels, Mordor lava accents, big
     balance header with trades/wins/losses, left AGENTS column of
     stacked cards, right LIVE FLOW chips + central stage with big
     circular icons, four stat boxes, trade-details chart beside
@@ -2090,19 +2090,13 @@ def eye_panel_html(summary, price=None):
         'font-family:-apple-system,BlinkMacSystemFont,Inter,Segoe UI,'
         'Roboto,sans-serif;color:#cfc6bb;box-sizing:border-box;width:100%;'
         'box-shadow:0 0 32px rgba(255,90,0,.08)">'
-        # mac-dot top bar (reel)
-        f'<div style="display:flex;align-items:center;gap:7px;'
+        # top bar (mac dots removed v6, Andy 24 Dec 2026)
+        f'<div style="display:flex;align-items:center;'
         f'padding-bottom:10px;border-bottom:1px solid #1a0b06;'
         f'margin-bottom:12px">'
-        f'<span style="width:11px;height:11px;border-radius:50%;'
-        f'background:#ff5f57"></span>'
-        f'<span style="width:11px;height:11px;border-radius:50%;'
-        f'background:#febc2e"></span>'
-        f'<span style="width:11px;height:11px;border-radius:50%;'
-        f'background:#28c840"></span>'
         f'<span style="flex:1;text-align:center;font-size:11px;'
         f'color:{DIM};{MONO}">Mordor Eye · eight towers · log first</span>'
-        f'<span style="width:47px"></span></div>'
+        f'</div>'
         + header
         + '<div class="eye4-body" style="display:flex;flex-wrap:wrap;'
         'gap:12px;margin-top:14px;align-items:flex-start">'
