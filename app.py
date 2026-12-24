@@ -1498,7 +1498,55 @@ def _money(v):
 # Shown: phone lite first screen, PC first tab, and inside the
 # tower when the Eye is clicked. Inline styles so it renders
 # identically in Streamlit markdown and the 3D scene overlay.
-EYE_BUILD = "eye-command-centre-2026-12-24-v6"
+EYE_BUILD = "eye-command-centre-2026-12-24-v7"
+
+# Eye of Sauron mark (Andy 24 Dec 2026): original inline SVG drawn
+# here — flaming almond eye, vertical slit pupil, lava gradient.
+# No downloaded/copyrighted artwork.
+SAURON_EYE_SVG = (
+    '<svg width="72" height="72" viewBox="0 0 120 120" '
+    'role="img" aria-label="Eye of Sauron" '
+    'style="flex:none;filter:drop-shadow(0 0 10px rgba(255,90,0,.75))">'
+    '<defs>'
+    '<radialGradient id="sauronIris" cx="50%" cy="50%" r="55%">'
+    '<stop offset="0%" stop-color="#fff3b0"/>'
+    '<stop offset="35%" stop-color="#ffc44d"/>'
+    '<stop offset="70%" stop-color="#ff5a00"/>'
+    '<stop offset="100%" stop-color="#8f1d00"/>'
+    '</radialGradient>'
+    '<linearGradient id="sauronFlame" x1="0" y1="1" x2="0" y2="0">'
+    '<stop offset="0%" stop-color="#c22e00"/>'
+    '<stop offset="55%" stop-color="#ff5a00"/>'
+    '<stop offset="100%" stop-color="#ffd23e"/>'
+    '</linearGradient>'
+    '</defs>'
+    # outer flame tongues
+    '<g fill="url(#sauronFlame)" opacity=".95">'
+    '<path d="M60 2 C66 16 78 20 76 36 C84 24 92 28 90 42 '
+    'C100 34 106 44 100 56 C110 54 112 68 102 76 '
+    'C110 84 102 96 90 92 C94 104 82 110 72 102 '
+    'C70 114 54 116 48 104 C38 112 26 104 30 92 '
+    'C18 96 10 84 18 76 C8 68 10 54 20 56 '
+    'C14 44 20 34 30 42 C28 28 36 24 44 36 '
+    'C42 20 54 16 60 2 Z"/>'
+    '</g>'
+    '<g fill="#ff8a1e" opacity=".8">'
+    '<path d="M60 16 C64 26 72 30 70 40 C78 32 84 38 80 48 '
+    'C88 46 90 56 82 62 C88 70 82 80 72 78 '
+    'C74 88 64 92 58 84 C50 90 42 84 46 76 '
+    'C36 80 30 70 38 62 C30 56 32 46 40 48 '
+    'C36 38 42 32 50 40 C48 30 56 26 60 16 Z"/>'
+    '</g>'
+    # almond eye
+    '<path d="M18 60 Q60 22 102 60 Q60 98 18 60 Z" '
+    'fill="url(#sauronIris)" stroke="#ffd23e" stroke-width="2.5"/>'
+    # iris + vertical slit pupil
+    '<ellipse cx="60" cy="60" rx="15" ry="24" fill="#ff7a00" '
+    'stroke="#7a1c00" stroke-width="1.5"/>'
+    '<ellipse cx="60" cy="60" rx="3.6" ry="21" fill="#120400"/>'
+    '<ellipse cx="54" cy="46" rx="2.4" ry="5" fill="#fff8d6" '
+    'opacity=".9"/>'
+    '</svg>')
 
 def _esc(v):
     return _html.escape(str(v if v is not None else "—"))
@@ -1617,16 +1665,9 @@ def eye_panel_html(summary, price=None):
         'align-items:flex-start;gap:14px;flex-wrap:wrap">'
         '<div style="display:flex;gap:14px;align-items:flex-start;'
         'min-width:250px;flex:1">'
-        # lava ring logo with eye dot (style echo, our own mark)
-        f'<div style="width:64px;height:64px;border-radius:50%;flex:none;'
-        f'border:3px solid {GOLD};display:flex;align-items:center;'
-        f'justify-content:center;box-shadow:0 0 18px rgba(255,90,0,.35),'
-        f'inset 0 0 12px rgba(255,90,0,.25)">'
-        f'<div style="width:26px;height:26px;border-radius:50%;'
-        f'border:3px solid {GOLD2};display:flex;align-items:center;'
-        f'justify-content:center"><div style="width:9px;height:9px;'
-        f'border-radius:50%;background:{GOLD}"></div></div></div>'
-        '<div>'
+        # Eye of Sauron SVG mark (v7, Andy 24 Dec 2026)
+        + SAURON_EYE_SVG
+        + '<div>'
         f'<div style="font-family:Cinzel,Georgia,serif;font-size:30px;font-weight:900;letter-spacing:.14em;text-shadow:0 0 18px rgba(255,90,0,.65);'
         f'line-height:1.05;color:#ffd9a0">MORDOR <span style="color:{GOLD}">'
         f'Eye</span></div>'
