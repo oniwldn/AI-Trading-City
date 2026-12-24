@@ -25,7 +25,7 @@ from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
-from execution import shadow_journal
+from execution import shadow_journal, sim_account
 
 REPO_SLUG = "oniwldn/AI-Trading-City"
 REMOTE_PATH = "data/shadow_summary.json"
@@ -89,6 +89,186 @@ def _signal_row(signal, outcome=None):
         row["would_have_reached_dol"] = bool(
             outcome.get("would_have_reached_dol"))
     return row
+
+
+def _dashboard_block(records, signals, outcomes, now, poll_status,
+                     last_poll_at, log_path):
+    """Command-centre payload (Andy 24 Dec 2026): agents, equity
+    curves, pending limits, bias/regime, feed health, recent
+    outcomes. Display only, derived from journal + city-now."""
+    # Equity curves: forward only (exclude retroactive/research),
+    # corrections supersede originals.
+    corrected = {}
+    for r in records:
+        if r.get("record_type") == "outcome_correction":
+            corrected[r.get("signal_id")] = r
+    sig_by_id = {s.get("signal_id"): s for s in signals}
+    curves = {v: [[None, 50000.0]] for v in VARIANT_ORDER}
+    running = {v: 50000.0 for v in VARIANT_ORDER}
+    recent_outcomes = []
+    closed_rows = []
+    for sid, outcome in outcomes.items():
+        sig = sig_by_id.get(sid) or {}
+        variant = sig.get("variant") or outcome.get("variant")
+        labels = sig.get("labels") or []
+        if variant not in curves or "SR_RETROACTIVE_FILL" in labels:
+            continue
+        eff = corrected.get(sid, outcome)
+        r_val = eff.get("outcome_r")
+        if not isinstance(r_val, (int, float)):
+            continue
+        closed_at = eff.get("closed_at") or outcome.get("closed_at")
+        closed_rows.append((str(closed_at or ""), variant, sig, eff,
+                            r_val))
+    for closed_at, variant, sig, eff, r_val in sorted(closed_rows):
+        running[variant] = round(running[variant] + r_val * 500.0, 2)
+        curves[variant].append([closed_at, running[variant]])
+        recent_outcomes.append({
+            "variant": variant, "direction": sig.get("direction"),
+            "entry": _round(sig.get("entry"), 2),
+            "origin_label": sig.get("origin_label"),
+            "outcome_r": _round(r_val, 3),
+            "pnl_dollars": _round(r_val * 500.0, 2),
+            "exit_reason": eff.get("exit_reason")
+                or eff.get("close_reason") or eff.get("reason"),
+            "closed_at": closed_at,
+        })
+    # --- v3 detail (Andy 24 Dec): stats/leaderboard/log/sessions ---
+    from collections import defaultdict as _dd
+    stats = {}
+    session_pnl = _dd(lambda: {"trades":0,"r":0.0,"pnl":0.0,"wins":0})
+    trade_log = []
+    for closed_at, variant, sig, eff, r_val in sorted(closed_rows):
+        st = stats.setdefault(variant, {"rs":[]})
+        st["rs"].append(r_val)
+        sess = sig.get("session") or eff.get("session") or "UNTAGGED"
+        sp = session_pnl[str(sess)]
+        sp["trades"] += 1; sp["r"] = round(sp["r"]+r_val,3)
+        sp["pnl"] = round(sp["pnl"]+r_val*500.0,2)
+        sp["wins"] += 1 if r_val > 0 else 0
+        trade_log.append({
+            "variant": variant, "direction": sig.get("direction"),
+            "session": sess, "origin_label": sig.get("origin_label"),
+            "entry": _round(sig.get("entry"),2),
+            "exit_price": _round(eff.get("exit_price"),2),
+            "stop": _round(sig.get("stop"),2),
+            "target": _round(sig.get("target"),2),
+            "planned_rr": _round(sig.get("planned_rr"),2),
+            "outcome_r": _round(r_val,3),
+            "pnl_dollars": _round(r_val*500.0,2),
+            "exit_reason": eff.get("exit_reason") or eff.get("close_reason") or eff.get("reason"),
+            "opened_at": sig.get("opened_at") or sig.get("trigger_time"),
+            "closed_at": closed_at,
+            "hold_minutes": eff.get("hold_minutes"),
+            "mfe_r": _round(eff.get("mfe_r"),2),
+            "mae_r": _round(eff.get("mae_r"),2),
+        })
+    variant_stats = {}
+    for v in VARIANT_ORDER:
+        rs = (stats.get(v) or {}).get("rs") or []
+        wins = [r for r in rs if r > 0]; losses = [r for r in rs if r < 0]
+        gross_w = sum(wins); gross_l = abs(sum(losses))
+        variant_stats[v] = {
+            "closed": len(rs), "wins": len(wins), "losses": len(losses),
+            "win_rate": _round(len(wins)/len(rs),4) if rs else None,
+            "profit_factor": _round(gross_w/gross_l,3) if gross_l else None,
+            "avg_r": _round(sum(rs)/len(rs),3) if rs else None,
+            "avg_win_r": _round(gross_w/len(wins),3) if wins else None,
+            "avg_loss_r": _round(-gross_l/len(losses),3) if losses else None,
+            "best_r": _round(max(rs),3) if rs else None,
+            "worst_r": _round(min(rs),3) if rs else None,
+            "total_r": _round(sum(rs),3),
+            "pnl_dollars": _round(sum(rs)*500.0,2),
+        }
+    leaderboard = sorted(
+        ({"variant": v, **variant_stats[v]} for v in VARIANT_ORDER),
+        key=lambda d: d["pnl_dollars"], reverse=True)
+    # city-now snapshot (pending/bias/regime/feed) if beside journal
+    city = {}
+    try:
+        city_path = Path(log_path).resolve().parent / "city-now.json"
+        if city_path.exists():
+            city = json.loads(city_path.read_text(encoding="utf-8"))
+    except Exception:
+        city = {}
+    research = city.get("research_team") or {}
+    regime = research.get("regime") or {}
+    profile = city.get("market_profile_prior_session") or {}
+    pending = []
+    for row in (city.get("pending_limits") or [])[:24]:
+        pending.append({
+            "variant": row.get("variant"),
+            "direction": row.get("direction"),
+            "level": row.get("level"),
+            "limit_price": _round(row.get("limit_price"), 2),
+            "stop": _round(row.get("stop"), 2),
+            "target": _round(row.get("target"), 2),
+            "planned_rr": _round(row.get("planned_rr"), 2),
+            "detail": row.get("detail"),
+        })
+    bias = city.get("session_bias_score")
+    agents = [
+        {"name": "EYE · FEED POLL", "role": "60s evaluator poll",
+         "status": poll_status or city.get("poll_status") or "—",
+         "detail": f"last poll {last_poll_at or city.get('written_at_brisbane') or '—'}"},
+        {"name": "GUARDIAN", "role": "Asia/London/NY pre-session checks",
+         "status": "SCHEDULED",
+         "detail": "08:50 / 17:50 / 00:35 Brisbane, silent unless wrong"},
+        {"name": "SCANNER · S/R LIMITS", "role": "resting limits at key levels",
+         "status": f"{len(pending)} ARMED",
+         "detail": "EQ direction + bias disarm"},
+        {"name": "RESEARCH TEAM", "role": "regime/approach/gap tags",
+         "status": "LOGGING",
+         "detail": (research.get("phase_tag") or "+research-team-logging") + f" · {len(trade_log)} forward closes scored"},
+        {"name": "SIZER", "role": "simulated live A$50k per tower",
+         "status": "A$500 / 1R", "detail": "1% risk, no prop rules"},
+        {"name": "LOGGER", "role": "shadow journal",
+         "status": f"{len(signals)} SIGNALS",
+         "detail": f"{len(outcomes)} outcomes recorded"},
+        {"name": "EXECUTOR", "role": "orders",
+         "status": "MORDOR OFF", "detail": "shadow only, no trades placed"},
+    ]
+    return {
+        "build_marker": "eye-command-centre-2026-12-24-v3",
+        "agents": agents,
+        "equity_curves_aud": curves,
+        "recent_outcomes": list(reversed(recent_outcomes[-15:])),
+        "pending_limits": pending,
+        "bias": {
+            "session_bias_score": bias,
+            "sub_session": city.get("sub_session"),
+            "session": city.get("session"),
+            "ema_trend": (city.get("bigbeluga_ema_trend") or {}).get("trend"),
+            "pdh": profile.get("pdh"), "pdl": profile.get("pdl"),
+            "pd_eq": profile.get("pd_eq"),
+            "poc": profile.get("poc"), "vah": profile.get("vah"), "val": profile.get("val"),
+            "price_vs_value": profile.get("price_vs_value"),
+        },
+        "regime": {
+            "composite": regime.get("composite"),
+            "vol_bucket": regime.get("vol_bucket"),
+            "vol_ratio": regime.get("vol_ratio"),
+            "adx14_d": regime.get("adx14_d"),
+            "atr14_15m": regime.get("atr14_15m"),
+            "asia_bucket": (research.get("asia_daytype") or {}).get("asia_bucket"),
+            "gap_tag": (research.get("gap") or {}).get("gap_tag"),
+        },
+        "feed": {
+            "poll_status": poll_status or city.get("poll_status"),
+            "last_poll_at": last_poll_at,
+            "cadence": "60s REST poll (hook), tick stream pending OANDA reconnect",
+            "written_at_brisbane": city.get("written_at_brisbane"),
+            "bid": (city.get("price") or {}).get("bid"),
+            "ask": (city.get("price") or {}).get("ask"),
+            "spread": _round((city.get("price") or {}).get("spread"),2),
+            "source": (city.get("price") or {}).get("source"),
+            "latest_5m": city.get("latest_5m_candle"),
+        },
+        "variant_stats": variant_stats,
+        "leaderboard": leaderboard,
+        "session_pnl": dict(session_pnl),
+        "trade_log": list(reversed(trade_log[-30:])),
+    }
 
 
 def build_summary(log_path=shadow_journal.DEFAULT_SHADOW_LOG,
@@ -175,10 +355,14 @@ def build_summary(log_path=shadow_journal.DEFAULT_SHADOW_LOG,
         "shadow_on": True,
         "live_price": live_price,
         "variants": variants,
+        "sim_account": sim_account.account_block(records, now=now),
         "open_signals": open_rows,
         "recent_signals": list(reversed(recent)),
         "recent_sweeps": recent_sweeps,
         "near_miss_counts": dict(near_miss.most_common(20)),
+        "dashboard": _dashboard_block(
+            records, signals, outcomes, now, poll_status,
+            last_poll_at, log_path),
         "counts": {
             "signals": len(signals),
             "outcomes": len(outcomes),
