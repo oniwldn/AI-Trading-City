@@ -1498,7 +1498,7 @@ def _money(v):
 # Shown: phone lite first screen, PC first tab, and inside the
 # tower when the Eye is clicked. Inline styles so it renders
 # identically in Streamlit markdown and the 3D scene overlay.
-EYE_BUILD = "eye-command-centre-2026-12-24-v2"
+EYE_BUILD = "eye-command-centre-2026-12-24-v3"
 
 def _esc(v):
     return _html.escape(str(v if v is not None else "—"))
@@ -1531,16 +1531,28 @@ def _sparkline(points, colour):
             f'stroke="{colour}" stroke-width="2" '
             f'vector-effect="non-scaling-stroke"/></svg>')
 
+def _pct(v):
+    return f"{v*100:.0f}%" if isinstance(v,(int,float)) else "—"
+
+def _bar(pct, colour):
+    pct = max(0.0, min(100.0, pct or 0))
+    return (f'<div style="height:8px;background:#16202b;border-radius:99px;'
+            f'overflow:hidden;margin-top:4px"><div style="height:100%;'
+            f'width:{pct:.0f}%;background:{colour}"></div></div>')
+
 def eye_panel_html(summary, price=None):
     summary = summary or {}
     dash = summary.get("dashboard") or {}
     sim = summary.get("sim_account") or {}
     towers = sim.get("towers") or {}
     variants = summary.get("variants") or {}
+    stats = dash.get("variant_stats") or {}
     open_signals = summary.get("open_signals") or []
     if price is None:
         live = summary.get("live_price") or {}
         price = live.get("bid") if isinstance(live, dict) else live
+    if price is None:
+        price = (dash.get("feed") or {}).get("bid")
     bias = dash.get("bias") or {}
     regime = dash.get("regime") or {}
     feed = dash.get("feed") or {}
@@ -1550,174 +1562,259 @@ def eye_panel_html(summary, price=None):
         if isinstance(sig, dict):
             open_by_variant.setdefault(sig.get("variant"), []).append(sig)
     pending = dash.get("pending_limits") or []
-
     card = ("background:#0b0f14;border:1px solid #1e2a36;"
             "border-radius:10px;padding:10px 12px;box-sizing:border-box")
     label = ("font-size:10px;letter-spacing:1.6px;color:#7d8a99;"
              "text-transform:uppercase")
-    # Agent team cards
-    agents = dash.get("agents") or [
-        {"name": "EYE", "status": "WATCHING", "role": "Feed poll",
-         "detail": "60s REST"},
-        {"name": "EXECUTOR", "status": "MORDOR OFF",
-         "role": "Shadow only", "detail": "Nothing trades"},
+    head = ('<div style="font-size:13px;font-weight:900;letter-spacing:1.5px;'
+            'margin:16px 0 8px">%s</div>')
+    grid = ('<div style="display:grid;grid-template-columns:'
+            'repeat(auto-fit,minmax(%dpx,1fr));gap:8px">')
+    # ticker strip
+    ticker_items = [
+        ("US100", _fmt(price)), ("BID/ASK", f"{_fmt(feed.get('bid'))} / {_fmt(feed.get('ask'))}"),
+        ("SPREAD", _fmt(feed.get('spread'),2)), ("SESSION", _esc(bias.get("sub_session"))),
+        ("BIAS", _esc(bias.get("session_bias_score"))), ("EMA", _esc(bias.get("ema_trend"))),
+        ("REGIME", f"{_esc(regime.get('composite'))}/{_esc(regime.get('vol_bucket'))}"),
+        ("FEED", _esc(feed.get("poll_status"))),
+        ("LAST POLL", _esc(feed.get("last_poll_at") or summary.get("last_poll_at"))),
     ]
+    ticker = "".join(
+        f'<span style="white-space:nowrap"><span style="{label}">{k}</span> '
+        f'<b style="color:#e8eef4">{v}</b></span>' for k, v in ticker_items)
+    ticker_html = (f'<div style="display:flex;gap:16px;overflow-x:auto;'
+                   f'padding:8px 2px;border-top:1px solid #1e2a36;'
+                   f'border-bottom:1px solid #1e2a36;margin-top:10px;'
+                   f'font-size:12px">{ticker}</div>'
+                   f'<div style="font-size:11px;color:#7d8a99;margin-top:4px">'
+                   f'{_esc(feed.get("cadence"))} · {_esc(feed.get("source"))}</div>')
+    # levels map
+    levels = [("PDH", bias.get("pdh")), ("VAH", bias.get("vah")),
+              ("POC", bias.get("poc")), ("PD EQ", bias.get("pd_eq")),
+              ("VAL", bias.get("val")), ("PDL", bias.get("pdl"))]
+    lv = [(n, v) for n, v in levels if isinstance(v, (int, float))]
+    level_html = ""
+    if lv and isinstance(price, (int, float)):
+        lo = min([v for _, v in lv] + [price]); hi = max([v for _, v in lv] + [price])
+        span = (hi - lo) or 1
+        rows = ""
+        for n, v in sorted(lv, key=lambda x: -x[1]):
+            pos = (v - lo) / span * 100
+            dist = v - price
+            rows += (f'<div style="display:grid;grid-template-columns:52px 1fr 118px;'
+                     f'gap:8px;align-items:center;font-size:11px;padding:2px 0">'
+                     f'<span style="color:#7d8a99">{n}</span>'
+                     f'<span style="position:relative;height:6px;background:#16202b;'
+                     f'border-radius:99px"><span style="position:absolute;left:{pos:.0f}%;'
+                     f'top:-3px;width:3px;height:12px;background:#ffb84d"></span></span>'
+                     f'<span style="color:#e8eef4">{_fmt(v)} '
+                     f'<span style="color:{_pnl_colour(dist)}">({dist:+.0f}pt)</span></span></div>')
+        ppos = (price - lo) / span * 100
+        level_html = (f'<div style="{card}"><div style="{label}">Levels map · '
+                      f'price {_fmt(price)} at {ppos:.0f}% of PD range · '
+                      f'{_esc(bias.get("price_vs_value"))}</div>{rows}</div>')
+    # agents
+    agents = dash.get("agents") or []
     agent_cards = "".join(
         f'<div style="{card}"><div style="{label}">'
         f'<span style="color:#2ee66b">●</span> {_esc(a.get("name"))}</div>'
-        f'<div style="font-size:15px;font-weight:800;color:#e8eef4;'
-        f'margin-top:3px">{_esc(a.get("status"))}</div>'
+        f'<div style="font-size:15px;font-weight:800;color:#e8eef4;margin-top:3px">'
+        f'{_esc(a.get("status"))}</div>'
         f'<div style="font-size:11px;color:#9aa4b2;margin-top:2px">'
         f'{_esc(a.get("role"))} — {_esc(a.get("detail"))}</div></div>'
         for a in agents)
-    # Variant cards A-G, live first-class
+    # leaderboard + stats
+    board = dash.get("leaderboard") or []
+    if not board:
+        board = [{"variant": v, "pnl_dollars": ((towers.get(v) or {}).get("forward") or {}).get("total_pnl_dollars") or 0}
+                 for v in VARIANT_KEYS]
+        board.sort(key=lambda d: d["pnl_dollars"], reverse=True)
+    board_rows = ""
+    for i, d in enumerate(board):
+        v = d.get("variant"); st = stats.get(v) or d
+        fwd = (towers.get(v) or {}).get("forward") or {}
+        board_rows += (
+            f'<div style="display:grid;grid-template-columns:26px 52px 1fr auto;gap:8px;'
+            f'font-size:12px;padding:5px 0;border-top:1px solid #16202b;align-items:center">'
+            f'<span style="color:#ffb84d;font-weight:900">#{i+1}</span>'
+            f'<b style="color:#e8eef4">{_esc(str(v).replace("V2.1-",""))}</b>'
+            f'<span style="color:#9aa4b2">WR {_pct(st.get("win_rate"))} · '
+            f'PF {_fmt(st.get("profit_factor"),2)} · avg {_fmt(st.get("avg_r"),2)}R · '
+            f'best {_fmt(st.get("best_r"),2)}R · worst {_fmt(st.get("worst_r"),2)}R</span>'
+            f'<b style="color:{_pnl_colour(d.get("pnl_dollars"))}">'
+            f'{_money(fwd.get("equity"))} · {_signed_money(d.get("pnl_dollars"))}</b></div>')
+    # session pnl
+    sess = dash.get("session_pnl") or {}
+    sess_rows = "".join(
+        f'<div style="display:flex;justify-content:space-between;font-size:12px;'
+        f'padding:5px 0;border-top:1px solid #16202b">'
+        f'<span style="color:#e8eef4">{_esc(k)}</span>'
+        f'<span style="color:#9aa4b2">{d.get("trades")} trades · {d.get("wins")}W</span>'
+        f'<b style="color:{_pnl_colour(d.get("pnl"))}">{d.get("r",0):+.2f}R / '
+        f'{_signed_money(d.get("pnl"))}</b></div>'
+        for k, d in sorted(sess.items(), key=lambda kv: -(kv[1].get("pnl") or 0))
+    ) or '<div style="font-size:12px;color:#9aa4b2">Arrives with next summary publish.</div>'
+    # variant cards with progress bars + stats
     variant_cards = ""
     for v in VARIANT_KEYS:
         short = VARIANT_LABELS[v].split(" ·")[0]
         fwd = (towers.get(v) or {}).get("forward") or {}
         bucket = variants.get(v) or {}
+        st = stats.get(v) or {}
         opens = open_by_variant.get(v) or []
         live_badge = (
-            '<span style="background:#ff4d4d;color:#fff;font-size:10px;'
-            'font-weight:800;padding:2px 7px;border-radius:99px">'
-            '● LIVE IN TRADE</span>' if opens else
-            '<span style="background:#16202b;color:#7d8a99;font-size:10px;'
-            'font-weight:700;padding:2px 7px;border-radius:99px">'
-            'WATCHING</span>')
+            '<span style="background:#ff4d4d;color:#fff;font-size:10px;font-weight:800;'
+            'padding:2px 7px;border-radius:99px">● LIVE IN TRADE</span>' if opens else
+            '<span style="background:#16202b;color:#7d8a99;font-size:10px;font-weight:700;'
+            'padding:2px 7px;border-radius:99px">WATCHING</span>')
         trade_lines = ""
         for sig in opens:
             entry, stop = sig.get("entry"), sig.get("stop")
             target = sig.get("target") or sig.get("dol_price")
             direction = str(sig.get("direction") or "").upper()
             live_r = None
-            if all(isinstance(x, (int, float))
-                   for x in (price, entry, stop)) and entry != stop:
+            if all(isinstance(x,(int,float)) for x in (price,entry,stop)) and entry != stop:
                 sign = 1 if direction == "LONG" else -1
                 live_r = sign * (price - entry) / abs(entry - stop)
-            live_text = (f'<b style="color:{_pnl_colour(live_r)}">'
-                         f'{live_r:+.2f}R / {_signed_money(live_r * 500)}'
-                         f'</b>' if live_r is not None else "live R —")
+            live_text = (f'<b style="color:{_pnl_colour(live_r)}">{live_r:+.2f}R / '
+                         f'{_signed_money(live_r*500)}</b>' if live_r is not None else "live R —")
+            prog = ""
+            if all(isinstance(x,(int,float)) for x in (price,entry,stop,target)) and target != stop:
+                pct = (price - stop) / (target - stop) * 100
+                if direction == "SHORT":
+                    pct = (stop - price) / (stop - target) * 100 if stop != target else 0
+                prog = (f'<div style="font-size:10px;color:#7d8a99;margin-top:5px">'
+                        f'STOP {_fmt(stop)} → TARGET {_fmt(target)} · {pct:.0f}% of way</div>'
+                        + _bar(pct, "#2ee66b" if (live_r or 0) >= 0 else "#ff4d4d"))
             trade_lines += (
                 f'<div style="font-size:12px;color:#e8eef4;margin-top:6px;'
-                f'border-top:1px solid #1e2a36;padding-top:6px">'
-                f'<b>{direction}</b> @ {_fmt(entry)} · stop {_fmt(stop)} · '
-                f'target {_fmt(target)} ({_esc(sig.get("dol_label"))})<br>'
-                f'planned {_fmt(sig.get("planned_rr"), 2)}R · {live_text}'
-                f'</div>')
+                f'border-top:1px solid #1e2a36;padding-top:6px"><b>{direction}</b> @ '
+                f'{_fmt(entry)} · stop {_fmt(stop)} · target {_fmt(target)} '
+                f'({_esc(sig.get("dol_label"))})<br>planned {_fmt(sig.get("planned_rr"),2)}R · '
+                f'{live_text}{prog}</div>')
         if not opens:
-            pend = [p for p in pending
-                    if str(p.get("variant") or "").endswith(short)
-                    or p.get("variant") == v]
+            pend = [p for p in pending if p.get("variant") == v]
             if pend:
                 p = pend[0]
-                trade_lines = (
-                    f'<div style="font-size:12px;color:#9aa4b2;'
-                    f'margin-top:6px">Limit armed: '
-                    f'{_esc(p.get("direction"))} {_esc(p.get("level"))} @ '
-                    f'{_fmt(p.get("limit_price"))}</div>')
+                dist = ""
+                if isinstance(price,(int,float)) and isinstance(p.get("limit_price"),(int,float)):
+                    dist = f' · {abs(p["limit_price"]-price):.0f}pt away'
+                trade_lines = (f'<div style="font-size:12px;color:#9aa4b2;margin-top:6px">'
+                               f'Limit armed: {_esc(p.get("direction"))} {_esc(p.get("level"))} @ '
+                               f'{_fmt(p.get("limit_price"))}{dist} · {_fmt(p.get("planned_rr"),2)}R</div>')
         pnl = fwd.get("total_pnl_dollars")
         variant_cards += (
-            f'<div style="{card}">'
-            f'<div style="display:flex;justify-content:space-between;'
-            f'align-items:center;gap:8px"><span style="font-size:16px;'
-            f'font-weight:900;color:#e8eef4">VARIANT {_esc(short)}</span>'
-            f'{live_badge}</div>'
-            f'<div style="font-size:11px;color:#7d8a99">'
-            f'{_esc(VARIANT_LABELS[v])}</div>'
-            f'<div style="font-size:24px;font-weight:900;'
-            f'color:#e8eef4;margin-top:6px">'
+            f'<div style="{card}"><div style="display:flex;justify-content:space-between;'
+            f'align-items:center;gap:8px"><span style="font-size:16px;font-weight:900;'
+            f'color:#e8eef4">VARIANT {_esc(short)}</span>{live_badge}</div>'
+            f'<div style="font-size:11px;color:#7d8a99">{_esc(VARIANT_LABELS[v])}</div>'
+            f'<div style="font-size:24px;font-weight:900;color:#e8eef4;margin-top:6px">'
             f'{_money(fwd.get("equity"))}</div>'
-            f'<div style="font-size:12px;color:{_pnl_colour(pnl)}">'
-            f'{_signed_money(pnl)} total · today '
-            f'{_signed_money(fwd.get("today_pnl_dollars"))}</div>'
-            + _sparkline((dash.get("equity_curves_aud") or {}).get(v),
-                         _pnl_colour(pnl))
-            + f'<div style="font-size:11px;color:#9aa4b2">'
+            f'<div style="font-size:12px;color:{_pnl_colour(pnl)}">{_signed_money(pnl)} total · '
+            f'today {_signed_money(fwd.get("today_pnl_dollars"))}</div>'
+            + _sparkline((dash.get("equity_curves_aud") or {}).get(v), _pnl_colour(pnl))
+            + f'<div style="font-size:11px;color:#9aa4b2;line-height:1.6">'
             f'DD {_money(fwd.get("drawdown_from_peak_dollars"))} · '
             f'{bucket.get("wins") or 0}W/{bucket.get("losses") or 0}L · '
-            f'{bucket.get("total_r") or 0:+.2f}R</div>'
-            f'{trade_lines}</div>')
-    outcomes = dash.get("recent_outcomes") or []
-    outcome_lines = "".join(
-        f'<div style="display:flex;justify-content:space-between;gap:10px;'
-        f'font-size:12px;padding:5px 0;border-top:1px solid #16202b">'
-        f'<span style="color:#e8eef4">{_esc(o.get("variant"))} '
-        f'{_esc(o.get("direction"))} {_esc(o.get("origin_label"))}</span>'
+            f'WR {_pct(st.get("win_rate"))} · PF {_fmt(st.get("profit_factor"),2)}<br>'
+            f'avg {_fmt(st.get("avg_r"),2)}R · avg win {_fmt(st.get("avg_win_r"),2)}R · '
+            f'avg loss {_fmt(st.get("avg_loss_r"),2)}R<br>'
+            f'best {_fmt(st.get("best_r"),2)}R · worst {_fmt(st.get("worst_r"),2)}R · '
+            f'total {bucket.get("total_r") or 0:+.2f}R</div>{trade_lines}</div>')
+    # large equity curve (all towers, SVG)
+    curves = dash.get("equity_curves_aud") or {}
+    colours = ["#2ee66b","#4da3ff","#ffb84d","#ff4dd2","#b84dff","#ff4d4d","#4dffe0","#e8eef4"]
+    allpts = []
+    series = []
+    for i, v in enumerate(VARIANT_KEYS):
+        pts = [pt[1] for pt in (curves.get(v) or [])
+               if isinstance(pt,list) and len(pt)>1 and isinstance(pt[1],(int,float))]
+        if len(pts) > 1:
+            series.append((VARIANT_LABELS[v].split(" ·")[0], pts, colours[i % len(colours)]))
+            allpts += pts
+    curve_html = ""
+    if series:
+        lo, hi = min(allpts), max(allpts); span = (hi-lo) or 1
+        lines = ""
+        for name, pts, col in series:
+            coords = " ".join(f"{j/(len(pts)-1)*600:.0f},{150-(p-lo)/span*140:.0f}"
+                              for j,p in enumerate(pts))
+            lines += (f'<polyline points="{coords}" fill="none" stroke="{col}" '
+                      f'stroke-width="2" vector-effect="non-scaling-stroke"/>')
+        legend = " · ".join(f'<span style="color:{c}">■ {n} {_money(p[-1])}</span>'
+                            for n,p,c in series)
+        curve_html = (f'<div style="{card}"><div style="{label}">Equity curves A$ · '
+                      f'forward per closed trade · range {_money(lo)}–{_money(hi)}</div>'
+                      f'<svg viewBox="0 0 600 160" preserveAspectRatio="none" '
+                      f'style="width:100%;height:160px;display:block;margin-top:6px">{lines}</svg>'
+                      f'<div style="font-size:11px;color:#9aa4b2">{legend}</div></div>')
+    # trade log table
+    log = dash.get("trade_log") or dash.get("recent_outcomes") or []
+    log_rows = "".join(
+        f'<div style="display:grid;grid-template-columns:44px 62px 1fr auto;gap:8px;'
+        f'font-size:11px;padding:5px 0;border-top:1px solid #16202b;align-items:center">'
+        f'<b style="color:#e8eef4">{_esc(str(o.get("variant") or "").replace("V2.1-",""))}</b>'
+        f'<span style="color:#9aa4b2">{_esc(o.get("direction"))}</span>'
+        f'<span style="color:#9aa4b2">{_esc(o.get("origin_label"))} · '
+        f'{_fmt(o.get("entry"))}→{_fmt(o.get("exit_price"))} · {_esc(o.get("exit_reason"))} · '
+        f'{_esc(str(o.get("closed_at") or "")[:16])}</span>'
         f'<b style="color:{_pnl_colour(o.get("pnl_dollars"))}">'
-        f'{(o.get("outcome_r") or 0):+.2f}R / '
-        f'{_signed_money(o.get("pnl_dollars"))}</b></div>'
-        for o in outcomes[:8]) or (
-        '<div style="font-size:12px;color:#9aa4b2">None yet.</div>')
+        f'{(o.get("outcome_r") or 0):+.2f}R / {_signed_money(o.get("pnl_dollars"))}</b></div>'
+        for o in log[:20]) or '<div style="font-size:12px;color:#9aa4b2">None yet.</div>'
     pending_lines = "".join(
-        f'<div style="font-size:12px;color:#c7d0da;padding:4px 0;'
-        f'border-top:1px solid #16202b"><b>{_esc(p.get("variant"))} '
-        f'{_esc(p.get("direction"))}</b> {_esc(p.get("level"))} @ '
-        f'{_fmt(p.get("limit_price"))} · stop {_fmt(p.get("stop"))} · '
-        f'target {_fmt(p.get("target"))} · '
-        f'{_fmt(p.get("planned_rr"), 2)}R</div>'
-        for p in pending[:12]) or (
-        '<div style="font-size:12px;color:#9aa4b2">None armed.</div>')
+        f'<div style="font-size:12px;color:#c7d0da;padding:4px 0;border-top:1px solid #16202b">'
+        f'<b>{_esc(p.get("variant"))} {_esc(p.get("direction"))}</b> {_esc(p.get("level"))} @ '
+        f'{_fmt(p.get("limit_price"))} · stop {_fmt(p.get("stop"))} · target '
+        f'{_fmt(p.get("target"))} · {_fmt(p.get("planned_rr"),2)}R'
+        + (f' · {abs(p["limit_price"]-price):.0f}pt away'
+           if isinstance(price,(int,float)) and isinstance(p.get("limit_price"),(int,float)) else '')
+        + '</div>' for p in pending[:16]) or \
+        '<div style="font-size:12px;color:#9aa4b2">None armed.</div>'
     today_pnl = agg.get("today_pnl_dollars")
+    counts = summary.get("counts") or {}
     return (
-        '<div id="eyeCommandCentre" style="background:#05080c;'
-        'border:1px solid #243447;border-radius:14px;padding:14px;'
-        'font-family:ui-monospace,Menlo,Consolas,monospace;'
+        '<div id="eyeCommandCentre" style="background:#05080c;border:1px solid #243447;'
+        'border-radius:14px;padding:14px;font-family:ui-monospace,Menlo,Consolas,monospace;'
         'color:#e8eef4;box-sizing:border-box;width:100%">'
-        '<div style="display:flex;justify-content:space-between;'
-        'flex-wrap:wrap;gap:8px;align-items:center">'
-        '<div style="font-size:20px;font-weight:900;letter-spacing:1px">'
-        '👁 EYE · COMMAND CENTRE</div>'
-        '<span style="background:#2ee66b;color:#04140a;font-size:11px;'
-        'font-weight:900;padding:3px 9px;border-radius:99px">'
-        '● SHADOW LIVE</span></div>'
-        f'<div style="font-size:11px;color:#7d8a99;margin-top:4px">'
-        f'Build {EYE_BUILD} · simulated A$50k per tower · A$500/R · '
-        f'Mordor off · nothing trades</div>'
-        '<div style="display:grid;grid-template-columns:'
-        'repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:12px">'
-        f'<div style="{card}"><div style="{label}">US100</div>'
-        f'<div style="font-size:24px;font-weight:900">{_fmt(price)}</div>'
-        f'<div style="font-size:11px;color:#9aa4b2">'
-        f'{_esc(bias.get("sub_session"))} · bias '
-        f'{_esc(bias.get("session_bias_score"))} · EMA '
-        f'{_esc(bias.get("ema_trend"))}</div></div>'
-        f'<div style="{card}"><div style="{label}">City today</div>'
-        f'<div style="font-size:24px;font-weight:900;'
-        f'color:{_pnl_colour(today_pnl)}">{_signed_money(today_pnl)}</div>'
-        f'<div style="font-size:11px;color:#9aa4b2">aggregate scale only, '
-        f'variants never pooled</div></div>'
-        f'<div style="{card}"><div style="{label}">Live in trade</div>'
-        f'<div style="font-size:24px;font-weight:900">'
-        f'{len(open_signals)} variant{"s" if len(open_signals) != 1 else ""}'
-        f'</div><div style="font-size:11px;color:#9aa4b2">'
-        f'{len(pending)} limits armed</div></div>'
-        f'<div style="{card}"><div style="{label}">Regime / feed</div>'
-        f'<div style="font-size:16px;font-weight:800;margin-top:4px">'
-        f'{_esc(regime.get("composite"))} · {_esc(regime.get("vol_bucket"))}'
-        f' vol</div><div style="font-size:11px;color:#9aa4b2">'
-        f'{_esc(feed.get("poll_status"))} · {_esc(feed.get("cadence"))} · '
-        f'last {_esc(feed.get("last_poll_at") or summary.get("last_poll_at"))}'
-        f'</div></div></div>'
-        f'<div style="font-size:12px;color:#9aa4b2;margin-top:10px">'
-        f'PDH {_fmt(bias.get("pdh"))} · EQ {_fmt(bias.get("pd_eq"))} · '
-        f'PDL {_fmt(bias.get("pdl"))} · POC {_fmt(bias.get("poc"))} · '
-        f'{_esc(bias.get("price_vs_value"))}</div>'
-        '<div style="font-size:13px;font-weight:900;letter-spacing:1.5px;'
-        'margin:16px 0 8px">AGENT TEAM</div>'
-        '<div style="display:grid;grid-template-columns:'
-        'repeat(auto-fit,minmax(160px,1fr));gap:8px">'
-        + agent_cards + '</div>'
-        '<div style="font-size:13px;font-weight:900;letter-spacing:1.5px;'
-        'margin:16px 0 8px">VARIANTS · LIVE & EQUITY</div>'
-        '<div style="display:grid;grid-template-columns:'
-        'repeat(auto-fit,minmax(210px,1fr));gap:8px">'
-        + variant_cards + '</div>'
-        '<div style="display:grid;grid-template-columns:'
-        'repeat(auto-fit,minmax(240px,1fr));gap:8px;margin-top:14px">'
-        f'<div style="{card}"><div style="{label}">Pending limits '
-        f'({len(pending)})</div>{pending_lines}</div>'
-        f'<div style="{card}"><div style="{label}">Recent outcomes</div>'
-        f'{outcome_lines}</div></div></div>')
+        '<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;align-items:center">'
+        '<div style="font-size:20px;font-weight:900;letter-spacing:1px">👁 EYE · COMMAND CENTRE</div>'
+        '<span style="background:#2ee66b;color:#04140a;font-size:11px;font-weight:900;'
+        'padding:3px 9px;border-radius:99px">● SHADOW LIVE</span></div>'
+        f'<div style="font-size:11px;color:#7d8a99;margin-top:4px">Build {EYE_BUILD} · '
+        f'simulated A$50k per tower · A$500/R · Mordor off · nothing trades · '
+        f'{counts.get("signals",0)} signals · {counts.get("outcomes",0)} outcomes · '
+        f'{counts.get("open",len(open_signals))} open</div>'
+        + ticker_html
+        + (grid % 150)
+        + f'<div style="{card}"><div style="{label}">City today</div>'
+          f'<div style="font-size:24px;font-weight:900;color:{_pnl_colour(today_pnl)}">'
+          f'{_signed_money(today_pnl)}</div><div style="font-size:11px;color:#9aa4b2">'
+          f'aggregate scale only, variants never pooled</div></div>'
+          f'<div style="{card}"><div style="{label}">Live in trade</div>'
+          f'<div style="font-size:24px;font-weight:900">{len(open_signals)} '
+          f'variant{"s" if len(open_signals)!=1 else ""}</div>'
+          f'<div style="font-size:11px;color:#9aa4b2">{len(pending)} limits armed</div></div>'
+          f'<div style="{card}"><div style="{label}">Regime</div>'
+          f'<div style="font-size:16px;font-weight:800;margin-top:4px">'
+          f'{_esc(regime.get("composite"))} · {_esc(regime.get("vol_bucket"))} vol</div>'
+          f'<div style="font-size:11px;color:#9aa4b2">vol ratio {_fmt(regime.get("vol_ratio"),2)} · '
+          f'ADX {_fmt(regime.get("adx14_d"),1)} · ATR15 {_fmt(regime.get("atr14_15m"),1)} · '
+          f'Asia {_esc(regime.get("asia_bucket"))} · gap {_esc(regime.get("gap_tag"))}</div></div>'
+        + '</div>'
+        + (head % "LEVELS MAP") + level_html
+        + (head % "AGENT TEAM") + (grid % 160) + agent_cards + '</div>'
+        + (head % "LEADERBOARD · WIN RATE / PROFIT FACTOR / AVG R")
+        + f'<div style="{card}">{board_rows}</div>'
+        + (head % "EQUITY CURVES") + curve_html
+        + (head % "VARIANTS · LIVE & EQUITY") + (grid % 210) + variant_cards + '</div>'
+        + (grid % 260)
+        + f'<div style="{card}"><div style="{label}">Session P&amp;L (forward)</div>{sess_rows}</div>'
+          f'<div style="{card}"><div style="{label}">Pending queue ({len(pending)})</div>{pending_lines}</div>'
+        + '</div>'
+        + (head % "TRADE LOG · LAST 20 FORWARD CLOSES")
+        + f'<div style="{card}">{log_rows}</div>'
+        + '</div>')
+
 
 def render_command_centre(summary):
     """Agent/equity command centre (Andy 24 Dec 2026, kruksi-style
