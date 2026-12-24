@@ -55,6 +55,13 @@ def _signal_row(signal, outcome=None):
         "dol_label": signal.get("dol_label"),
         "dol_price": _round(signal.get("dol_price"), 2),
         "labels": list(signal.get("labels") or []),
+        "retroactive": "SR_RETROACTIVE_FILL" in (signal.get("labels") or []),
+        "original_stop": _round(signal.get("stop"), 2),
+        "active_stop": _round(signal.get("active_stop"), 2),
+        "hybrid_lock_floor_r": signal.get("hybrid_lock_floor_r"),
+        "eq_partial_price": _round(signal.get("eq_partial_price"), 2),
+        "eq_partial_label": signal.get("eq_partial_label"),
+        "eq_partial_fraction": signal.get("eq_partial_fraction"),
         "entry_model": signal.get("entry_model") or (
             (signal.get("factor_metrics") or {}).get(
                 "entry_model") or {}).get("model"),
@@ -98,10 +105,15 @@ def _dashboard_block(records, signals, outcomes, now, poll_status,
     outcomes. Display only, derived from journal + city-now."""
     # Equity curves: forward only (exclude retroactive/research),
     # corrections supersede originals.
+    # Corrections supersede originals via effective_records
+    # (corrected_outcome_r, not outcome_r -- reading the raw
+    # correction record dropped corrected trades entirely,
+    # Andy audit 24 Dec v8).
+    eff_outcomes = {
+        r.get("signal_id"): r
+        for r in shadow_journal.effective_records(records)
+        if r.get("record_type") == "outcome"}
     corrected = {}
-    for r in records:
-        if r.get("record_type") == "outcome_correction":
-            corrected[r.get("signal_id")] = r
     sig_by_id = {s.get("signal_id"): s for s in signals}
     curves = {v: [[None, 50000.0]] for v in VARIANT_ORDER}
     running = {v: 50000.0 for v in VARIANT_ORDER}
@@ -113,14 +125,14 @@ def _dashboard_block(records, signals, outcomes, now, poll_status,
         labels = sig.get("labels") or []
         if variant not in curves or "SR_RETROACTIVE_FILL" in labels:
             continue
-        eff = corrected.get(sid, outcome)
+        eff = eff_outcomes.get(sid, outcome)
         r_val = eff.get("outcome_r")
         if not isinstance(r_val, (int, float)):
             continue
         closed_at = eff.get("closed_at") or outcome.get("closed_at")
         closed_rows.append((str(closed_at or ""), variant, sig, eff,
                             r_val))
-    for closed_at, variant, sig, eff, r_val in sorted(closed_rows):
+    for closed_at, variant, sig, eff, r_val in sorted(closed_rows, key=lambda x: (x[0], x[1])):
         running[variant] = round(running[variant] + r_val * 500.0, 2)
         curves[variant].append([closed_at, running[variant]])
         recent_outcomes.append({
@@ -138,7 +150,7 @@ def _dashboard_block(records, signals, outcomes, now, poll_status,
     stats = {}
     session_pnl = _dd(lambda: {"trades":0,"r":0.0,"pnl":0.0,"wins":0})
     trade_log = []
-    for closed_at, variant, sig, eff, r_val in sorted(closed_rows):
+    for closed_at, variant, sig, eff, r_val in sorted(closed_rows, key=lambda x: (x[0], x[1])):
         st = stats.setdefault(variant, {"rs":[]})
         st["rs"].append(r_val)
         sess = sig.get("session") or eff.get("session") or "UNTAGGED"
@@ -167,9 +179,11 @@ def _dashboard_block(records, signals, outcomes, now, poll_status,
     for v in VARIANT_ORDER:
         rs = (stats.get(v) or {}).get("rs") or []
         wins = [r for r in rs if r > 0]; losses = [r for r in rs if r < 0]
+        scratches = [r for r in rs if r == 0]
         gross_w = sum(wins); gross_l = abs(sum(losses))
         variant_stats[v] = {
             "closed": len(rs), "wins": len(wins), "losses": len(losses),
+            "scratches": len(scratches),
             "win_rate": _round(len(wins)/len(rs),4) if rs else None,
             "profit_factor": _round(gross_w/gross_l,3) if gross_l else None,
             "avg_r": _round(sum(rs)/len(rs),3) if rs else None,
@@ -204,32 +218,66 @@ def _dashboard_block(records, signals, outcomes, now, poll_status,
             "stop": _round(row.get("stop"), 2),
             "target": _round(row.get("target"), 2),
             "planned_rr": _round(row.get("planned_rr"), 2),
+            "eq_targets": row.get("eq_targets"),
             "detail": row.get("detail"),
         })
     bias = city.get("session_bias_score")
     agents = [
-        {"name": "EYE · FEED POLL", "role": "60s evaluator poll",
+        {"name": "EYE · FEED POLL", "kind": "LIVE POLL", "role": "60s evaluator poll (only live process here)",
          "status": poll_status or city.get("poll_status") or "—",
          "detail": f"last poll {last_poll_at or city.get('written_at_brisbane') or '—'}"},
-        {"name": "GUARDIAN", "role": "Asia/London/NY pre-session checks",
+        {"name": "GUARDIAN", "kind": "SCHEDULED", "role": "Asia/London/NY pre-session checks (cron, not always-on)",
          "status": "SCHEDULED",
          "detail": "08:50 / 17:50 / 00:35 Brisbane, silent unless wrong"},
-        {"name": "SCANNER · S/R LIMITS", "role": "resting limits at key levels",
+        {"name": "SCANNER · S/R LIMITS", "kind": "ENGINE RULE", "role": "resting limits at key levels (in evaluator)",
          "status": f"{len(pending)} ARMED",
          "detail": "EQ direction + bias disarm"},
-        {"name": "RESEARCH TEAM", "role": "regime/approach/gap tags",
+        {"name": "RESEARCH TEAM", "kind": "LOGGING CODE", "role": "regime/approach/gap tags (not separate agents)",
          "status": "LOGGING",
          "detail": (research.get("phase_tag") or "+research-team-logging") + f" · {len(trade_log)} forward closes scored"},
-        {"name": "SIZER", "role": "simulated live A$50k per tower",
+        {"name": "SIZER", "kind": "RULE", "role": "simulated live A$50k per tower",
          "status": "A$500 / 1R", "detail": "1% risk, no prop rules"},
-        {"name": "LOGGER", "role": "shadow journal",
+        {"name": "LOGGER", "kind": "JOURNAL", "role": "shadow journal",
          "status": f"{len(signals)} SIGNALS",
          "detail": f"{len(outcomes)} outcomes recorded"},
-        {"name": "EXECUTOR", "role": "orders",
+        {"name": "EXECUTOR", "kind": "OFF", "role": "orders",
          "status": "MORDOR OFF", "detail": "shadow only, no trades placed"},
     ]
+    _info_reasons = {"SWEEP_FLAGGED", "SR_LIMIT_PENDING",
+                     "F_ANTICIPATORY_PENDING", "R8_WAITING_RESWEEP",
+                     "R8_SETUP_PENDING", "MARKET_CLOSED"}
+    _audit_reasons = [r.get("reason") for r in records
+                      if r.get("record_type") == "invalidation"]
+    audit_counts = {
+        "audit_total": len(_audit_reasons),
+        "blocked_gate": sum(1 for r in _audit_reasons
+                            if r not in _info_reasons),
+        "informational": sum(1 for r in _audit_reasons
+                             if r in _info_reasons),
+    }
+    # Open trades enriched with resolver active stop from
+    # city-now (hybrid floors), retroactive + EQ partial.
+    _city_open = {r.get("signal_id"): r
+                  for r in (city.get("open_shadow_trades") or [])}
+    open_enriched = []
+    for sig in signals:
+        if sig.get("signal_id") in outcomes:
+            continue
+        row = _signal_row(sig)
+        co = _city_open.get(sig.get("signal_id")) or {}
+        if co.get("active_stop") is not None:
+            row["active_stop"] = _round(co.get("active_stop"), 2)
+        row["hybrid_lock_floor_r"] = co.get("hybrid_lock_floor_r")
+        row["eq_partial_taken"] = co.get("eq_partial_taken")
+        open_enriched.append(row)
+    # Engine PD levels (pending eq_targets) beat profile
+    # prior-session levels, which differed by ~0.4pt.
+    _eqt = next((p.get("eq_targets") for p in pending
+                 if p.get("eq_targets")), None) or {}
     return {
-        "build_marker": "eye-command-centre-2026-12-24-v5",
+        "build_marker": "eye-command-centre-2026-12-24-v8",
+        "audit_counts": audit_counts,
+        "open_signals": open_enriched,
         "agents": agents,
         "equity_curves_aud": curves,
         "recent_outcomes": list(reversed(recent_outcomes[-15:])),
@@ -239,8 +287,12 @@ def _dashboard_block(records, signals, outcomes, now, poll_status,
             "sub_session": city.get("sub_session"),
             "session": city.get("session"),
             "ema_trend": (city.get("bigbeluga_ema_trend") or {}).get("trend"),
-            "pdh": profile.get("pdh"), "pdl": profile.get("pdl"),
-            "pd_eq": profile.get("pd_eq"),
+            "pdh": _eqt.get("pdh") or profile.get("pdh"),
+            "pdl": _eqt.get("pdl") or profile.get("pdl"),
+            "pd_eq": _eqt.get("pd_eq") or profile.get("pd_eq"),
+            "levels_source": ("engine PD levels" if _eqt else
+                              "prior-session profile"),
+            "profile_pdh": profile.get("pdh"),
             "poc": profile.get("poc"), "vah": profile.get("vah"), "val": profile.get("val"),
             "price_vs_value": profile.get("price_vs_value"),
         },
@@ -543,8 +595,10 @@ class SummaryPublisher:
             state = self._read_state()
             signature = list(_counts_signature(summary))
             last_at = state.get("last_published_at")
-            due = (force or signature != state.get("signature")
-                   or bool(summary.get("open_signals")))
+            # Publish every poll (Andy audit 24 Dec): price/
+            # bias/pending must not sit up to 15min stale
+            # when flat. Build already ran every poll.
+            due = True
             if not due and last_at:
                 try:
                     elapsed = (now - datetime.fromisoformat(
