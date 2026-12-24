@@ -20,9 +20,9 @@ VARIANT_SHORT = {
     "V2.1-A": "A", "V2.1-B": "B", "V2.1-B2": "B2", "V2.1-C": "C",
     "V2.1-D": "D",
     "V2.1-E": "E",
-    "V2.1-F": "F",
+    "V2.1-F": "F", "V2.1-G": "G",
 }
-VARIANT_ORDER = ("V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-C", "V2.1-D", "V2.1-E", "V2.1-F")
+VARIANT_ORDER = ("V2.1-A", "V2.1-B", "V2.1-B2", "V2.1-C", "V2.1-D", "V2.1-E", "V2.1-F", "V2.1-G")
 
 
 def _num(value):
