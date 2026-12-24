@@ -107,7 +107,7 @@ VARIANT_LABELS = {
     "V2.1-A": "A · ANDY FULL-TO-DOL",
     "V2.1-B": "B · ANDY + PARTIAL/BE @ +2R",
     "V2.1-B2": "B2 · ANDY + BE @ EXTERNAL LEVEL",
-    "V2.1-C": "C · PURE-R8 1:1 COMPARATOR",
+    "V2.1-C": "C · R8 FX4 JAMES",
     "V2.1-D": "D · CONTINUATION TRIGGER",
     "V2.1-E": "E · TIGHT STOP (RETRACE)",
     "V2.1-F": "F · FVG LIMIT",
@@ -433,9 +433,18 @@ def _variant_line(summary, variant):
     win_rate = bucket.get("win_rate")
     wr = f"{win_rate * 100:.0f}%" if isinstance(win_rate, (int, float)) \
         else "—"
-    return (f"{bucket.get('signals') or 0} signals · {closed} closed · "
+    line = (f"{bucket.get('signals') or 0} signals · {closed} closed · "
             f"{wins}W/{losses}L · win {wr} · "
             f"{bucket.get('total_r') or 0:+.2f}R")
+    # Simulated live A$50k account per tower (Andy 23 Dec 2026).
+    tower = (((summary or {}).get("sim_account") or {})
+             .get("towers") or {}).get(variant) or {}
+    fwd = tower.get("forward") or {}
+    if fwd:
+        line += (f" · sim A${_fmt(fwd.get('equity'), 0)} "
+                 f"({fwd.get('total_pnl_dollars') or 0:+,.0f}, "
+                 f"DD A${_fmt(fwd.get('drawdown_from_peak_dollars'), 0)})")
+    return line
 
 
 def _scene_html(cfg, city_data):
@@ -723,6 +732,14 @@ def render_nasdaq(cfg):
         "Variant A win rate vs 35% target: **"
         + (f"{a_wr * 100:.0f}%**" if isinstance(a_wr, (int, float))
            else "— (no closed shadow trades yet)**"))
+    sim = (summary or {}).get("sim_account") or {}
+    if sim:
+        agg = sim.get("city_aggregate_forward") or {}
+        glance.append(
+            "Simulated live A$50k accounts (1% = A$500/R, each "
+            "tower separate, no prop rules): city aggregate "
+            f"**{agg.get('total_pnl_dollars') or 0:+,.0f}** · "
+            f"today {agg.get('today_pnl_dollars') or 0:+,.0f}")
     open_signals = (summary or {}).get("open_signals") or []
     glance.append(f"Open shadow signals: **{len(open_signals)}** · "
                   "demo: fresh start, nothing recorded while off/hold")
@@ -1464,6 +1481,104 @@ def render_journal():
         st.warning("Journal file (JOURNAL.md) could not be read.")
 
 
+def _money(v):
+    return f"A${v:,.0f}" if isinstance(v,(int,float)) else "—"
+
+def render_command_centre(summary):
+    """Agent/equity command centre (Andy 24 Dec 2026, kruksi-style
+    information density, our real shadow data)."""
+    summary = summary or {}
+    dash = summary.get("dashboard") or {}
+    sim = summary.get("sim_account") or {}
+    towers = sim.get("towers") or {}
+    st.markdown("#### 🏰 COMMAND CENTRE · AGENTS & EQUITY")
+    st.caption("Build command-centre-2026-12-24 · simulated live "
+               "A$50k per tower · A$500/R · shadow only · Mordor off")
+    # Agent team status
+    agents = dash.get("agents") or []
+    if agents:
+        cols = st.columns(2)
+        for i, a in enumerate(agents):
+            with cols[i % 2]:
+                st.markdown(
+                    f"**{a.get('name')}** · {a.get('status')}  \n"
+                    f"{a.get('role')} — {a.get('detail')}")
+    else:
+        st.write("Agent status arrives with the next summary publish.")
+    # Bias / regime / feed strip
+    bias = dash.get("bias") or {}; regime = dash.get("regime") or {}
+    feed = dash.get("feed") or {}
+    st.markdown(
+        f"**Session** {bias.get('sub_session') or '—'} · "
+        f"**bias score** {bias.get('session_bias_score')} · "
+        f"**EMA** {bias.get('ema_trend') or '—'} · "
+        f"**regime** {regime.get('composite') or '—'}/"
+        f"{regime.get('vol_bucket') or '—'} vol · "
+        f"**Asia** {regime.get('asia_bucket') or '—'}  \n"
+        f"PDH {_fmt(bias.get('pdh'))} · EQ {_fmt(bias.get('pd_eq'))} · "
+        f"PDL {_fmt(bias.get('pdl'))} · POC {_fmt(bias.get('poc'))} · "
+        f"{bias.get('price_vs_value') or ''}  \n"
+        f"**Feed** {feed.get('poll_status') or '—'} · "
+        f"{feed.get('cadence') or ''} · last poll "
+        f"{feed.get('last_poll_at') or summary.get('last_poll_at') or '—'}")
+    # Tower equity table
+    st.markdown("#### Towers · equity / today / drawdown")
+    rows = []
+    for v in VARIANT_KEYS:
+        fwd = (towers.get(v) or {}).get("forward") or {}
+        bucket = (summary.get("variants") or {}).get(v) or {}
+        rows.append({
+            "Tower": VARIANT_LABELS[v].split(" ·")[0],
+            "Equity": _money(fwd.get("equity")),
+            "P&L": (f"{fwd.get('total_pnl_dollars'):+,.0f}"
+                    if isinstance(fwd.get("total_pnl_dollars"),(int,float)) else "—"),
+            "Today": (f"{fwd.get('today_pnl_dollars'):+,.0f}"
+                      if isinstance(fwd.get("today_pnl_dollars"),(int,float)) else "—"),
+            "Drawdown": _money(fwd.get("drawdown_from_peak_dollars")),
+            "W/L": f"{bucket.get('wins') or 0}/{bucket.get('losses') or 0}",
+            "R": f"{bucket.get('total_r') or 0:+.2f}",
+        })
+    st.dataframe(rows, use_container_width=True, hide_index=True)
+    # Equity curves (forward, A$)
+    curves = dash.get("equity_curves_aud") or {}
+    series = {}
+    for v in VARIANT_KEYS:
+        pts = [pt[1] for pt in (curves.get(v) or [])
+               if isinstance(pt, list) and len(pt) > 1
+               and isinstance(pt[1], (int, float))]
+        if len(pts) > 1:
+            series[VARIANT_LABELS[v].split(" ·")[0]] = pts
+    if series:
+        st.markdown("#### Equity curves · A$ (forward, per closed trade)")
+        longest = max(len(v) for v in series.values())
+        chart = {k: v + [v[-1]] * (longest - len(v))
+                 for k, v in series.items()}
+        st.line_chart(chart, height=220)
+    # Pending limits
+    pending = dash.get("pending_limits") or []
+    st.markdown(f"#### Pending limits ({len(pending)})")
+    if not pending:
+        st.write("None armed right now.")
+    for row in pending:
+        st.write(f"- **{row.get('variant')} {row.get('direction')}** "
+                 f"{row.get('level')} @ {_fmt(row.get('limit_price'))} · "
+                 f"stop {_fmt(row.get('stop'))} · target "
+                 f"{_fmt(row.get('target'))} · "
+                 f"{_fmt(row.get('planned_rr'),2)}R")
+    # Recent outcomes with dollars
+    outcomes = dash.get("recent_outcomes") or []
+    st.markdown("#### Recent outcomes")
+    if not outcomes:
+        st.write("None yet in this summary.")
+    for o in outcomes[:10]:
+        st.write(f"- {o.get('variant')} {o.get('direction')} "
+                 f"{o.get('origin_label') or ''} "
+                 f"**{o.get('outcome_r'):+.2f}R / "
+                 f"A${o.get('pnl_dollars'):+,.0f}** · "
+                 f"{o.get('exit_reason') or ''} · "
+                 f"{str(o.get('closed_at') or '')[:16]}")
+
+
 def render_lite():
     """Phone-lite dashboard: numbers only, no 3D scene or live evaluation.
 
@@ -1646,6 +1761,7 @@ tick(); setInterval(tick,20000);
             f"({sig.get('dol_label') or '—'}) · planned "
             f"{_fmt(sig.get('planned_rr'), 2)}R")
 
+    render_command_centre(summary)
     st.markdown("#### Variants")
     for variant in VARIANT_KEYS:
         st.write(f"- **{VARIANT_LABELS[variant]}** — "
@@ -1733,8 +1849,11 @@ if _lite_param or (_is_mobile_ua() and not _full_param):
     render_lite()
     st.stop()
 
-_tab_nasdaq, _tab_gold, _tab_journal = st.tabs(
-    ["NASDAQ TOWER · US100", "GOLD TOWER · XAU/USD", "📖 JOURNAL"])
+_tab_cmd, _tab_nasdaq, _tab_gold, _tab_journal = st.tabs(
+    ["🏰 COMMAND CENTRE", "NASDAQ TOWER · US100",
+     "GOLD TOWER · XAU/USD", "📖 JOURNAL"])
+with _tab_cmd:
+    render_command_centre(_fetch_shadow_summary() or {})
 with _tab_nasdaq:
     render_nasdaq(NASDAQ_TOWER)
 with _tab_gold:
