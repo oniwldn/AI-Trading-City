@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 16087,
+  "near_miss": 16093,
   "open": 0,
   "outcomes": 87,
   "signals": 83
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-24T13:43:19.356032+00:00",
+    "detail": "last poll 2026-12-24T13:46:17.576417+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "60s evaluator poll (only live process here)",
@@ -58,8 +58,8 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 16087,
-   "blocked_gate": 12386,
+   "audit_total": 16093,
+   "blocked_gate": 12392,
    "informational": 3701
   },
   "bias": {
@@ -405,22 +405,22 @@
    ]
   },
   "feed": {
-   "ask": 27973.9,
-   "bid": 27971.3,
+   "ask": 27972.1,
+   "bid": 27969.5,
    "cadence": "60s REST poll (hook), tick stream pending OANDA reconnect",
-   "last_poll_at": "2026-12-24T13:43:19.356032+00:00",
+   "last_poll_at": "2026-12-24T13:46:17.576417+00:00",
    "latest_5m": {
-    "close": 27972.6,
-    "high": 27975.3,
-    "low": 27959.3,
-    "open": 27960.6,
-    "raw_timestamp": 1798119600,
-    "start_brisbane": "2026-12-24T23:40:00+10:00"
+    "close": 27970.8,
+    "high": 27974.3,
+    "low": 27969.3,
+    "open": 27970.2,
+    "raw_timestamp": 1798119900,
+    "start_brisbane": "2026-12-24T23:45:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 2.6,
-   "written_at_brisbane": "2026-12-24T23:43:19.356032+10:00"
+   "written_at_brisbane": "2026-12-24T23:46:17.576417+10:00"
   },
   "leaderboard": [
    {
@@ -709,7 +709,7 @@
   "regime": {
    "adx14_d": 19.3,
    "asia_bucket": "ASIA_NARROW_LT220",
-   "atr14_15m": 27.7,
+   "atr14_15m": 27.0,
    "composite": "RANGE",
    "gap_tag": "GAP_SMALL",
    "vol_bucket": "MID",
@@ -1430,18 +1430,18 @@
    }
   }
  },
- "generated_at": "2026-12-24T13:43:19.356032+00:00",
- "last_poll_at": "2026-12-24T13:43:19.356032+00:00",
+ "generated_at": "2026-12-24T13:46:17.576417+00:00",
+ "last_poll_at": "2026-12-24T13:46:17.576417+00:00",
  "live_price": {
-  "ask": 27973.9,
-  "bid": 27971.3,
+  "ask": 27972.1,
+  "bid": 27969.5,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 2.600000000002183,
-  "utc_time": "2026-12-24T13:40:00+00:00"
+  "spread": 2.599999999998545,
+  "utc_time": "2026-12-24T13:45:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 199,
-  "BIAS_DISARM": 117,
+  "BIAS_DISARM": 122,
   "CONTINUATION_RETRACED": 31,
   "COOLDOWN": 27,
   "DAILY_NET_STOP": 293,
@@ -1457,7 +1457,7 @@
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_LIMIT_PENDING": 2100,
-  "STALE_TRIGGER": 2803,
+  "STALE_TRIGGER": 2804,
   "STOP_TOO_WIDE": 5165,
   "SWEEP_FLAGGED": 1596
  },
