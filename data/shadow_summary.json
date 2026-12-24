@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 15564,
+  "near_miss": 15580,
   "open": 3,
   "outcomes": 81,
   "signals": 80
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-24T03:58:09.551382+00:00",
+    "detail": "last poll 2026-12-24T04:13:19.157373+00:00",
     "name": "EYE \u00b7 FEED POLL",
     "role": "60s evaluator poll",
     "status": "OK"
@@ -58,7 +58,7 @@
    "poc": 27575,
    "price_vs_value": "ABOVE_VAH",
    "session": "CONTINUOUS",
-   "session_bias_score": -1,
+   "session_bias_score": -2,
    "sub_session": "ASIA"
   },
   "build_marker": "command-centre-2026-12-24",
@@ -338,9 +338,9 @@
   },
   "feed": {
    "cadence": "60s REST poll (hook), tick stream pending OANDA reconnect",
-   "last_poll_at": "2026-12-24T03:58:09.551382+00:00",
+   "last_poll_at": "2026-12-24T04:13:19.157373+00:00",
    "poll_status": "OK",
-   "written_at_brisbane": "2026-12-24T13:58:09.551382+10:00"
+   "written_at_brisbane": "2026-12-24T14:13:19.157373+10:00"
   },
   "pending_limits": [
    {
@@ -544,24 +544,24 @@
   "regime": {
    "adx14_d": 19.3,
    "asia_bucket": "ASIA_NARROW_LT220",
-   "atr14_15m": 40.8,
+   "atr14_15m": 39.9,
    "composite": "RANGE",
    "gap_tag": "GAP_SMALL",
    "vol_bucket": "MID",
    "vol_ratio": 0.998
   }
  },
- "generated_at": "2026-12-24T03:58:09.551382+00:00",
- "last_poll_at": "2026-12-24T03:58:09.551382+00:00",
+ "generated_at": "2026-12-24T04:13:19.157373+00:00",
+ "last_poll_at": "2026-12-24T04:13:19.157373+00:00",
  "live_price": {
-  "ask": 27887.7,
-  "bid": 27884.9,
+  "ask": 27894.9,
+  "bid": 27892.1,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 2.7999999999992724,
-  "utc_time": "2026-12-24T03:55:00+00:00"
+  "spread": 2.8000000000029104,
+  "utc_time": "2026-12-24T04:10:00+00:00"
  },
  "near_miss_counts": {
-  "BIAS_COUNTER_WEAK": 170,
+  "BIAS_COUNTER_WEAK": 172,
   "CONTINUATION_NO_BOS": 17,
   "CONTINUATION_RETRACED": 31,
   "COOLDOWN": 27,
@@ -577,8 +577,8 @@
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
-  "SR_LIMIT_PENDING": 1891,
-  "STALE_TRIGGER": 2671,
+  "SR_LIMIT_PENDING": 1901,
+  "STALE_TRIGGER": 2675,
   "STOP_TOO_WIDE": 5165,
   "SWEEP_FLAGGED": 1572
  },
