@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 15778,
+  "near_miss": 15786,
   "open": 1,
   "outcomes": 86,
   "signals": 83
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-24T06:59:04.255472+00:00",
+    "detail": "last poll 2026-12-24T07:02:17.871073+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "60s evaluator poll (only live process here)",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 15778,
-   "blocked_gate": 12187,
-   "informational": 3591
+   "audit_total": 15786,
+   "blocked_gate": 12190,
+   "informational": 3596
   },
   "bias": {
    "ema_trend": "LONG",
@@ -72,7 +72,7 @@
    "price_vs_value": "ABOVE_VAH",
    "profile_pdh": 27944.9,
    "session": "CONTINUOUS",
-   "session_bias_score": 1,
+   "session_bias_score": -1,
    "sub_session": "ASIA",
    "vah": 27700,
    "val": 27410
@@ -401,22 +401,22 @@
    ]
   },
   "feed": {
-   "ask": 27881.2,
-   "bid": 27878.4,
+   "ask": 27873.1,
+   "bid": 27870.3,
    "cadence": "60s REST poll (hook), tick stream pending OANDA reconnect",
-   "last_poll_at": "2026-12-24T06:59:04.255472+00:00",
+   "last_poll_at": "2026-12-24T07:02:17.871073+00:00",
    "latest_5m": {
-    "close": 27879.800000000003,
-    "high": 27884.199999999997,
-    "low": 27872.0,
-    "open": 27880.199999999997,
-    "raw_timestamp": 1798095300,
-    "start_brisbane": "2026-12-24T16:55:00+10:00"
+    "close": 27871.699999999997,
+    "high": 27883.5,
+    "low": 27862.300000000003,
+    "open": 27877.699999999997,
+    "raw_timestamp": 1798095600,
+    "start_brisbane": "2026-12-24T17:00:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 2.8,
-   "written_at_brisbane": "2026-12-24T16:59:04.255472+10:00"
+   "written_at_brisbane": "2026-12-24T17:02:17.871073+10:00"
   },
   "leaderboard": [
    {
@@ -607,7 +607,7 @@
   ],
   "pending_limits": [
    {
-    "detail": "S/R limit resting at ROUND 28,000 28000.00, EQ-location+bias-stack, stop 30pts, target PDH 27945.30, session ASIA, session bias score 1",
+    "detail": "S/R limit resting at ROUND 28,000 28000.00, EQ-location+bias-stack, stop 30pts, target PDH 27945.30, session ASIA, session bias score -1",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -632,7 +632,7 @@
     "variant": "V2.1-E"
    },
    {
-    "detail": "S/R limit resting at PDH 27945.30, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session ASIA, session bias score 1, stacked ['NYPM HIGH']",
+    "detail": "S/R limit resting at PDH 27945.30, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session ASIA, session bias score -1, stacked ['NYPM HIGH']",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -657,7 +657,7 @@
     "variant": "V2.1-F"
    },
    {
-    "detail": "S/R limit resting at ROUND 28,000 28000.00, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session ASIA, session bias score 1",
+    "detail": "S/R limit resting at ROUND 28,000 28000.00, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session ASIA, session bias score -1",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -682,7 +682,7 @@
     "variant": "V2.1-F"
    },
    {
-    "detail": "S/R limit resting at PDH 27945.30, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session ASIA, session bias score 1, stacked ['NYPM HIGH']",
+    "detail": "S/R limit resting at PDH 27945.30, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session ASIA, session bias score -1, stacked ['NYPM HIGH']",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -707,7 +707,7 @@
     "variant": "V2.1-G"
    },
    {
-    "detail": "S/R limit resting at ROUND 28,000 28000.00, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session ASIA, session bias score 1",
+    "detail": "S/R limit resting at ROUND 28,000 28000.00, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session ASIA, session bias score -1",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -887,7 +887,7 @@
   "regime": {
    "adx14_d": 19.3,
    "asia_bucket": "ASIA_NARROW_LT220",
-   "atr14_15m": 32.0,
+   "atr14_15m": 32.3,
    "composite": "RANGE",
    "gap_tag": "GAP_SMALL",
    "vol_bucket": "MID",
@@ -1608,17 +1608,17 @@
    }
   }
  },
- "generated_at": "2026-12-24T06:59:04.255472+00:00",
- "last_poll_at": "2026-12-24T06:59:04.255472+00:00",
+ "generated_at": "2026-12-24T07:02:17.871073+00:00",
+ "last_poll_at": "2026-12-24T07:02:17.871073+00:00",
  "live_price": {
-  "ask": 27881.2,
-  "bid": 27878.4,
+  "ask": 27873.1,
+  "bid": 27870.3,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
-  "utc_time": "2026-12-24T06:55:00+00:00"
+  "utc_time": "2026-12-24T07:00:00+00:00"
  },
  "near_miss_counts": {
-  "BIAS_COUNTER_WEAK": 192,
+  "BIAS_COUNTER_WEAK": 193,
   "CONTINUATION_NO_BOS": 17,
   "CONTINUATION_RETRACED": 31,
   "COOLDOWN": 27,
@@ -1634,8 +1634,8 @@
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
-  "SR_LIMIT_PENDING": 2002,
-  "STALE_TRIGGER": 2726,
+  "SR_LIMIT_PENDING": 2007,
+  "STALE_TRIGGER": 2728,
   "STOP_TOO_WIDE": 5165,
   "SWEEP_FLAGGED": 1586
  },
