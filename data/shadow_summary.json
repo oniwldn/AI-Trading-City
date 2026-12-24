@@ -1,14 +1,14 @@
 {
  "counts": {
-  "near_miss": 15721,
-  "open": 1,
+  "near_miss": 15730,
+  "open": 2,
   "outcomes": 85,
-  "signals": 82
+  "signals": 83
  },
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-24T05:59:17.378747+00:00",
+    "detail": "last poll 2026-12-24T06:13:44.574350+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "60s evaluator poll (only live process here)",
@@ -47,7 +47,7 @@
     "kind": "JOURNAL",
     "name": "LOGGER",
     "role": "shadow journal",
-    "status": "82 SIGNALS"
+    "status": "83 SIGNALS"
    },
    {
     "detail": "shadow only, no trades placed",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 15721,
-   "blocked_gate": 12159,
-   "informational": 3562
+   "audit_total": 15730,
+   "blocked_gate": 12162,
+   "informational": 3568
   },
   "bias": {
    "ema_trend": "LONG",
@@ -397,22 +397,22 @@
    ]
   },
   "feed": {
-   "ask": 27913.0,
-   "bid": 27910.2,
+   "ask": 27913.1,
+   "bid": 27910.3,
    "cadence": "60s REST poll (hook), tick stream pending OANDA reconnect",
-   "last_poll_at": "2026-12-24T05:59:17.378747+00:00",
+   "last_poll_at": "2026-12-24T06:13:44.574350+00:00",
    "latest_5m": {
-    "close": 27911.6,
-    "high": 27936.6,
-    "low": 27911.6,
-    "open": 27935.300000000003,
-    "raw_timestamp": 1798091700,
-    "start_brisbane": "2026-12-24T15:55:00+10:00"
+    "close": 27911.699999999997,
+    "high": 27920.0,
+    "low": 27903.300000000003,
+    "open": 27903.300000000003,
+    "raw_timestamp": 1798092600,
+    "start_brisbane": "2026-12-24T16:10:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 2.8,
-   "written_at_brisbane": "2026-12-24T15:59:17.378747+10:00"
+   "written_at_brisbane": "2026-12-24T16:13:44.574350+10:00"
   },
   "leaderboard": [
    {
@@ -599,6 +599,61 @@
     "trigger_time": "2026-12-24T05:25:00+00:00",
     "variant": "V2.1-G",
     "zone_fresh": null
+   },
+   {
+    "active_stop": 27891.95,
+    "bos_confirmed": false,
+    "direction": "LONG",
+    "dol_label": "PDH",
+    "dol_price": 27945.3,
+    "entry": 27906.95,
+    "entry_model": "fvg_limit",
+    "eq_partial_fraction": 0.0,
+    "eq_partial_label": null,
+    "eq_partial_price": null,
+    "eq_partial_taken": false,
+    "hybrid_lock_floor_r": null,
+    "labels": [
+     "SECOND_SWEEP",
+     "HTF_FVG",
+     "HTF_FVG_DEPTH",
+     "BIAS_AGREE",
+     "PD_EQ_AGAINST",
+     "RE_SWEEP",
+     "ZONE_15M",
+     "FRESH_ZONE",
+     "INSTITUTIONAL_ZONE",
+     "EXTERNAL_TARGET",
+     "DAY_TYPE_RANGE",
+     "DAILY_BIAS_LONG",
+     "VWAP_ABOVE",
+     "STRUCTURE_AGREE",
+     "DXY_AGREE",
+     "V2_A_PLUS",
+     "FVG_LIMIT",
+     "LIMIT_FILL",
+     "ORIGIN_ZONE_15M",
+     "F_REACTIVE",
+     "EQ_PARTIAL_REVERTED"
+    ],
+    "macro_window": "ASIA_LATE",
+    "opened_at": "2026-12-24T06:00:00+00:00",
+    "origin_label": "NYPM HIGH",
+    "original_stop": 27891.95,
+    "pd_eq_aligned": false,
+    "pd_eq_bias": "SHORT",
+    "planned_rr": 2.56,
+    "premium_discount": "EQUILIBRIUM",
+    "retroactive": false,
+    "session": "ASIA",
+    "signal_id": "SH-15f13ca7ffe391cd",
+    "stacked_dol_count": 1,
+    "stop": 27891.95,
+    "target": 27945.3,
+    "target_classification": "EXTERNAL",
+    "trigger_time": "2026-12-24T06:05:00+00:00",
+    "variant": "V2.1-F",
+    "zone_fresh": true
    }
   ],
   "pending_limits": [
@@ -1554,17 +1609,17 @@
    }
   }
  },
- "generated_at": "2026-12-24T05:59:17.378747+00:00",
- "last_poll_at": "2026-12-24T05:59:17.378747+00:00",
+ "generated_at": "2026-12-24T06:13:44.574350+00:00",
+ "last_poll_at": "2026-12-24T06:13:44.574350+00:00",
  "live_price": {
-  "ask": 27913.0,
-  "bid": 27910.2,
+  "ask": 27913.1,
+  "bid": 27910.3,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
-  "utc_time": "2026-12-24T05:55:00+00:00"
+  "utc_time": "2026-12-24T06:10:00+00:00"
  },
  "near_miss_counts": {
-  "BIAS_COUNTER_WEAK": 190,
+  "BIAS_COUNTER_WEAK": 191,
   "CONTINUATION_NO_BOS": 17,
   "CONTINUATION_RETRACED": 31,
   "COOLDOWN": 27,
@@ -1580,10 +1635,10 @@
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
-  "SR_LIMIT_PENDING": 1979,
-  "STALE_TRIGGER": 2711,
+  "SR_LIMIT_PENDING": 1982,
+  "STALE_TRIGGER": 2713,
   "STOP_TOO_WIDE": 5165,
-  "SWEEP_FLAGGED": 1580
+  "SWEEP_FLAGGED": 1583
  },
  "open_signals": [
   {
@@ -1639,10 +1694,118 @@
    "trigger_time": "2026-12-24T05:25:00+00:00",
    "variant": "V2.1-G",
    "zone_fresh": null
+  },
+  {
+   "active_stop": null,
+   "bos_confirmed": false,
+   "direction": "LONG",
+   "dol_label": "PDH",
+   "dol_price": 27945.3,
+   "entry": 27906.95,
+   "entry_model": "fvg_limit",
+   "eq_partial_fraction": 0.0,
+   "eq_partial_label": null,
+   "eq_partial_price": null,
+   "hybrid_lock_floor_r": null,
+   "labels": [
+    "SECOND_SWEEP",
+    "HTF_FVG",
+    "HTF_FVG_DEPTH",
+    "BIAS_AGREE",
+    "PD_EQ_AGAINST",
+    "RE_SWEEP",
+    "ZONE_15M",
+    "FRESH_ZONE",
+    "INSTITUTIONAL_ZONE",
+    "EXTERNAL_TARGET",
+    "DAY_TYPE_RANGE",
+    "DAILY_BIAS_LONG",
+    "VWAP_ABOVE",
+    "STRUCTURE_AGREE",
+    "DXY_AGREE",
+    "V2_A_PLUS",
+    "FVG_LIMIT",
+    "LIMIT_FILL",
+    "ORIGIN_ZONE_15M",
+    "F_REACTIVE",
+    "EQ_PARTIAL_REVERTED"
+   ],
+   "macro_window": "ASIA_LATE",
+   "opened_at": "2026-12-24T06:00:00+00:00",
+   "origin_label": "NYPM HIGH",
+   "original_stop": 27891.95,
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "SHORT",
+   "planned_rr": 2.56,
+   "premium_discount": "EQUILIBRIUM",
+   "retroactive": false,
+   "session": "ASIA",
+   "signal_id": "SH-15f13ca7ffe391cd",
+   "stacked_dol_count": 1,
+   "stop": 27891.95,
+   "target": 27945.3,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-24T06:05:00+00:00",
+   "variant": "V2.1-F",
+   "zone_fresh": true
   }
  ],
  "poll_status": "OK",
  "recent_signals": [
+  {
+   "active_stop": null,
+   "bos_confirmed": false,
+   "direction": "LONG",
+   "dol_label": "PDH",
+   "dol_price": 27945.3,
+   "entry": 27906.95,
+   "entry_model": "fvg_limit",
+   "eq_partial_fraction": 0.0,
+   "eq_partial_label": null,
+   "eq_partial_price": null,
+   "hybrid_lock_floor_r": null,
+   "labels": [
+    "SECOND_SWEEP",
+    "HTF_FVG",
+    "HTF_FVG_DEPTH",
+    "BIAS_AGREE",
+    "PD_EQ_AGAINST",
+    "RE_SWEEP",
+    "ZONE_15M",
+    "FRESH_ZONE",
+    "INSTITUTIONAL_ZONE",
+    "EXTERNAL_TARGET",
+    "DAY_TYPE_RANGE",
+    "DAILY_BIAS_LONG",
+    "VWAP_ABOVE",
+    "STRUCTURE_AGREE",
+    "DXY_AGREE",
+    "V2_A_PLUS",
+    "FVG_LIMIT",
+    "LIMIT_FILL",
+    "ORIGIN_ZONE_15M",
+    "F_REACTIVE",
+    "EQ_PARTIAL_REVERTED"
+   ],
+   "macro_window": "ASIA_LATE",
+   "opened_at": "2026-12-24T06:00:00+00:00",
+   "origin_label": "NYPM HIGH",
+   "original_stop": 27891.95,
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "SHORT",
+   "planned_rr": 2.56,
+   "premium_discount": "EQUILIBRIUM",
+   "retroactive": false,
+   "session": "ASIA",
+   "signal_id": "SH-15f13ca7ffe391cd",
+   "stacked_dol_count": 1,
+   "stop": 27891.95,
+   "target": 27945.3,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-24T06:05:00+00:00",
+   "variant": "V2.1-F",
+   "zone_fresh": true
+  },
   {
    "active_stop": null,
    "bos_confirmed": false,
@@ -2653,61 +2816,30 @@
    "variant": "V2.1-E",
    "would_have_reached_dol": false,
    "zone_fresh": null
-  },
-  {
-   "active_stop": null,
-   "bos_confirmed": false,
-   "closed_at": "2026-12-23T14:50:00+00:00",
-   "direction": "SHORT",
-   "dol_label": "ROUND 27,500",
-   "dol_price": 27500.0,
-   "entry": 27583.55,
-   "entry_model": "sr_limit_15m",
-   "eq_partial_fraction": null,
-   "eq_partial_label": null,
-   "eq_partial_price": null,
-   "hybrid_lock_floor_r": null,
-   "labels": [
-    "SECOND_SWEEP",
-    "SHORT_MIRROR",
-    "BIAS_AGREE",
-    "BELOW_VALUE",
-    "PD_EQ_AGAINST",
-    "RE_SWEEP",
-    "DISCOUNT_ENTRY",
-    "INTERNAL_TARGET",
-    "DAY_TYPE_RANGE",
-    "VWAP_ABOVE",
-    "DXY_AGREE",
-    "NY_A_PLUS",
-    "SR_LIMIT",
-    "LIMIT_FILL",
-    "SR_15M",
-    "SR_FAST_APPROACH"
-   ],
-   "macro_window": "OTHER",
-   "opened_at": "2026-12-23T14:45:00+00:00",
-   "origin_label": "NYPM HIGH",
-   "original_stop": 27625.55,
-   "outcome_r": -2.796,
-   "pd_eq_aligned": false,
-   "pd_eq_bias": "LONG",
-   "planned_rr": 1.99,
-   "premium_discount": "DISCOUNT",
-   "retroactive": false,
-   "session": "NEW_YORK",
-   "signal_id": "SH-7a765e79dccefa7c",
-   "stacked_dol_count": 2,
-   "stop": 27625.55,
-   "target": 27500.0,
-   "target_classification": "EXTERNAL",
-   "trigger_time": "2026-12-23T14:45:00+00:00",
-   "variant": "V2.1-D",
-   "would_have_reached_dol": false,
-   "zone_fresh": null
   }
  ],
  "recent_sweeps": [
+  {
+   "direction": "SHORT",
+   "origin_label": "NYPM HIGH",
+   "origin_price": 27906.95,
+   "sweep_time": "2026-12-24T06:05:00+00:00",
+   "trigger_time": "2026-12-24T06:05:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "NYPM HIGH",
+   "origin_price": 27906.95,
+   "sweep_time": "2026-12-24T06:00:00+00:00",
+   "trigger_time": "2026-12-24T06:00:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "NYPM HIGH",
+   "origin_price": 27906.95,
+   "sweep_time": "2026-12-24T05:55:00+00:00",
+   "trigger_time": "2026-12-24T05:55:00+00:00"
+  },
   {
    "direction": "SHORT",
    "origin_label": "PDH",
@@ -2770,27 +2902,6 @@
    "origin_price": 27906.95,
    "sweep_time": "2026-12-24T03:10:00+00:00",
    "trigger_time": "2026-12-24T03:10:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYPM HIGH",
-   "origin_price": 27906.95,
-   "sweep_time": "2026-12-24T03:00:00+00:00",
-   "trigger_time": "2026-12-24T03:00:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYPM HIGH",
-   "origin_price": 27906.95,
-   "sweep_time": "2026-12-24T02:55:00+00:00",
-   "trigger_time": "2026-12-24T02:55:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYPM HIGH",
-   "origin_price": 27906.95,
-   "sweep_time": "2026-12-24T02:50:00+00:00",
-   "trigger_time": "2026-12-24T02:50:00+00:00"
   }
  ],
  "schema_version": 1,
@@ -10378,9 +10489,9 @@
     }
    },
    "losses": 7,
-   "open": 0,
+   "open": 1,
    "reached_dol": 1,
-   "signals": 11,
+   "signals": 12,
    "total_r": -1.446,
    "win_rate": 0.3636,
    "wins": 4
