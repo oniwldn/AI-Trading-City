@@ -122,7 +122,7 @@
     /* ---- TOWER INTERIOR (Andy, 16 Dec 2026) ----
        Click the Eye -> inside the tower: Sauron at his table,
        chart + live trade numbers. Exit returns to the city. */
-    #eyeEnterBtn{position:absolute;left:50%;bottom:118px;transform:translateX(-50%);z-index:26;padding:6px 14px;border:1px solid rgba(255,150,70,.85);background:rgba(10,4,2,.88);color:#ffd9a8;font-family:'Cinzel',Georgia,serif;font-size:10px;font-weight:900;letter-spacing:2px;cursor:pointer;box-shadow:0 0 22px rgba(255,78,16,.35)}
+    #eyeEnterBtn{position:absolute;left:50%;bottom:118px;font-size:13px;padding:12px 20px;transform:translateX(-50%);z-index:26;padding:6px 14px;border:1px solid rgba(255,150,70,.85);background:rgba(10,4,2,.88);color:#ffd9a8;font-family:'Cinzel',Georgia,serif;font-size:10px;font-weight:900;letter-spacing:2px;cursor:pointer;box-shadow:0 0 22px rgba(255,78,16,.35)}
     #eyeEnterBtn:hover{background:rgba(90,28,8,.92);color:#fff0d6}
     #city.trade-open #eyeEnterBtn{bottom:196px}
     #eyeEnterBtn.eye-hidden{display:none}
@@ -152,7 +152,7 @@
     .ti-flat-sub{margin-top:7px;font-size:9px;letter-spacing:1.8px;color:#b8957d;line-height:1.7}
     .ti-closed{margin-top:14px;padding-top:12px;border-top:1px solid rgba(190,120,70,.35);font-size:10px;letter-spacing:1.6px;color:#d6c09f}
     .ti-foot{position:relative;text-align:center;margin-top:16px;font-size:8px;letter-spacing:2px;color:#8e705d}
-    @media(max-width:900px){#eyeEnterBtn{display:none!important}#towerInterior{display:none!important}#towerInterior{padding:20px 14px 16px}.ti-title{font-size:13px;letter-spacing:2.5px;padding-right:104px;text-align:left}.ti-scene{flex-direction:column;align-items:center;gap:8px}.ti-sauron{width:min(210px,58vw)}.ti-data{width:100%;max-width:none}.ti-grid b{font-size:11px}.ti-trade-head{font-size:12px}#towerExitBtn{top:16px;right:14px;font-size:9px}}
+    @media(max-width:900px){#eyeEnterBtn{bottom:16px;font-size:12px;padding:12px 18px;z-index:45}#towerInterior{padding:20px 14px 16px}.ti-title{font-size:13px;letter-spacing:2.5px;padding-right:104px;text-align:left}.ti-scene{flex-direction:column;align-items:center;gap:8px}.ti-sauron{width:min(210px,58vw)}.ti-data{width:100%;max-width:none}.ti-grid b{font-size:11px}.ti-trade-head{font-size:12px}#towerExitBtn{top:16px;right:14px;font-size:9px}}
 </style>
     </head>
     <body>
@@ -253,7 +253,7 @@
     </div>
     <div id="vignette"></div>
     <div id="liveTradeMount">__LIVE_TRADE_PANEL__</div>
-    <button id="eyeEnterBtn" class="__EYE_ENTER_CLASS__" type="button" title="Click the Eye to enter the tower">👁 CLICK THE EYE · ENTER THE TOWER</button>
+    <button id="eyeEnterBtn" class="__EYE_ENTER_CLASS__" type="button" title="Click the Eye to enter the tower">👁 ENTER THE EYE · COMMAND CENTRE</button>
     __TOWER_INTERIOR__
     <script>
     // Tower interior open/close — independent of the 3D scene so
@@ -265,7 +265,7 @@
     window.setTowerInterior=function(open){
       var el=document.getElementById("towerInterior");
       if(!el)return;
-      if(open&&window.innerWidth<=900)open=false;
+      
       el.hidden=!open;
       try{sessionStorage.setItem("mordorTowerInterior",open?"1":"0");}catch(_){}
     };
