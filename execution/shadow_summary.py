@@ -274,8 +274,31 @@ def _dashboard_block(records, signals, outcomes, now, poll_status,
     # prior-session levels, which differed by ~0.4pt.
     _eqt = next((p.get("eq_targets") for p in pending
                  if p.get("eq_targets")), None) or {}
+
+    # Thinking panel (Andy 26 Dec): why armed / why blocked,
+    # latest deduped audit reasons with plan detail.
+    _seen=set(); thinking=[]
+    for r in reversed(records):
+        if r.get("record_type")!="invalidation": continue
+        reason=r.get("reason")
+        if reason in ("SWEEP_FLAGGED",): continue
+        key=(r.get("variant"),reason,r.get("origin_label"))
+        if key in _seen: continue
+        _seen.add(key)
+        thinking.append({"variant":r.get("variant"),"reason":reason,
+          "direction":r.get("direction"),"level":r.get("origin_label"),
+          "entry":_round(r.get("entry"),2),"detail":str(r.get("detail") or "")[:220],
+          "at":r.get("trigger_time") or r.get("logged_at") or r.get("timestamp")})
+        if len(thinking)>=14: break
+    for p_ in pending:
+        thinking.insert(0,{"variant":p_.get("variant"),"reason":"ARMED",
+          "direction":p_.get("direction"),"level":p_.get("level"),
+          "entry":p_.get("limit_price"),
+          "detail":str(p_.get("detail") or "resting limit at key level")[:220],"at":None})
     return {
-        "build_marker": "eye-command-centre-2026-12-24-v8",
+        "chart_map": city.get("chart_map"),
+        "thinking": thinking[:18],
+        "build_marker": "eye-chart-map-2026-12-26-v10",
         "audit_counts": audit_counts,
         "open_signals": open_enriched,
         "agents": agents,
