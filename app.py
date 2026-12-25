@@ -1498,7 +1498,7 @@ def _money(v):
 # Shown: phone lite first screen, PC first tab, and inside the
 # tower when the Eye is clicked. Inline styles so it renders
 # identically in Streamlit markdown and the 3D scene overlay.
-EYE_BUILD = "eye-command-centre-2026-12-24-v9"
+EYE_BUILD = "eye-chart-map-2026-12-26-v10"
 
 # Eye of Sauron mark (Andy 24 Dec 2026): original inline SVG drawn
 # here — flaming almond eye, vertical slit pupil, lava gradient.
@@ -1587,6 +1587,135 @@ def _bar(pct, colour):
     return (f'<div style="height:8px;background:#1a0b06;border-radius:99px;'
             f'overflow:hidden;margin-top:4px"><div style="height:100%;'
             f'width:{pct:.0f}%;background:{colour}"></div></div>')
+
+def _chart_map_html(dash, pending, open_signals, price):
+    """Live visual mapping (Andy 26 Dec): M15 candles, levels
+    labelled as formed, FVG boxes, EMA trend lines, pending /
+    open trade lines, thinking panel. SVG, Mordor colours."""
+    GOLD = "#ff5a00"; GOLD2 = "#ffc44d"; INK = "#cfc6bb"
+    MUT = "#c98a4b"; DIM = "#766b62"; RED = "#ff5a4e"; GRN = "#3ddc74"
+    PANEL = ("background:linear-gradient(180deg,#121009,#0d0b0a);"
+             "border:1px solid #30221b;border-top:2px solid #7a4a22;"
+             "border-radius:12px;padding:12px 14px;box-sizing:border-box")
+    LAB = ("font-size:10px;letter-spacing:2px;color:%s;"
+           "text-transform:uppercase;font-weight:700" % MUT)
+    MONO = "font-family:ui-monospace,Menlo,Consolas,monospace"
+    cm = dash.get("chart_map") or {}
+    candles = [c for c in (cm.get("candles") or [])
+               if all(isinstance(c.get(k), (int, float))
+                      for k in ("t", "o", "h", "l", "c"))]
+    thinking = dash.get("thinking") or []
+    think_rows = ""
+    for t in thinking[:12]:
+        reason = str(t.get("reason") or "")
+        col = GRN if reason == "ARMED" else GOLD2 if "PENDING" in reason else RED
+        think_rows += (
+            f'<div style="padding:6px 0;border-bottom:1px solid #241811">'
+            f'<span style="color:{col};font-weight:900;font-size:11px">'
+            f'{_esc(str(t.get("variant") or "").replace("V2.1-", ""))} '
+            f'{_esc(str(t.get("direction") or "").upper())} · {_esc(reason)}</span> '
+            f'<span style="color:{INK};font-size:11.5px">{_esc(t.get("level"))}'
+            f'{" @ " + _fmt(t.get("entry")) if isinstance(t.get("entry"), (int, float)) else ""}</span>'
+            f'<div style="color:{MUT};font-size:11px;{MONO}">{_esc(t.get("detail"))}</div></div>')
+    if not think_rows:
+        think_rows = f'<div style="color:{MUT};font-size:12px">Thinking arrives with the next publish.</div>'
+    think_panel = (f'<div style="{PANEL};flex:1;min-width:min(300px,100%)">'
+                   f'<div style="{LAB}">Eye thinking · why armed / why blocked</div>{think_rows}</div>')
+    if len(candles) < 5:
+        return (f'<div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:12px">'
+                f'<div style="{PANEL};flex:2;min-width:min(430px,100%);color:{MUT};font-size:12.5px">'
+                f'<div style="{LAB}">Live chart map · M15</div>'
+                f'Chart candles arrive with the next in-session publish '
+                f'(market closed / summary predates chart map). Levels, FVG boxes, '
+                f'trend lines and trade lines will draw here.</div>{think_panel}</div>')
+    W, H, PAD_R, PAD_T, PAD_B = 960, 430, 118, 14, 26
+    plot_w = W - PAD_R - 8
+    prices = [c["h"] for c in candles] + [c["l"] for c in candles]
+    levels = [l for l in (cm.get("levels") or [])
+              if isinstance(l.get("price"), (int, float))]
+    lo_c, hi_c = min(prices), max(prices)
+    near = [l["price"] for l in levels if lo_c - 220 <= l["price"] <= hi_c + 220]
+    lo = min([lo_c] + near); hi = max([hi_c] + near)
+    pad = (hi - lo) * 0.06 or 10; lo -= pad; hi += pad
+    def y(p): return PAD_T + (hi - p) / (hi - lo) * (H - PAD_T - PAD_B)
+    n = len(candles); step = plot_w / n; bw = max(2.0, step * 0.62)
+    def x(i): return 8 + step * i + step / 2
+    t0, t1 = candles[0]["t"], candles[-1]["t"]
+    def xt(t): return 8 + (t - t0) / max(1, t1 - t0) * plot_w
+    svg = [f'<svg viewBox="0 0 {W} {H}" style="width:100%;height:auto;display:block" role="img" aria-label="US100 M15 chart map">']
+    svg.append(f'<rect x="0" y="0" width="{W}" height="{H}" fill="#0a0705"/>')
+    for frac in range(6):
+        p = lo + (hi - lo) * frac / 5
+        svg.append(f'<line x1="8" x2="{8 + plot_w}" y1="{y(p):.1f}" y2="{y(p):.1f}" stroke="#241811" stroke-width="1"/>'
+                   f'<text x="{W - PAD_R + 6}" y="{y(p) + 3:.1f}" fill="{DIM}" font-size="10" font-family="monospace">{p:,.0f}</text>')
+    # FVG boxes
+    for f in cm.get("fvgs") or []:
+        if not all(isinstance(f.get(k), (int, float)) for k in ("t", "top", "bottom")):
+            continue
+        col = GRN if f.get("direction") == "bullish" else RED
+        x0 = max(8, xt(f["t"]) - step)
+        svg.append(f'<rect x="{x0:.1f}" y="{y(f["top"]):.1f}" width="{8 + plot_w - x0:.1f}" '
+                   f'height="{max(2, y(f["bottom"]) - y(f["top"])):.1f}" fill="{col}" opacity="0.13" '
+                   f'stroke="{col}" stroke-opacity="0.45" stroke-dasharray="4 3"/>'
+                   f'<text x="{x0 + 3:.1f}" y="{y(f["top"]) - 3:.1f}" fill="{col}" font-size="9.5" font-weight="700">'
+                   f'{str(f.get("direction", "")).upper()} FVG {f.get("size", "")}</text>')
+    # candles
+    for i, c in enumerate(candles):
+        col = GRN if c["c"] >= c["o"] else RED
+        svg.append(f'<line x1="{x(i):.1f}" x2="{x(i):.1f}" y1="{y(c["h"]):.1f}" y2="{y(c["l"]):.1f}" stroke="{col}" stroke-width="1"/>'
+                   f'<rect x="{x(i) - bw / 2:.1f}" y="{y(max(c["o"], c["c"])):.1f}" width="{bw:.1f}" '
+                   f'height="{max(1.5, abs(y(c["o"]) - y(c["c"]))):.1f}" fill="{col}"/>')
+    # EMA trend lines
+    for key, col, lab in (("ema12", GOLD2, "EMA12"), ("ema25", GOLD, "EMA25")):
+        series = cm.get(key) or []
+        pts = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(series[:n])
+                       if isinstance(v, (int, float)))
+        if pts:
+            svg.append(f'<polyline points="{pts}" fill="none" stroke="{col}" stroke-width="1.6" opacity="0.9"/>')
+    # levels
+    kind_col = {"pd": GOLD2, "eq": "#fff3b0", "session": MUT, "round": DIM}
+    used_y = []
+    for l in sorted(levels, key=lambda z: -z["price"]):
+        p = l["price"]
+        if not (lo <= p <= hi):
+            continue
+        col = kind_col.get(l.get("kind"), MUT)
+        dash_attr = ' stroke-dasharray="7 4"' if l.get("kind") in ("session", "round") else ""
+        svg.append(f'<line x1="8" x2="{8 + plot_w}" y1="{y(p):.1f}" y2="{y(p):.1f}" stroke="{col}" stroke-width="1.2" opacity="0.85"{dash_attr}/>')
+        ly = y(p) + 3
+        while any(abs(ly - u) < 11 for u in used_y):
+            ly += 11
+        used_y.append(ly)
+        svg.append(f'<text x="{W - PAD_R + 6}" y="{ly:.1f}" fill="{col}" font-size="10.5" font-weight="700">{_esc(l.get("label"))} {p:,.1f}</text>')
+    # pending limits
+    for p_ in pending[:10]:
+        lp = p_.get("limit_price")
+        if not isinstance(lp, (int, float)) or not (lo <= lp <= hi):
+            continue
+        svg.append(f'<line x1="8" x2="{8 + plot_w}" y1="{y(lp):.1f}" y2="{y(lp):.1f}" stroke="{GOLD}" stroke-width="1.8" stroke-dasharray="2 3"/>'
+                   f'<text x="12" y="{y(lp) - 4:.1f}" fill="{GOLD}" font-size="10" font-weight="800">'
+                   f'{_esc(str(p_.get("variant") or "").replace("V2.1-", ""))} {str(p_.get("direction") or "").upper()} LIMIT {_esc(p_.get("level"))}</text>')
+    # open trades entry/stop/target
+    for s in open_signals[:6]:
+        for key, col, lab in (("entry", "#ffffff", "ENTRY"), ("active_stop", RED, "STOP"), ("target", GRN, "TARGET")):
+            v = s.get(key) if key != "active_stop" else (s.get("active_stop") or s.get("stop"))
+            if isinstance(v, (int, float)) and lo <= v <= hi:
+                svg.append(f'<line x1="8" x2="{8 + plot_w}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="{col}" stroke-width="1.6"/>'
+                           f'<text x="{8 + plot_w - 150}" y="{y(v) - 4:.1f}" fill="{col}" font-size="10" font-weight="800">'
+                           f'{_esc(str(s.get("variant") or "").replace("V2.1-", ""))} {lab} {v:,.1f}</text>')
+    if isinstance(price, (int, float)) and lo <= price <= hi:
+        svg.append(f'<line x1="8" x2="{8 + plot_w}" y1="{y(price):.1f}" y2="{y(price):.1f}" stroke="#ffffff" stroke-width="1" opacity="0.55"/>'
+                   f'<text x="{W - PAD_R + 6}" y="{y(price) - 5:.1f}" fill="#fff" font-size="11" font-weight="900">{price:,.1f}</text>')
+    svg.append("</svg>")
+    bias = dash.get("bias") or {}
+    return (f'<div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:12px">'
+            f'<div style="{PANEL};flex:2;min-width:min(430px,100%)">'
+            f'<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">'
+            f'<span style="{LAB}">Live chart map · US100 M15 · levels / FVG / trend</span>'
+            f'<span style="font-size:11px;color:{MUT};{MONO}">{_esc(bias.get("sub_session"))} · bias {_esc(bias.get("session_bias_score"))} · '
+            f'EMA12 amber / EMA25 lava · 60s publish, not ticks</span></div>'
+            + "".join(svg) + f'</div>{think_panel}</div>')
+
 
 def eye_panel_html(summary, price=None):
     """Eye command centre v6 (Andy 24 Dec 2026).
@@ -2146,6 +2275,7 @@ def eye_panel_html(summary, price=None):
         f'color:{DIM};{MONO}">Mordor Eye · eight towers · log first</span>'
         f'</div>'
         + header
+        + _chart_map_html(dash, pending, open_signals, price)
         + '<div class="eye4-body" style="display:flex;flex-wrap:wrap;'
         'gap:12px;margin-top:14px;align-items:flex-start">'
         + f'<div style="flex:0 1 292px;min-width:min(292px,100%)">'
