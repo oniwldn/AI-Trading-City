@@ -44,7 +44,7 @@ from zoneinfo import ZoneInfo
 
 from agents.magnets import parse_candle_time
 from agents.r8v2_config import DEFAULT_R8V2_CONFIG, VARIANTS
-from execution import research_logging, shadow_journal, sim_account
+from execution import chart_map, research_logging, shadow_journal, sim_account
 from execution.shadow_summary import (
     SummaryPublisher, build_live_tick, publish_live_tick)
 
@@ -1051,6 +1051,7 @@ class ShadowEvaluator:
                     if getattr(self, "_research_ctx", None)
                     else None),
                 "pending_limits": pending,
+                "chart_map": chart_map.build_chart_map(snap),
                 "open_shadow_trades": open_trades,
                 "sim_account": self._sim_account_block(now),
                 "mordor": "OFF (shadow only)",
