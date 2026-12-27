@@ -124,5 +124,5 @@ def build_chart_map(snapshot, now=None, candle_cap=96):
         "ema25": _ema(closes, 25),
         "levels": levels,
         "fvgs": fvgs[-10:],
-        "note": "60s REST publish, not tick streaming",
+        "note": "tick-driven eval 5s; dashboard publish <=30s",
     }
