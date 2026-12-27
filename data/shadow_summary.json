@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 16168,
+  "near_miss": 16171,
   "open": 0,
   "outcomes": 92,
   "signals": 88
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-24T18:14:17.648644+00:00",
+    "detail": "last poll 2026-12-27T22:13:19.268255+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "60s evaluator poll (only live process here)",
@@ -26,7 +26,7 @@
     "kind": "ENGINE RULE",
     "name": "SCANNER \u00b7 S/R LIMITS",
     "role": "resting limits at key levels (in evaluator)",
-    "status": "0 ARMED"
+    "status": "2 ARMED"
    },
    {
     "detail": "+research-team-logging \u00b7 74 forward closes scored",
@@ -58,26 +58,996 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 16168,
+   "audit_total": 16171,
    "blocked_gate": 12453,
-   "informational": 3715
+   "informational": 3718
   },
   "bias": {
    "ema_trend": "LONG",
-   "levels_source": "prior-session profile",
-   "pd_eq": 27635.95,
-   "pdh": 27944.9,
+   "levels_source": "engine PD levels",
+   "pd_eq": 27636.15,
+   "pdh": 27945.300000000003,
    "pdl": 27327.0,
    "poc": 27575,
    "price_vs_value": "ABOVE_VAH",
    "profile_pdh": 27944.9,
    "session": "CONTINUOUS",
-   "session_bias_score": null,
-   "sub_session": "NEW_YORK",
+   "session_bias_score": -1,
+   "sub_session": "PRE_ASIA",
    "vah": 27700,
    "val": 27410
   },
-  "build_marker": "eye-command-centre-2026-12-24-v8",
+  "build_marker": "eye-chart-map-2026-12-26-v10",
+  "chart_map": {
+   "candles": [
+    {
+     "c": 27702.05,
+     "h": 27703.65,
+     "l": 27665.15,
+     "o": 27691.45,
+     "t": 1798046100
+    },
+    {
+     "c": 27758.55,
+     "h": 27764.85,
+     "l": 27691.95,
+     "o": 27702.65,
+     "t": 1798047000
+    },
+    {
+     "c": 27741.05,
+     "h": 27770.55,
+     "l": 27732.65,
+     "o": 27758.15,
+     "t": 1798047900
+    },
+    {
+     "c": 27765.45,
+     "h": 27768.35,
+     "l": 27732.45,
+     "o": 27740.65,
+     "t": 1798048800
+    },
+    {
+     "c": 27782.95,
+     "h": 27784.45,
+     "l": 27752.05,
+     "o": 27766.85,
+     "t": 1798049700
+    },
+    {
+     "c": 27786.65,
+     "h": 27794.85,
+     "l": 27771.95,
+     "o": 27782.45,
+     "t": 1798050600
+    },
+    {
+     "c": 27790.65,
+     "h": 27796.55,
+     "l": 27778.55,
+     "o": 27786.15,
+     "t": 1798051500
+    },
+    {
+     "c": 27779.15,
+     "h": 27797.95,
+     "l": 27779.15,
+     "o": 27791.35,
+     "t": 1798052400
+    },
+    {
+     "c": 27782.05,
+     "h": 27786.15,
+     "l": 27762.15,
+     "o": 27779.95,
+     "t": 1798053300
+    },
+    {
+     "c": 27792.15,
+     "h": 27803.95,
+     "l": 27778.15,
+     "o": 27783.15,
+     "t": 1798054200
+    },
+    {
+     "c": 27798.95,
+     "h": 27799.45,
+     "l": 27774.15,
+     "o": 27792.65,
+     "t": 1798055100
+    },
+    {
+     "c": 27828.65,
+     "h": 27830.45,
+     "l": 27795.45,
+     "o": 27800.45,
+     "t": 1798056000
+    },
+    {
+     "c": 27814.65,
+     "h": 27834.55,
+     "l": 27811.95,
+     "o": 27828.15,
+     "t": 1798056900
+    },
+    {
+     "c": 27811.15,
+     "h": 27835.45,
+     "l": 27799.15,
+     "o": 27815.65,
+     "t": 1798057800
+    },
+    {
+     "c": 27884.85,
+     "h": 27906.95,
+     "l": 27808.05,
+     "o": 27813.05,
+     "t": 1798058700
+    },
+    {
+     "c": 27911.0,
+     "h": 27923.6,
+     "l": 27883.1,
+     "o": 27884.8,
+     "t": 1798059600
+    },
+    {
+     "c": 27911.3,
+     "h": 27914.5,
+     "l": 27901.4,
+     "o": 27910.0,
+     "t": 1798060500
+    },
+    {
+     "c": 27939.1,
+     "h": 27944.9,
+     "l": 27907.8,
+     "o": 27912.3,
+     "t": 1798061400
+    },
+    {
+     "c": 27941.3,
+     "h": 27944.3,
+     "l": 27919.4,
+     "o": 27940.3,
+     "t": 1798062300
+    },
+    {
+     "c": 27980.3,
+     "h": 27996.1,
+     "l": 27922.5,
+     "o": 27943.5,
+     "t": 1798066800
+    },
+    {
+     "c": 27981.8,
+     "h": 28001.6,
+     "l": 27977.5,
+     "o": 27978.8,
+     "t": 1798067700
+    },
+    {
+     "c": 27936.2,
+     "h": 27983.1,
+     "l": 27914.5,
+     "o": 27980.0,
+     "t": 1798068600
+    },
+    {
+     "c": 27927.7,
+     "h": 27955.8,
+     "l": 27921.6,
+     "o": 27940.3,
+     "t": 1798069500
+    },
+    {
+     "c": 27901.0,
+     "h": 27943.7,
+     "l": 27897.5,
+     "o": 27926.0,
+     "t": 1798070400
+    },
+    {
+     "c": 27899.2,
+     "h": 27923.6,
+     "l": 27893.0,
+     "o": 27903.2,
+     "t": 1798071300
+    },
+    {
+     "c": 27871.1,
+     "h": 27909.5,
+     "l": 27870.5,
+     "o": 27897.3,
+     "t": 1798072200
+    },
+    {
+     "c": 27846.7,
+     "h": 27870.5,
+     "l": 27839.3,
+     "o": 27869.8,
+     "t": 1798073100
+    },
+    {
+     "c": 27833.1,
+     "h": 27847.8,
+     "l": 27803.2,
+     "o": 27847.8,
+     "t": 1798074000
+    },
+    {
+     "c": 27845.7,
+     "h": 27880.1,
+     "l": 27827.7,
+     "o": 27831.6,
+     "t": 1798074900
+    },
+    {
+     "c": 27898.5,
+     "h": 27902.1,
+     "l": 27837.5,
+     "o": 27844.5,
+     "t": 1798075800
+    },
+    {
+     "c": 27871.2,
+     "h": 27907.8,
+     "l": 27862.1,
+     "o": 27899.7,
+     "t": 1798076700
+    },
+    {
+     "c": 27873.7,
+     "h": 27877.5,
+     "l": 27831.2,
+     "o": 27869.0,
+     "t": 1798077600
+    },
+    {
+     "c": 27859.7,
+     "h": 27884.0,
+     "l": 27843.3,
+     "o": 27872.2,
+     "t": 1798078500
+    },
+    {
+     "c": 27867.3,
+     "h": 27875.6,
+     "l": 27834.7,
+     "o": 27860.8,
+     "t": 1798079400
+    },
+    {
+     "c": 27905.6,
+     "h": 27918.8,
+     "l": 27867.5,
+     "o": 27868.5,
+     "t": 1798080300
+    },
+    {
+     "c": 27900.5,
+     "h": 27908.5,
+     "l": 27870.1,
+     "o": 27907.1,
+     "t": 1798081200
+    },
+    {
+     "c": 27890.0,
+     "h": 27906.6,
+     "l": 27879.2,
+     "o": 27901.5,
+     "t": 1798082100
+    },
+    {
+     "c": 27879.1,
+     "h": 27892.5,
+     "l": 27876.3,
+     "o": 27891.0,
+     "t": 1798083000
+    },
+    {
+     "c": 27879.2,
+     "h": 27890.5,
+     "l": 27861.7,
+     "o": 27880.2,
+     "t": 1798083900
+    },
+    {
+     "c": 27902.5,
+     "h": 27902.5,
+     "l": 27874.6,
+     "o": 27880.2,
+     "t": 1798084800
+    },
+    {
+     "c": 27914.8,
+     "h": 27917.0,
+     "l": 27891.5,
+     "o": 27901.3,
+     "t": 1798085700
+    },
+    {
+     "c": 27902.3,
+     "h": 27914.8,
+     "l": 27898.3,
+     "o": 27913.7,
+     "t": 1798086600
+    },
+    {
+     "c": 27897.0,
+     "h": 27901.2,
+     "l": 27891.0,
+     "o": 27901.2,
+     "t": 1798087500
+    },
+    {
+     "c": 27887.3,
+     "h": 27899.7,
+     "l": 27871.5,
+     "o": 27895.8,
+     "t": 1798088400
+    },
+    {
+     "c": 27928.2,
+     "h": 27946.0,
+     "l": 27884.7,
+     "o": 27888.6,
+     "t": 1798089300
+    },
+    {
+     "c": 27943.5,
+     "h": 27945.6,
+     "l": 27919.2,
+     "o": 27929.5,
+     "t": 1798090200
+    },
+    {
+     "c": 27909.0,
+     "h": 27943.1,
+     "l": 27907.7,
+     "o": 27941.7,
+     "t": 1798091100
+    },
+    {
+     "c": 27909.7,
+     "h": 27920.0,
+     "l": 27896.2,
+     "o": 27910.1,
+     "t": 1798092000
+    },
+    {
+     "c": 27914.5,
+     "h": 27918.2,
+     "l": 27902.5,
+     "o": 27910.7,
+     "t": 1798092900
+    },
+    {
+     "c": 27906.1,
+     "h": 27917.1,
+     "l": 27902.2,
+     "o": 27913.0,
+     "t": 1798093800
+    },
+    {
+     "c": 27879.1,
+     "h": 27908.1,
+     "l": 27872.0,
+     "o": 27907.6,
+     "t": 1798094700
+    },
+    {
+     "c": 27892.7,
+     "h": 27899.3,
+     "l": 27862.3,
+     "o": 27877.7,
+     "t": 1798095600
+    },
+    {
+     "c": 27900.8,
+     "h": 27900.8,
+     "l": 27888.3,
+     "o": 27891.7,
+     "t": 1798096500
+    },
+    {
+     "c": 27899.2,
+     "h": 27903.2,
+     "l": 27888.7,
+     "o": 27898.5,
+     "t": 1798097400
+    },
+    {
+     "c": 27911.8,
+     "h": 27929.5,
+     "l": 27898.0,
+     "o": 27898.0,
+     "t": 1798098300
+    },
+    {
+     "c": 27900.7,
+     "h": 27916.0,
+     "l": 27889.8,
+     "o": 27910.8,
+     "t": 1798099200
+    },
+    {
+     "c": 27918.2,
+     "h": 27930.5,
+     "l": 27899.7,
+     "o": 27901.7,
+     "t": 1798100100
+    },
+    {
+     "c": 27928.7,
+     "h": 27939.8,
+     "l": 27914.5,
+     "o": 27917.2,
+     "t": 1798101000
+    },
+    {
+     "c": 27936.5,
+     "h": 27942.8,
+     "l": 27925.5,
+     "o": 27927.6,
+     "t": 1798101900
+    },
+    {
+     "c": 27924.5,
+     "h": 27937.6,
+     "l": 27907.7,
+     "o": 27934.3,
+     "t": 1798102800
+    },
+    {
+     "c": 27920.8,
+     "h": 27941.2,
+     "l": 27920.5,
+     "o": 27923.5,
+     "t": 1798103700
+    },
+    {
+     "c": 27929.2,
+     "h": 27942.0,
+     "l": 27917.0,
+     "o": 27922.0,
+     "t": 1798104600
+    },
+    {
+     "c": 27959.0,
+     "h": 27964.8,
+     "l": 27925.5,
+     "o": 27928.1,
+     "t": 1798105500
+    },
+    {
+     "c": 27965.5,
+     "h": 27979.8,
+     "l": 27953.2,
+     "o": 27958.0,
+     "t": 1798106400
+    },
+    {
+     "c": 27962.1,
+     "h": 27974.6,
+     "l": 27956.2,
+     "o": 27963.2,
+     "t": 1798107300
+    },
+    {
+     "c": 27951.8,
+     "h": 27968.6,
+     "l": 27942.1,
+     "o": 27963.2,
+     "t": 1798108200
+    },
+    {
+     "c": 27941.5,
+     "h": 27961.2,
+     "l": 27938.7,
+     "o": 27952.8,
+     "t": 1798109100
+    },
+    {
+     "c": 27970.0,
+     "h": 27973.7,
+     "l": 27939.2,
+     "o": 27940.5,
+     "t": 1798110000
+    },
+    {
+     "c": 27968.5,
+     "h": 27981.7,
+     "l": 27964.0,
+     "o": 27969.0,
+     "t": 1798110900
+    },
+    {
+     "c": 27986.6,
+     "h": 27990.8,
+     "l": 27961.8,
+     "o": 27967.5,
+     "t": 1798111800
+    },
+    {
+     "c": 27967.7,
+     "h": 28018.5,
+     "l": 27961.5,
+     "o": 27989.0,
+     "t": 1798112700
+    },
+    {
+     "c": 27969.2,
+     "h": 27976.6,
+     "l": 27952.3,
+     "o": 27966.5,
+     "t": 1798113600
+    },
+    {
+     "c": 27968.7,
+     "h": 27977.8,
+     "l": 27957.0,
+     "o": 27970.3,
+     "t": 1798114500
+    },
+    {
+     "c": 27945.3,
+     "h": 27973.5,
+     "l": 27941.1,
+     "o": 27966.8,
+     "t": 1798115400
+    },
+    {
+     "c": 27951.7,
+     "h": 27960.7,
+     "l": 27928.3,
+     "o": 27944.3,
+     "t": 1798116300
+    },
+    {
+     "c": 27963.5,
+     "h": 27967.1,
+     "l": 27946.0,
+     "o": 27952.7,
+     "t": 1798117200
+    },
+    {
+     "c": 27971.7,
+     "h": 27980.0,
+     "l": 27961.8,
+     "o": 27965.3,
+     "t": 1798118100
+    },
+    {
+     "c": 27969.1,
+     "h": 27977.5,
+     "l": 27959.3,
+     "o": 27972.8,
+     "t": 1798119000
+    },
+    {
+     "c": 27971.3,
+     "h": 27976.6,
+     "l": 27967.8,
+     "o": 27970.2,
+     "t": 1798119900
+    },
+    {
+     "c": 27972.7,
+     "h": 27977.6,
+     "l": 27954.8,
+     "o": 27972.6,
+     "t": 1798120800
+    },
+    {
+     "c": 27951.2,
+     "h": 27995.2,
+     "l": 27951.2,
+     "o": 27971.3,
+     "t": 1798121700
+    },
+    {
+     "c": 28059.75,
+     "h": 28087.15,
+     "l": 27930.35,
+     "o": 27953.7,
+     "t": 1798122600
+    },
+    {
+     "c": 28082.35,
+     "h": 28105.15,
+     "l": 28034.85,
+     "o": 28061.55,
+     "t": 1798123500
+    },
+    {
+     "c": 28121.35,
+     "h": 28125.15,
+     "l": 28056.75,
+     "o": 28082.85,
+     "t": 1798124400
+    },
+    {
+     "c": 28086.65,
+     "h": 28123.35,
+     "l": 28067.15,
+     "o": 28122.35,
+     "t": 1798125300
+    },
+    {
+     "c": 28103.85,
+     "h": 28116.55,
+     "l": 28072.65,
+     "o": 28087.15,
+     "t": 1798126200
+    },
+    {
+     "c": 28097.35,
+     "h": 28109.15,
+     "l": 28078.15,
+     "o": 28102.85,
+     "t": 1798127100
+    },
+    {
+     "c": 28127.85,
+     "h": 28134.15,
+     "l": 28075.15,
+     "o": 28098.05,
+     "t": 1798128000
+    },
+    {
+     "c": 28107.35,
+     "h": 28130.35,
+     "l": 28100.85,
+     "o": 28127.35,
+     "t": 1798128900
+    },
+    {
+     "c": 28069.15,
+     "h": 28118.25,
+     "l": 28065.25,
+     "o": 28107.85,
+     "t": 1798129800
+    },
+    {
+     "c": 28080.65,
+     "h": 28087.75,
+     "l": 28049.65,
+     "o": 28068.15,
+     "t": 1798130700
+    },
+    {
+     "c": 28064.35,
+     "h": 28105.75,
+     "l": 28051.65,
+     "o": 28081.05,
+     "t": 1798131600
+    },
+    {
+     "c": 28074.75,
+     "h": 28082.35,
+     "l": 28061.15,
+     "o": 28064.75,
+     "t": 1798132500
+    },
+    {
+     "c": 28003.65,
+     "h": 28077.25,
+     "l": 27987.75,
+     "o": 28075.15,
+     "t": 1798133400
+    },
+    {
+     "c": 28022.25,
+     "h": 28038.85,
+     "l": 27963.0,
+     "o": 28003.05,
+     "t": 1798134300
+    },
+    {
+     "c": 27987.15,
+     "h": 28049.05,
+     "l": 27962.85,
+     "o": 28028.15,
+     "t": 1798135200
+    }
+   ],
+   "ema12": [
+    27702.05,
+    27710.74,
+    27715.41,
+    27723.1,
+    27732.31,
+    27740.67,
+    27748.36,
+    27753.1,
+    27757.55,
+    27762.87,
+    27768.42,
+    27777.69,
+    27783.38,
+    27787.65,
+    27802.6,
+    27819.28,
+    27833.44,
+    27849.69,
+    27863.79,
+    27881.71,
+    27897.11,
+    27903.12,
+    27906.9,
+    27906.0,
+    27904.95,
+    27899.74,
+    27891.58,
+    27882.59,
+    27876.91,
+    27880.23,
+    27878.84,
+    27878.05,
+    27875.23,
+    27874.01,
+    27878.87,
+    27882.2,
+    27883.4,
+    27882.74,
+    27882.19,
+    27885.32,
+    27889.85,
+    27891.77,
+    27892.57,
+    27891.76,
+    27897.37,
+    27904.46,
+    27905.16,
+    27905.86,
+    27907.19,
+    27907.02,
+    27902.73,
+    27901.18,
+    27901.12,
+    27900.83,
+    27902.52,
+    27902.24,
+    27904.69,
+    27908.39,
+    27912.71,
+    27914.53,
+    27915.49,
+    27917.6,
+    27923.97,
+    27930.36,
+    27935.24,
+    27937.79,
+    27938.36,
+    27943.23,
+    27947.12,
+    27953.19,
+    27955.42,
+    27957.54,
+    27959.26,
+    27957.11,
+    27956.28,
+    27957.39,
+    27959.59,
+    27961.05,
+    27962.63,
+    27964.18,
+    27962.18,
+    27977.19,
+    27993.37,
+    28013.06,
+    28024.38,
+    28036.61,
+    28045.95,
+    28058.55,
+    28066.06,
+    28066.53,
+    28068.71,
+    28068.04,
+    28069.07,
+    28059.0,
+    28053.35,
+    28043.17
+   ],
+   "ema25": [
+    27702.05,
+    27706.4,
+    27709.06,
+    27713.4,
+    27718.75,
+    27723.97,
+    27729.1,
+    27732.95,
+    27736.73,
+    27740.99,
+    27745.45,
+    27751.85,
+    27756.68,
+    27760.87,
+    27770.41,
+    27781.22,
+    27791.23,
+    27802.6,
+    27813.27,
+    27826.12,
+    27838.1,
+    27845.64,
+    27851.95,
+    27855.73,
+    27859.07,
+    27860.0,
+    27858.97,
+    27856.98,
+    27856.12,
+    27859.38,
+    27860.29,
+    27861.32,
+    27861.19,
+    27861.66,
+    27865.04,
+    27867.77,
+    27869.48,
+    27870.22,
+    27870.91,
+    27873.34,
+    27876.53,
+    27878.51,
+    27879.93,
+    27880.5,
+    27884.17,
+    27888.73,
+    27890.29,
+    27891.79,
+    27893.53,
+    27894.5,
+    27893.32,
+    27893.27,
+    27893.85,
+    27894.26,
+    27895.61,
+    27896.0,
+    27897.71,
+    27900.09,
+    27902.89,
+    27904.55,
+    27905.8,
+    27907.6,
+    27911.56,
+    27915.71,
+    27919.28,
+    27921.78,
+    27923.29,
+    27926.89,
+    27930.09,
+    27934.44,
+    27936.99,
+    27939.47,
+    27941.72,
+    27942.0,
+    27942.74,
+    27944.34,
+    27946.44,
+    27948.19,
+    27949.96,
+    27951.71,
+    27951.67,
+    27959.99,
+    27969.4,
+    27981.09,
+    27989.21,
+    27998.03,
+    28005.67,
+    28015.07,
+    28022.16,
+    28025.78,
+    28030.0,
+    28032.64,
+    28035.88,
+    28033.4,
+    28032.54,
+    28029.05
+   ],
+   "fvgs": [
+    {
+     "bottom": 27703.65,
+     "direction": "bullish",
+     "size": 29.0,
+     "t": 1798047000,
+     "top": 27732.65
+    },
+    {
+     "bottom": 28038.85,
+     "direction": "bearish",
+     "size": 22.3,
+     "t": 1798133400,
+     "top": 28061.15
+    }
+   ],
+   "levels": [
+    {
+     "kind": "pd",
+     "label": "PDH",
+     "price": 27945.3
+    },
+    {
+     "kind": "eq",
+     "label": "PD EQ",
+     "price": 27636.15
+    },
+    {
+     "kind": "pd",
+     "label": "PDL",
+     "price": 27327.0
+    },
+    {
+     "formed_t": 1798128000,
+     "kind": "session",
+     "label": "NYAM HIGH",
+     "price": 28134.15
+    },
+    {
+     "formed_t": 1798122600,
+     "kind": "session",
+     "label": "NYAM LOW",
+     "price": 27930.35
+    },
+    {
+     "formed_t": 1798133400,
+     "kind": "session",
+     "label": "NYPM HIGH",
+     "price": 28077.25
+    },
+    {
+     "formed_t": 1798135200,
+     "kind": "session",
+     "label": "NYPM LOW",
+     "price": 27962.85
+    },
+    {
+     "formed_t": 1798067700,
+     "kind": "session",
+     "label": "ASIA HIGH",
+     "price": 28001.6
+    },
+    {
+     "formed_t": 1798074000,
+     "kind": "session",
+     "label": "ASIA LOW",
+     "price": 27803.2
+    },
+    {
+     "formed_t": 1798112700,
+     "kind": "session",
+     "label": "LONDON HIGH",
+     "price": 28018.5
+    },
+    {
+     "formed_t": 1798099200,
+     "kind": "session",
+     "label": "LONDON LOW",
+     "price": 27889.8
+    },
+    {
+     "kind": "round",
+     "label": "ROUND 27,500",
+     "price": 27500.0
+    },
+    {
+     "kind": "round",
+     "label": "ROUND 28,000",
+     "price": 28000.0
+    },
+    {
+     "kind": "round",
+     "label": "ROUND 28,500",
+     "price": 28500.0
+    }
+   ],
+   "note": "60s REST publish, not tick streaming",
+   "timeframe": "M15"
+  },
   "equity_curves_aud": {
    "V2.1-A": [
     [
@@ -428,7 +1398,7 @@
    "ask": 27987.7,
    "bid": 27986.6,
    "cadence": "60s REST poll (hook), tick stream pending OANDA reconnect",
-   "last_poll_at": "2026-12-24T18:14:17.648644+00:00",
+   "last_poll_at": "2026-12-27T22:13:19.268255+00:00",
    "latest_5m": {
     "close": 27987.15,
     "high": 27998.65,
@@ -440,7 +1410,7 @@
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 1.1,
-   "written_at_brisbane": "2026-12-25T04:14:17.648644+10:00"
+   "written_at_brisbane": "2026-12-28T08:13:19.268255+10:00"
   },
   "leaderboard": [
    {
@@ -573,7 +1543,58 @@
    }
   ],
   "open_signals": [],
-  "pending_limits": [],
+  "pending_limits": [
+   {
+    "detail": "S/R limit resting at LONDON HIGH 28018.50, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session NEW_YORK, session bias score -1, stacked ['ASIA HIGH', 'ROUND 28,000']",
+    "direction": "SHORT",
+    "eq_targets": {
+     "case": "EQ_PARTIAL_REVERTED",
+     "partial_fraction": 0.0,
+     "partial_label": null,
+     "partial_price": null,
+     "pd_eq": 27636.15,
+     "pdh": 27945.300000000003,
+     "pdl": 27327.0,
+     "planned_rr": 16.464285714285715,
+     "planned_rr_partial": null,
+     "planned_rr_tp": 16.464285714285715,
+     "target": 27327.0,
+     "target_label": "PDL",
+     "target_mode": "PD_EXTREME"
+    },
+    "level": "LONDON HIGH",
+    "limit_price": 28018.5,
+    "planned_rr": 16.46,
+    "stop": 28060.5,
+    "target": 27327.0,
+    "variant": "V2.1-F"
+   },
+   {
+    "detail": "S/R limit resting at LONDON HIGH 28018.50, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session NEW_YORK, session bias score -1, stacked ['ASIA HIGH', 'ROUND 28,000']",
+    "direction": "SHORT",
+    "eq_targets": {
+     "case": "EQ_PARTIAL_REVERTED",
+     "partial_fraction": 0.0,
+     "partial_label": null,
+     "partial_price": null,
+     "pd_eq": 27636.15,
+     "pdh": 27945.300000000003,
+     "pdl": 27327.0,
+     "planned_rr": 16.464285714285715,
+     "planned_rr_partial": null,
+     "planned_rr_tp": 16.464285714285715,
+     "target": 27327.0,
+     "target_label": "PDL",
+     "target_mode": "PD_EXTREME"
+    },
+    "level": "LONDON HIGH",
+    "limit_price": 28018.5,
+    "planned_rr": 16.46,
+    "stop": 28060.5,
+    "target": 27327.0,
+    "variant": "V2.1-G"
+   }
+  ],
   "recent_outcomes": [
    {
     "closed_at": "2026-12-24T18:15:00+00:00",
@@ -727,13 +1748,13 @@
    }
   ],
   "regime": {
-   "adx14_d": 19.3,
-   "asia_bucket": "ASIA_NARROW_LT220",
-   "atr14_15m": 47.0,
-   "composite": "RANGE",
-   "gap_tag": "GAP_SMALL",
+   "adx14_d": 18.4,
+   "asia_bucket": null,
+   "atr14_15m": 49.8,
+   "composite": "MIXED",
+   "gap_tag": null,
    "vol_bucket": "MID",
-   "vol_ratio": 0.998
+   "vol_ratio": 0.95
   },
   "session_pnl": {
    "ASIA": {
@@ -755,6 +1776,152 @@
     "wins": 14
    }
   },
+  "thinking": [
+   {
+    "at": null,
+    "detail": "S/R limit resting at LONDON HIGH 28018.50, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session NEW_YORK, session bias score -1, stacked ['ASIA HIGH', 'ROUND 28,000']",
+    "direction": "SHORT",
+    "entry": 28018.5,
+    "level": "LONDON HIGH",
+    "reason": "ARMED",
+    "variant": "V2.1-G"
+   },
+   {
+    "at": null,
+    "detail": "S/R limit resting at LONDON HIGH 28018.50, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session NEW_YORK, session bias score -1, stacked ['ASIA HIGH', 'ROUND 28,000']",
+    "direction": "SHORT",
+    "entry": 28018.5,
+    "level": "LONDON HIGH",
+    "reason": "ARMED",
+    "variant": "V2.1-F"
+   },
+   {
+    "at": "2026-12-25T00:30:00+10:00",
+    "detail": "S/R limit resting at LONDON HIGH 28018.50, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session NEW_YORK, session bias score -1, stacked ['ASIA HIGH', 'ROUND 28,000']",
+    "direction": "SHORT",
+    "entry": 28018.5,
+    "level": "LONDON HIGH",
+    "reason": "SR_LIMIT_PENDING",
+    "variant": "V2.1-G"
+   },
+   {
+    "at": "2026-12-25T00:30:00+10:00",
+    "detail": "S/R limit resting at LONDON HIGH 28018.50, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session NEW_YORK, session bias score -1, stacked ['ASIA HIGH', 'ROUND 28,000']",
+    "direction": "SHORT",
+    "entry": 28018.5,
+    "level": "LONDON HIGH",
+    "reason": "SR_LIMIT_PENDING",
+    "variant": "V2.1-F"
+   },
+   {
+    "at": "2026-12-25T04:15:00+10:00",
+    "detail": "Market closed (Christmas Day 2026); NAS100 until 04:15 Brisbane Fri 25 Dec, sit-out guard, no phantom fills/outcomes on stale prices. Shadow only, Mordor off.",
+    "direction": null,
+    "entry": null,
+    "level": "Christmas Day 2026",
+    "reason": "MARKET_CLOSED",
+    "variant": "CITY"
+   },
+   {
+    "at": "2026-12-24T18:10:00+00:00",
+    "detail": "counter-bias vs BULLISH combined (BOTH_AGREE, 1H BULLISH, 4H BULLISH); needs second sweep / stacked DOL>=3 / BOS (RR-exempt variant); criteria {'planned_rr_ge_3': True, 'second_sweep': False, 'stacked_dol_ge3': False, 'b",
+    "direction": "SHORT",
+    "entry": 28018.5,
+    "level": "LONDON HIGH",
+    "reason": "BIAS_COUNTER_WEAK",
+    "variant": "V2.1-F"
+   },
+   {
+    "at": "2026-12-24T17:40:00+00:00",
+    "detail": "",
+    "direction": "LONG",
+    "entry": 27906.95,
+    "level": "NYPM HIGH",
+    "reason": "STALE_TRIGGER",
+    "variant": "V2.1-F"
+   },
+   {
+    "at": "2026-12-24T14:55:00+00:00",
+    "detail": "",
+    "direction": "SHORT",
+    "entry": 28018.5,
+    "level": "LONDON HIGH",
+    "reason": "COOLDOWN",
+    "variant": "V2.1-G"
+   },
+   {
+    "at": "2026-12-25T00:30:00+10:00",
+    "detail": "S/R limit resting at ASIA HIGH 28001.60, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session NEW_YORK, session bias score 0, stacked ['ROUND 28,000']",
+    "direction": "SHORT",
+    "entry": 28001.6,
+    "level": "ASIA HIGH",
+    "reason": "SR_LIMIT_PENDING",
+    "variant": "V2.1-G"
+   },
+   {
+    "at": "2026-12-25T00:30:00+10:00",
+    "detail": "S/R limit resting at ROUND 28,000 28000.00, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session NEW_YORK, session bias score 0",
+    "direction": "SHORT",
+    "entry": 28000.0,
+    "level": "ROUND 28,000",
+    "reason": "SR_LIMIT_PENDING",
+    "variant": "V2.1-G"
+   },
+   {
+    "at": "2026-12-25T00:30:00+10:00",
+    "detail": "S/R limit resting at ASIA HIGH 28001.60, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session NEW_YORK, session bias score 0, stacked ['ROUND 28,000']",
+    "direction": "SHORT",
+    "entry": 28001.6,
+    "level": "ASIA HIGH",
+    "reason": "SR_LIMIT_PENDING",
+    "variant": "V2.1-F"
+   },
+   {
+    "at": "2026-12-25T00:30:00+10:00",
+    "detail": "S/R limit resting at ROUND 28,000 28000.00, EQ-location+bias-stack, stop 42pts, target PDL 27327.00, session NEW_YORK, session bias score 0",
+    "direction": "SHORT",
+    "entry": 28000.0,
+    "level": "ROUND 28,000",
+    "reason": "SR_LIMIT_PENDING",
+    "variant": "V2.1-F"
+   },
+   {
+    "at": "2026-12-25T00:30:00+10:00",
+    "detail": "S/R limit resting at ROUND 28,000 28000.00, EQ-location+bias-stack, stop 30pts, target PDH 27945.30, session NEW_YORK, session bias score 0",
+    "direction": "SHORT",
+    "entry": 28000.0,
+    "level": "ROUND 28,000",
+    "reason": "SR_LIMIT_PENDING",
+    "variant": "V2.1-E"
+   },
+   {
+    "at": "2026-12-24T18:00:00+10:00",
+    "detail": "S/R limit disarmed: EQ-location SHORT at ASIA HIGH 28001.60 vs established session bias score 2 (LONDON 388m, votes {'drive': 1, 'vwap': 1, 'disp': 1, 'range': 0, 'struct': -1}); PD EQ 27636.15",
+    "direction": "SHORT",
+    "entry": 28001.6,
+    "level": "ASIA HIGH",
+    "reason": "BIAS_DISARM",
+    "variant": "V2.1-G"
+   },
+   {
+    "at": "2026-12-24T18:00:00+10:00",
+    "detail": "S/R limit disarmed: EQ-location SHORT at ROUND 28,000 28000.00 vs established session bias score 2 (LONDON 388m, votes {'drive': 1, 'vwap': 1, 'disp': 1, 'range': 0, 'struct': -1}); PD EQ 27636.15",
+    "direction": "SHORT",
+    "entry": 28000.0,
+    "level": "ROUND 28,000",
+    "reason": "BIAS_DISARM",
+    "variant": "V2.1-G"
+   },
+   {
+    "at": "2026-12-24T18:00:00+10:00",
+    "detail": "S/R limit disarmed: EQ-location SHORT at ASIA HIGH 28001.60 vs established session bias score 2 (LONDON 388m, votes {'drive': 1, 'vwap': 1, 'disp': 1, 'range': 0, 'struct': -1}); PD EQ 27636.15",
+    "direction": "SHORT",
+    "entry": 28001.6,
+    "level": "ASIA HIGH",
+    "reason": "BIAS_DISARM",
+    "variant": "V2.1-F"
+   }
+  ],
   "trade_log": [
    {
     "closed_at": "2026-12-24T18:15:00+00:00",
@@ -1450,8 +2617,8 @@
    }
   }
  },
- "generated_at": "2026-12-24T18:14:17.648644+00:00",
- "last_poll_at": "2026-12-24T18:14:17.648644+00:00",
+ "generated_at": "2026-12-27T22:13:19.268255+00:00",
+ "last_poll_at": "2026-12-27T22:13:19.268255+00:00",
  "live_price": {
   "ask": 27987.7,
   "bid": 27986.6,
@@ -1476,7 +2643,7 @@
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
-  "SR_LIMIT_PENDING": 2107,
+  "SR_LIMIT_PENDING": 2109,
   "STALE_TRIGGER": 2827,
   "STOP_TOO_WIDE": 5165,
   "SWEEP_FLAGGED": 1603
@@ -2674,7 +3841,7 @@
   },
   "city_aggregate_forward": {
    "note": "sum across towers for scale only; double-counts shared A/B/B2 entries, not a tradeable account, never pooled for judging",
-   "today_pnl_dollars": -625.0,
+   "today_pnl_dollars": 0,
    "total_pnl_dollars": -9629.4
   },
   "currency": "AUD",
@@ -2808,7 +3975,7 @@
   ],
   "shadow_only": true,
   "simulated": true,
-  "today_brisbane": "2026-12-25",
+  "today_brisbane": "2026-12-28",
   "towers": {
    "V2.1-A": {
     "all_time_incl_retroactive": {
@@ -3018,7 +4185,7 @@
      "max_drawdown_seen_dollars": 1773.21,
      "peak_equity": 50000.0,
      "return_pct": -2.6,
-     "today_pnl_dollars": -50.0,
+     "today_pnl_dollars": 0.0,
      "total_pnl_dollars": -1298.21,
      "total_r": -2.596,
      "trading_days": 4,
@@ -3033,13 +4200,13 @@
      "max_drawdown_seen_dollars": 2755.36,
      "peak_equity": 50000.0,
      "return_pct": -4.56,
-     "today_pnl_dollars": -50.0,
+     "today_pnl_dollars": 0.0,
      "total_pnl_dollars": -2280.36,
      "total_r": -4.561,
      "trading_days": 3,
      "worst_day_pnl_dollars": -1705.36
     },
-    "today_forward_pnl_dollars": -50.0
+    "today_forward_pnl_dollars": 0
    },
    "V2.1-G": {
     "all_time_incl_retroactive": {
@@ -3051,7 +4218,7 @@
      "max_drawdown_seen_dollars": 1675.0,
      "peak_equity": 50475.0,
      "return_pct": -1.45,
-     "today_pnl_dollars": -575.0,
+     "today_pnl_dollars": 0.0,
      "total_pnl_dollars": -725.0,
      "total_r": -1.45,
      "trading_days": 3,
@@ -3066,13 +4233,13 @@
      "max_drawdown_seen_dollars": 1625.0,
      "peak_equity": 50000.0,
      "return_pct": -2.3,
-     "today_pnl_dollars": -575.0,
+     "today_pnl_dollars": 0.0,
      "total_pnl_dollars": -1150.0,
      "total_r": -2.3,
      "trading_days": 3,
      "worst_day_pnl_dollars": -575.0
     },
-    "today_forward_pnl_dollars": -575.0
+    "today_forward_pnl_dollars": 0
    }
   }
  },
