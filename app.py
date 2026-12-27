@@ -1498,7 +1498,7 @@ def _money(v):
 # Shown: phone lite first screen, PC first tab, and inside the
 # tower when the Eye is clicked. Inline styles so it renders
 # identically in Streamlit markdown and the 3D scene overlay.
-EYE_BUILD = "eye-chart-map-2026-12-26-v10"
+EYE_BUILD = "eye-phone-readable-2026-12-28-v11"
 
 # Eye of Sauron mark (Andy 24 Dec 2026): original inline SVG drawn
 # here — flaming almond eye, vertical slit pupil, lava gradient.
@@ -1605,8 +1605,47 @@ def _chart_map_html(dash, pending, open_signals, price):
                if all(isinstance(c.get(k), (int, float))
                       for k in ("t", "o", "h", "l", "c"))]
     thinking = dash.get("thinking") or []
+    # Dedupe (Andy phone video 28 Dec): ARMED rows already state
+    # the resting limit, so SR_LIMIT_PENDING twins for the same
+    # variant/level/entry are noise. Exact dupes dropped too.
+    _armed_keys = {(str(t.get("variant")), str(t.get("level")),
+                    t.get("entry")) for t in thinking
+                   if str(t.get("reason")) == "ARMED"}
+    _seen_think = set(); _deduped = []
+    for t in thinking:
+        _reason = str(t.get("reason") or "")
+        _key = (str(t.get("variant")), _reason,
+                str(t.get("level")), t.get("entry"))
+        if _key in _seen_think:
+            continue
+        if _reason in ("SR_LIMIT_PENDING", "F_ANTICIPATORY_PENDING") and (
+                (str(t.get("variant")), str(t.get("level")),
+                 t.get("entry")) in _armed_keys or _armed_keys):
+            # Any armed limit on screen makes pending-flag rows
+            # redundant; blocked reasons still show.
+            if (str(t.get("variant")), str(t.get("level")),
+                    t.get("entry")) in _armed_keys:
+                continue
+        _seen_think.add(_key); _deduped.append(t)
+    # Group ARMED rows sharing direction/level/entry: one row
+    # naming every variant, detail shown once.
+    _grouped = []; _armed_at = {}
+    for t in _deduped:
+        if str(t.get("reason")) == "ARMED":
+            _gk = (str(t.get("direction")), str(t.get("level")),
+                   t.get("entry"))
+            if _gk in _armed_at:
+                _grouped[_armed_at[_gk]]["variant"] += "/" + str(
+                    t.get("variant") or "").replace("V2.1-", "")
+                continue
+            t = dict(t)
+            t["variant"] = str(t.get("variant") or "").replace(
+                "V2.1-", "")
+            _armed_at[_gk] = len(_grouped)
+        _grouped.append(t)
+    thinking = _grouped
     think_rows = ""
-    for t in thinking[:12]:
+    for t in thinking[:8]:
         reason = str(t.get("reason") or "")
         col = GRN if reason == "ARMED" else GOLD2 if "PENDING" in reason else RED
         think_rows += (
@@ -1616,7 +1655,7 @@ def _chart_map_html(dash, pending, open_signals, price):
             f'{_esc(str(t.get("direction") or "").upper())} · {_esc(reason)}</span> '
             f'<span style="color:{INK};font-size:11.5px">{_esc(t.get("level"))}'
             f'{" @ " + _fmt(t.get("entry")) if isinstance(t.get("entry"), (int, float)) else ""}</span>'
-            f'<div style="color:{MUT};font-size:11px;{MONO}">{_esc(t.get("detail"))}</div></div>')
+            f'<div style="color:{MUT};font-size:11px;{MONO};overflow-wrap:anywhere;line-height:1.45">{_esc(t.get("detail"))}</div></div>')
     if not think_rows:
         think_rows = f'<div style="color:{MUT};font-size:12px">Thinking arrives with the next publish.</div>'
     think_panel = (f'<div style="{PANEL};flex:1;min-width:min(300px,100%)">'
@@ -1628,7 +1667,11 @@ def _chart_map_html(dash, pending, open_signals, price):
                 f'Chart candles arrive with the next in-session publish '
                 f'(market closed / summary predates chart map). Levels, FVG boxes, '
                 f'trend lines and trade lines will draw here.</div>{think_panel}</div>')
-    W, H, PAD_R, PAD_T, PAD_B = 960, 430, 118, 14, 26
+    # Phone-readable (28 Dec): 640x540 viewBox renders ~300px
+    # tall on a phone vs ~160px for the old 960x430; last 48
+    # M15 candles so bodies/labels stay legible.
+    candles = candles[-48:]
+    W, H, PAD_R, PAD_T, PAD_B = 640, 540, 172, 16, 28
     plot_w = W - PAD_R - 8
     prices = [c["h"] for c in candles] + [c["l"] for c in candles]
     levels = [l for l in (cm.get("levels") or [])
@@ -1646,8 +1689,7 @@ def _chart_map_html(dash, pending, open_signals, price):
     svg.append(f'<rect x="0" y="0" width="{W}" height="{H}" fill="#0a0705"/>')
     for frac in range(6):
         p = lo + (hi - lo) * frac / 5
-        svg.append(f'<line x1="8" x2="{8 + plot_w}" y1="{y(p):.1f}" y2="{y(p):.1f}" stroke="#241811" stroke-width="1"/>'
-                   f'<text x="{W - PAD_R + 6}" y="{y(p) + 3:.1f}" fill="{DIM}" font-size="10" font-family="monospace">{p:,.0f}</text>')
+        svg.append(f'<line x1="8" x2="{8 + plot_w}" y1="{y(p):.1f}" y2="{y(p):.1f}" stroke="#241811" stroke-width="1"/>')
     # FVG boxes
     for f in cm.get("fvgs") or []:
         if not all(isinstance(f.get(k), (int, float)) for k in ("t", "top", "bottom")):
@@ -1657,7 +1699,7 @@ def _chart_map_html(dash, pending, open_signals, price):
         svg.append(f'<rect x="{x0:.1f}" y="{y(f["top"]):.1f}" width="{8 + plot_w - x0:.1f}" '
                    f'height="{max(2, y(f["bottom"]) - y(f["top"])):.1f}" fill="{col}" opacity="0.13" '
                    f'stroke="{col}" stroke-opacity="0.45" stroke-dasharray="4 3"/>'
-                   f'<text x="{x0 + 3:.1f}" y="{y(f["top"]) - 3:.1f}" fill="{col}" font-size="9.5" font-weight="700">'
+                   f'<text x="{x0 + 3:.1f}" y="{y(f["top"]) - 3:.1f}" fill="{col}" font-size="12" font-weight="700">'
                    f'{str(f.get("direction", "")).upper()} FVG {f.get("size", "")}</text>')
     # candles
     for i, c in enumerate(candles):
@@ -1667,45 +1709,75 @@ def _chart_map_html(dash, pending, open_signals, price):
                    f'height="{max(1.5, abs(y(c["o"]) - y(c["c"]))):.1f}" fill="{col}"/>')
     # EMA trend lines
     for key, col, lab in (("ema12", GOLD2, "EMA12"), ("ema25", GOLD, "EMA25")):
-        series = cm.get(key) or []
+        series = (cm.get(key) or [])[-n:]
         pts = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(series[:n])
                        if isinstance(v, (int, float)))
         if pts:
             svg.append(f'<polyline points="{pts}" fill="none" stroke="{col}" stroke-width="1.6" opacity="0.9"/>')
     # levels
     kind_col = {"pd": GOLD2, "eq": "#fff3b0", "session": MUT, "round": DIM}
-    used_y = []
-    for l in sorted(levels, key=lambda z: -z["price"]):
+    # Merge same-price levels (PDH == NYAM HIGH) into one label;
+    # pd/eq kinds win the colour. Labels closer than 20 units
+    # to an already-placed label are skipped (line still drawn)
+    # so phone labels never stack.
+    _merged = {}
+    for l in levels:
+        _k = round(l["price"], 1)
+        if _k in _merged:
+            if l.get("label") not in _merged[_k]["labels"]:
+                _merged[_k]["labels"].append(l.get("label"))
+            if l.get("kind") in ("pd", "eq"):
+                _merged[_k]["kind"] = l.get("kind")
+        else:
+            _merged[_k] = {"price": l["price"], "kind": l.get("kind"),
+                           "labels": [l.get("label")]}
+    _prio = {"pd": 0, "eq": 0, "session": 1, "round": 2}
+    used_y = [y(price) - 5] if isinstance(price, (int, float)) \
+        and lo <= price <= hi else []
+    for l in sorted(_merged.values(),
+                    key=lambda z: (_prio.get(z["kind"], 3), -z["price"])):
         p = l["price"]
         if not (lo <= p <= hi):
             continue
         col = kind_col.get(l.get("kind"), MUT)
         dash_attr = ' stroke-dasharray="7 4"' if l.get("kind") in ("session", "round") else ""
         svg.append(f'<line x1="8" x2="{8 + plot_w}" y1="{y(p):.1f}" y2="{y(p):.1f}" stroke="{col}" stroke-width="1.2" opacity="0.85"{dash_attr}/>')
-        ly = y(p) + 3
-        while any(abs(ly - u) < 11 for u in used_y):
-            ly += 11
-        used_y.append(ly)
-        svg.append(f'<text x="{W - PAD_R + 6}" y="{ly:.1f}" fill="{col}" font-size="10.5" font-weight="700">{_esc(l.get("label"))} {p:,.1f}</text>')
-    # pending limits
-    for p_ in pending[:10]:
-        lp = p_.get("limit_price")
-        if not isinstance(lp, (int, float)) or not (lo <= lp <= hi):
+        ly = y(p) + 4
+        if any(abs(ly - u) < 20 for u in used_y):
             continue
-        svg.append(f'<line x1="8" x2="{8 + plot_w}" y1="{y(lp):.1f}" y2="{y(lp):.1f}" stroke="{GOLD}" stroke-width="1.8" stroke-dasharray="2 3"/>'
-                   f'<text x="12" y="{y(lp) - 4:.1f}" fill="{GOLD}" font-size="10" font-weight="800">'
-                   f'{_esc(str(p_.get("variant") or "").replace("V2.1-", ""))} {str(p_.get("direction") or "").upper()} LIMIT {_esc(p_.get("level"))}</text>')
+        used_y.append(ly)
+        _lab = str(l["labels"][0]) if l["labels"] else ""
+        _price_txt = "" if f"{p:,.0f}" in _lab else f" {p:,.0f}"
+        svg.append(f'<text x="{W - PAD_R + 6}" y="{ly:.1f}" fill="{col}" font-size="13.5" font-weight="700">{_esc(_lab)}{_price_txt}</text>')
+    # pending limits, one line per price/level with variants
+    # combined (A/B/B2/D/E share PDH -- five stacked labels
+    # were unreadable on phone)
+    _pend_groups = {}
+    for p_ in pending:
+        _lp = p_.get("limit_price")
+        if not isinstance(_lp, (int, float)):
+            continue
+        _gk = (round(_lp, 1), str(p_.get("level")),
+               str(p_.get("direction") or "").upper())
+        _pend_groups.setdefault(_gk, []).append(
+            str(p_.get("variant") or "").replace("V2.1-", ""))
+    for (_lp, _lvl, _dir), _vars in list(_pend_groups.items())[:6]:
+        if not (lo <= _lp <= hi):
+            continue
+        svg.append(f'<line x1="8" x2="{8 + plot_w}" y1="{y(_lp):.1f}" y2="{y(_lp):.1f}" stroke="{GOLD}" stroke-width="2" stroke-dasharray="2 3"/>'
+                   f'<text x="12" y="{y(_lp) - 5:.1f}" fill="{GOLD}" font-size="13" font-weight="800">'
+                   f'{_esc("/".join(_vars) if len(_vars) <= 3 else _vars[0] + "+" + str(len(_vars) - 1))} {_dir} LIMIT {_esc(_lvl)}</text>')
     # open trades entry/stop/target
     for s in open_signals[:6]:
         for key, col, lab in (("entry", "#ffffff", "ENTRY"), ("active_stop", RED, "STOP"), ("target", GRN, "TARGET")):
             v = s.get(key) if key != "active_stop" else (s.get("active_stop") or s.get("stop"))
             if isinstance(v, (int, float)) and lo <= v <= hi:
                 svg.append(f'<line x1="8" x2="{8 + plot_w}" y1="{y(v):.1f}" y2="{y(v):.1f}" stroke="{col}" stroke-width="1.6"/>'
-                           f'<text x="{8 + plot_w - 150}" y="{y(v) - 4:.1f}" fill="{col}" font-size="10" font-weight="800">'
+                           f'<text x="{8 + plot_w - 150}" y="{y(v) - 4:.1f}" fill="{col}" font-size="12.5" font-weight="800">'
                            f'{_esc(str(s.get("variant") or "").replace("V2.1-", ""))} {lab} {v:,.1f}</text>')
     if isinstance(price, (int, float)) and lo <= price <= hi:
         svg.append(f'<line x1="8" x2="{8 + plot_w}" y1="{y(price):.1f}" y2="{y(price):.1f}" stroke="#ffffff" stroke-width="1" opacity="0.55"/>'
-                   f'<text x="{W - PAD_R + 6}" y="{y(price) - 5:.1f}" fill="#fff" font-size="11" font-weight="900">{price:,.1f}</text>')
+                   f'<text x="{W - PAD_R + 6}" y="{y(price) - 5:.1f}" fill="#fff" font-size="14" font-weight="900">{price:,.1f}</text>')
     svg.append("</svg>")
     bias = dash.get("bias") or {}
     return (f'<div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:12px">'
@@ -1713,7 +1785,7 @@ def _chart_map_html(dash, pending, open_signals, price):
             f'<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">'
             f'<span style="{LAB}">Live chart map · US100 M15 · levels / FVG / trend</span>'
             f'<span style="font-size:11px;color:{MUT};{MONO}">{_esc(bias.get("sub_session"))} · bias {_esc(bias.get("session_bias_score"))} · '
-            f'EMA12 amber / EMA25 lava · 60s publish, not ticks</span></div>'
+            f'EMA12 amber / EMA25 lava · tick-driven eval 5s · dashboard publish ≤30s</span></div>'
             + "".join(svg) + f'</div>{think_panel}</div>')
 
 
@@ -1742,7 +1814,13 @@ def eye_panel_html(summary, price=None):
         price = (dash.get("feed") or {}).get("bid")
     bias = dash.get("bias") or {}
     regime = dash.get("regime") or {}
-    feed = dash.get("feed") or {}
+    feed = dict(dash.get("feed") or {})
+    # Truthful cadence (tick-driven eval live 26 Dec): older
+    # summaries still carry pre-reconnect copy; never show it.
+    if "pending" in str(feed.get("cadence") or "") or \
+            "60s REST" in str(feed.get("cadence") or ""):
+        feed["cadence"] = ("tick-driven eval 5s in stream window "
+                           "(~52s on / ~8s reconnect) · publish ≤30s")
     agg = sim.get("city_aggregate_forward") or {}
     counts = summary.get("counts") or {}
     pending = dash.get("pending_limits") or []
@@ -1856,8 +1934,8 @@ def eye_panel_html(summary, price=None):
             f'<span style="border:1px solid #7a4a22;color:{GOLD2};'
             f'border-radius:5px;padding:1px 7px;font-size:9px;'
             f'letter-spacing:1.5px;font-weight:800">{tag}</span></div>'
-            f'<div style="font-size:11.5px;color:{INK};margin-top:6px">'
-            f'{_esc(a.get("role"))}</div>'
+            f'<div style="font-size:11.5px;color:{INK};margin-top:6px;overflow-wrap:anywhere">'
+            f'{_esc("tick-driven evaluator · 5s in stream window" if "60s evaluator" in str(a.get("role") or "") else a.get("role"))}</div>'
             f'<div style="font-size:12.5px;font-weight:800;color:{GOLD2};'
             f'margin-top:3px">{_esc(a.get("status"))}</div>'
             f'<div style="font-size:11px;color:{MUT};margin-top:2px;{MONO}">'
@@ -2014,7 +2092,7 @@ def eye_panel_html(summary, price=None):
                      '</div>')
     activity_rows = "".join(
         f'<div style="font-size:11.5px;color:{INK};{MONO};padding:4px 0;'
-        f'border-top:1px solid #1a0b06">'
+        f'border-top:1px solid #1a0b06;overflow-wrap:anywhere;line-height:1.5">'
         f'{_esc(str(o.get("closed_at") or "")[11:16])} '
         f'<b style="color:{GOLD2}">'
         f'{_esc(str(o.get("variant") or "").replace("V2.1-", ""))}</b> '
@@ -2026,12 +2104,12 @@ def eye_panel_html(summary, price=None):
         'Initializing eight towers…</div>')
     details = (
         '<div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:9px">'
-        f'<div style="{PANEL};flex:1.35;min-width:260px">'
+        f'<div style="{PANEL};flex:1.35;min-width:min(260px,100%)">'
         f'<div style="display:flex;justify-content:space-between">'
         f'<span style="{LAB}">Trade details · equity A$</span>'
         f'<span style="font-size:10.5px;color:{MUT};{MONO}">forward · '
         f'per close</span></div>{chart_svg}</div>'
-        f'<div style="{PANEL};flex:1;min-width:220px">'
+        f'<div style="{PANEL};flex:1;min-width:min(220px,100%)">'
         f'<div style="display:flex;justify-content:space-between">'
         f'<span style="{LAB}">Eye / activity</span>'
         f'<span style="font-size:10.5px;color:{MUT};{MONO}">'
@@ -2209,21 +2287,21 @@ def eye_panel_html(summary, price=None):
         st = stats.get(v) or d
         fwd = (towers.get(v) or {}).get("forward") or {}
         board_rows += (
-            f'<div style="display:grid;grid-template-columns:26px 52px 1fr '
-            f'auto;gap:8px;font-size:11.5px;{MONO};padding:5px 0;'
-            f'border-top:1px solid #1a0b06;align-items:center">'
-            f'<span style="color:{GOLD};font-weight:900">#{i + 1}</span>'
-            f'<b style="color:#fff">'
-            f'{_esc(str(v).replace("V2.1-", ""))}</b>'
+            f'<div style="display:flex;flex-wrap:wrap;gap:1px 8px;'
+            f'justify-content:space-between;font-size:11.5px;{MONO};'
+            f'padding:6px 0;border-top:1px solid #1a0b06;line-height:1.5">'
+            f'<span style="min-width:0"><span style="color:{GOLD};'
+            f'font-weight:900">#{i + 1}</span> <b style="color:#fff">'
+            f'{_esc(str(v).replace("V2.1-", ""))}</b> '
             f'<span style="color:{MUT}">WR {_pct(st.get("win_rate"))} · PF '
             f'{_fmt(st.get("profit_factor"), 2)} · avg '
-            f'{_fmt(st.get("avg_r"), 2)}R</span>'
-            f'<b style="color:{pnl_c(d.get("pnl_dollars"))}">'
+            f'{_fmt(st.get("avg_r"), 2)}R</span></span>'
+            f'<b style="color:{pnl_c(d.get("pnl_dollars"))};white-space:nowrap">'
             f'{_money(fwd.get("equity"))} · '
             f'{_signed_money(d.get("pnl_dollars"))}</b></div>')
     pending_lines = "".join(
         f'<div style="font-size:11.5px;color:{INK};{MONO};padding:4px 0;'
-        f'border-top:1px solid #1a0b06"><b style="color:{GOLD2}">'
+        f'border-top:1px solid #1a0b06;overflow-wrap:anywhere;line-height:1.5"><b style="color:{GOLD2}">'
         f'{_esc(p.get("variant"))} {_esc(p.get("direction"))}</b> '
         f'{_esc(p.get("level"))} @ {_fmt(p.get("limit_price"))} · stop '
         f'{_fmt(p.get("stop"))} · target {_fmt(p.get("target"))} · '
@@ -2234,19 +2312,21 @@ def eye_panel_html(summary, price=None):
         + '</div>' for p in pending[:16]) or (
         f'<div style="font-size:12px;color:{MUT}">None armed.</div>')
     log_rows = "".join(
-        f'<div style="display:grid;grid-template-columns:44px 62px 1fr auto;'
-        f'gap:8px;font-size:11px;{MONO};padding:5px 0;'
-        f'border-top:1px solid #1a0b06;align-items:center">'
+        f'<div style="font-size:11.5px;{MONO};padding:6px 0;'
+        f'border-top:1px solid #1a0b06;line-height:1.5;'
+        f'overflow-wrap:anywhere">'
+        f'<span style="display:flex;flex-wrap:wrap;gap:1px 8px;'
+        f'justify-content:space-between"><span>'
         f'<b style="color:{GOLD2}">'
-        f'{_esc(str(o.get("variant") or "").replace("V2.1-", ""))}</b>'
-        f'<span style="color:{MUT}">{_esc(o.get("direction"))}</span>'
+        f'{_esc(str(o.get("variant") or "").replace("V2.1-", ""))}</b> '
+        f'<span style="color:{MUT}">{_esc(o.get("direction"))}</span></span>'
+        f'<b style="color:{pnl_c(o.get("pnl_dollars"))};white-space:nowrap">'
+        f'{(o.get("outcome_r") or 0):+.2f}R / '
+        f'{_signed_money(o.get("pnl_dollars"))}</b></span>'
         f'<span style="color:{MUT}">{_esc(o.get("origin_label"))} · '
         f'{_fmt(o.get("entry"))}→{_fmt(o.get("exit_price"))} · '
         f'{_esc(o.get("exit_reason"))} · '
-        f'{_esc(str(o.get("closed_at") or "")[:16])}</span>'
-        f'<b style="color:{pnl_c(o.get("pnl_dollars"))}">'
-        f'{(o.get("outcome_r") or 0):+.2f}R / '
-        f'{_signed_money(o.get("pnl_dollars"))}</b></div>'
+        f'{_esc(str(o.get("closed_at") or "")[:16])}</span></div>'
         for o in log[:20]) or (
         f'<div style="font-size:12px;color:{MUT};{MONO}">'
         'Watching key levels…</div>')
@@ -2259,6 +2339,8 @@ def eye_panel_html(summary, price=None):
         ".eye4-agents{display:grid;grid-template-columns:1fr 1fr;gap:9px}"
         ".eye4-agents>div{margin-bottom:0!important}}"
         "@media (max-width:520px){.eye4-agents{grid-template-columns:1fr}}"
+        "#eyeCommandCentre,#eyeCommandCentre div{box-sizing:border-box;min-width:0}"
+        "#eyeCommandCentre svg{max-width:100%}"
         "</style>")
     return (
         style_tag
@@ -2292,12 +2374,12 @@ def eye_panel_html(summary, price=None):
         'repeat(auto-fit,minmax(228px,1fr));gap:9px">'
         + variant_cards + '</div>'
         + '<div style="display:flex;gap:9px;flex-wrap:wrap;margin-top:12px">'
-        + f'<div style="{PANEL};flex:1;min-width:260px">'
+        + f'<div style="{PANEL};flex:1;min-width:min(260px,100%)">'
         + f'<div style="{LAB}">Levels map · price {_fmt(price)} · '
         + f'{_esc(bias.get("price_vs_value"))}</div>{level_rows}</div>'
-        + f'<div style="{PANEL};flex:1;min-width:260px">'
+        + f'<div style="{PANEL};flex:1;min-width:min(260px,100%)">'
         + f'<div style="{LAB}">Leaderboard</div>{board_rows}</div>'
-        + f'<div style="{PANEL};flex:1;min-width:260px">'
+        + f'<div style="{PANEL};flex:1;min-width:min(260px,100%)">'
         + f'<div style="{LAB}">Pending queue ({len(pending)})</div>'
         + f'{pending_lines}</div></div>'
         + (head % "TRADE LOG")
