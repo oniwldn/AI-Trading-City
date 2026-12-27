@@ -223,7 +223,7 @@ def _dashboard_block(records, signals, outcomes, now, poll_status,
         })
     bias = city.get("session_bias_score")
     agents = [
-        {"name": "EYE · FEED POLL", "kind": "LIVE POLL", "role": "60s evaluator poll (only live process here)",
+        {"name": "EYE · FEED POLL", "kind": "LIVE POLL", "role": "tick-driven evaluator · 5s in stream window",
          "status": poll_status or city.get("poll_status") or "—",
          "detail": f"last poll {last_poll_at or city.get('written_at_brisbane') or '—'}"},
         {"name": "GUARDIAN", "kind": "SCHEDULED", "role": "Asia/London/NY pre-session checks (cron, not always-on)",
@@ -282,6 +282,11 @@ def _dashboard_block(records, signals, outcomes, now, poll_status,
         if r.get("record_type")!="invalidation": continue
         reason=r.get("reason")
         if reason in ("SWEEP_FLAGGED",): continue
+        # ARMED rows (inserted from pending below) already state
+        # resting limits; pending flags are duplicates (28 Dec).
+        if pending and reason in ("SR_LIMIT_PENDING",
+                                  "F_ANTICIPATORY_PENDING"):
+            continue
         key=(r.get("variant"),reason,r.get("origin_label"))
         if key in _seen: continue
         _seen.add(key)
@@ -298,7 +303,7 @@ def _dashboard_block(records, signals, outcomes, now, poll_status,
     return {
         "chart_map": city.get("chart_map"),
         "thinking": thinking[:18],
-        "build_marker": "eye-chart-map-2026-12-26-v10",
+        "build_marker": "eye-phone-readable-2026-12-28-v11",
         "audit_counts": audit_counts,
         "open_signals": open_enriched,
         "agents": agents,
@@ -331,7 +336,7 @@ def _dashboard_block(records, signals, outcomes, now, poll_status,
         "feed": {
             "poll_status": poll_status or city.get("poll_status"),
             "last_poll_at": last_poll_at,
-            "cadence": "60s REST poll (hook), tick stream pending OANDA reconnect",
+            "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) · publish \u226430s",
             "written_at_brisbane": city.get("written_at_brisbane"),
             "bid": (city.get("price") or {}).get("bid"),
             "ask": (city.get("price") or {}).get("ask"),
