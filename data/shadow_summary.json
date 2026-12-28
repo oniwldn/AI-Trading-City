@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-28T09:28:19.689446+00:00",
+    "detail": "last poll 2026-12-28T09:29:16.968045+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -746,7 +746,7 @@
      "t": 1798448400
     },
     {
-     "c": 27753.3,
+     "c": 27749.5,
      "h": 27760.4,
      "l": 27719.8,
      "o": 27731.7,
@@ -849,7 +849,7 @@
     27749.31,
     27750.02,
     27747.35,
-    27748.27
+    27747.68
    ],
    "ema25": [
     27897.0,
@@ -947,7 +947,7 @@
     27790.44,
     27787.63,
     27783.41,
-    27781.09
+    27780.8
    ],
    "fvgs": [
     {
@@ -1045,6 +1045,11 @@
     },
     {
      "kind": "round",
+     "label": "ROUND 27,000",
+     "price": 27000.0
+    },
+    {
+     "kind": "round",
      "label": "ROUND 27,500",
      "price": 27500.0
     },
@@ -1052,11 +1057,6 @@
      "kind": "round",
      "label": "ROUND 28,000",
      "price": 28000.0
-    },
-    {
-     "kind": "round",
-     "label": "ROUND 28,500",
-     "price": 28500.0
     }
    ],
    "note": "tick-driven eval 5s; dashboard publish <=30s",
@@ -1409,14 +1409,14 @@
    ]
   },
   "feed": {
-   "ask": 27754.6,
-   "bid": 27752.0,
+   "ask": 27750.8,
+   "bid": 27748.2,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-28T09:28:19.689446+00:00",
+   "last_poll_at": "2026-12-28T09:29:16.968045+00:00",
    "latest_5m": {
-    "close": 27753.3,
+    "close": 27749.5,
     "high": 27760.4,
-    "low": 27748.0,
+    "low": 27745.9,
     "open": 27750.0,
     "raw_timestamp": 1798449900,
     "start_brisbane": "2026-12-28T19:25:00+10:00"
@@ -1424,7 +1424,7 @@
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 2.6,
-   "written_at_brisbane": "2026-12-28T19:28:19.689446+10:00"
+   "written_at_brisbane": "2026-12-28T19:29:16.968045+10:00"
   },
   "leaderboard": [
    {
@@ -2949,11 +2949,11 @@
    }
   }
  },
- "generated_at": "2026-12-28T09:28:19.689446+00:00",
- "last_poll_at": "2026-12-28T09:28:19.689446+00:00",
+ "generated_at": "2026-12-28T09:29:16.968045+00:00",
+ "last_poll_at": "2026-12-28T09:29:16.968045+00:00",
  "live_price": {
-  "ask": 27754.6,
-  "bid": 27752.0,
+  "ask": 27750.8,
+  "bid": 27748.2,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.599999999998545,
   "utc_time": "2026-12-28T09:25:00+00:00"
