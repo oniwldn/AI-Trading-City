@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 16541,
+  "near_miss": 16546,
   "open": 0,
   "outcomes": 102,
   "signals": 95
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-28T03:07:46.007416+00:00",
+    "detail": "last poll 2026-12-28T03:08:45.953657+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -58,8 +58,8 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 16541,
-   "blocked_gate": 12607,
+   "audit_total": 16546,
+   "blocked_gate": 12612,
    "informational": 3934
   },
   "bias": {
@@ -746,8 +746,8 @@
      "t": 1798425900
     },
     {
-     "c": 27847.4,
-     "h": 27854.5,
+     "c": 27859.0,
+     "h": 27862.3,
      "l": 27829.4,
      "o": 27829.4,
      "t": 1798426800
@@ -849,7 +849,7 @@
     27865.1,
     27867.83,
     27862.09,
-    27859.83
+    27861.62
    ],
    "ema25": [
     27939.1,
@@ -947,7 +947,7 @@
     27911.29,
     27909.11,
     27903.06,
-    27898.78
+    27899.67
    ],
    "fvgs": [
     {
@@ -1388,13 +1388,13 @@
    ]
   },
   "feed": {
-   "ask": 27847.7,
-   "bid": 27844.9,
+   "ask": 27860.4,
+   "bid": 27857.6,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-28T03:07:46.007416+00:00",
+   "last_poll_at": "2026-12-28T03:08:45.953657+00:00",
    "latest_5m": {
-    "close": 27846.300000000003,
-    "high": 27850.699999999997,
+    "close": 27859.0,
+    "high": 27862.300000000003,
     "low": 27835.699999999997,
     "open": 27844.9,
     "raw_timestamp": 1798427100,
@@ -1403,7 +1403,7 @@
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 2.8,
-   "written_at_brisbane": "2026-12-28T13:07:46.007416+10:00"
+   "written_at_brisbane": "2026-12-28T13:08:45.953657+10:00"
   },
   "leaderboard": [
    {
@@ -2265,21 +2265,21 @@
     "variant": "V2.1-A"
    },
    {
-    "at": "2026-12-28T01:30:00+00:00",
-    "detail": "S/R limit held for qualifying FVG near PD EQ: FVG 28038.85-28061.15 midpoint 28050.00 armed 2026-12-28T00:00:00+00:00 expires 2026-12-28T02:00:00+00:00; S/R PDL 27803.20 touch consumed, no fill",
+    "at": "2026-12-28T03:05:00+00:00",
+    "detail": "counter-bias vs BULLISH combined (BOTH_AGREE, 1H BULLISH, 4H BULLISH); needs RR>=3.0 plus second sweep / stacked DOL>=3 / BOS; criteria {'planned_rr_ge_3': True, 'second_sweep': False, 'stacked_dol_ge3': False, 'bos_conf",
     "direction": "SHORT",
     "entry": 27803.2,
     "level": "PDL",
-    "reason": "FVG_PRIORITY_HOLD",
+    "reason": "BIAS_COUNTER_WEAK",
     "variant": "V2.1-E"
    },
    {
-    "at": "2026-12-28T01:30:00+00:00",
-    "detail": "S/R limit held for qualifying FVG near PD EQ: FVG 28038.85-28061.15 midpoint 28050.00 armed 2026-12-28T00:00:00+00:00 expires 2026-12-28T02:00:00+00:00; S/R PDL 27803.20 touch consumed, no fill",
+    "at": "2026-12-28T03:05:00+00:00",
+    "detail": "counter-bias vs BULLISH combined (BOTH_AGREE, 1H BULLISH, 4H BULLISH); needs RR>=3.0 plus second sweep / stacked DOL>=3 / BOS; criteria {'planned_rr_ge_3': True, 'second_sweep': False, 'stacked_dol_ge3': False, 'bos_conf",
     "direction": "SHORT",
     "entry": 27803.2,
     "level": "PDL",
-    "reason": "FVG_PRIORITY_HOLD",
+    "reason": "BIAS_COUNTER_WEAK",
     "variant": "V2.1-D"
    }
   ],
@@ -2978,17 +2978,17 @@
    }
   }
  },
- "generated_at": "2026-12-28T03:07:46.007416+00:00",
- "last_poll_at": "2026-12-28T03:07:46.007416+00:00",
+ "generated_at": "2026-12-28T03:08:45.953657+00:00",
+ "last_poll_at": "2026-12-28T03:08:45.953657+00:00",
  "live_price": {
-  "ask": 27847.7,
-  "bid": 27844.9,
+  "ask": 27860.4,
+  "bid": 27857.6,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 2.7999999999992724,
+  "spread": 2.8000000000029104,
   "utc_time": "2026-12-28T03:05:00+00:00"
  },
  "near_miss_counts": {
-  "BIAS_COUNTER_WEAK": 251,
+  "BIAS_COUNTER_WEAK": 256,
   "BIAS_DISARM": 228,
   "CONTINUATION_RETRACED": 31,
   "COOLDOWN": 30,
