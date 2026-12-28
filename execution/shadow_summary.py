@@ -303,7 +303,7 @@ def _dashboard_block(records, signals, outcomes, now, poll_status,
     return {
         "chart_map": city.get("chart_map"),
         "thinking": thinking[:18],
-        "build_marker": "eye-phone-readable-2026-12-28-v11",
+        "build_marker": "eye-ten-words-2026-12-28-v12",
         "audit_counts": audit_counts,
         "open_signals": open_enriched,
         "agents": agents,
