@@ -308,7 +308,12 @@ st.set_page_config(
 CSS = """
 <style>
 @import url('https://fonts.googleapis.com/css2?family=Cinzel:wght@700;800;900&display=swap');
-.stApp { background: #050403; color: #cfc6bb; }
+.stApp { color:#cfc6bb; background:
+  radial-gradient(900px 420px at 50% -80px, rgba(255,90,0,.16), transparent 62%),
+  radial-gradient(700px 500px at 85% 30%, rgba(120,45,14,.10), transparent 65%),
+  repeating-radial-gradient(circle at 18% 0%, rgba(255,140,40,.025) 0 1px, transparent 1px 34px),
+  linear-gradient(180deg,#0a0603 0%,#050403 38%,#030202 100%);
+  box-shadow:inset 0 0 180px rgba(0,0,0,.82); }
 .main .block-container { padding-top: 0.8rem; max-width: 1600px; }
 header[data-testid="stHeader"] { background: transparent; }
 .city-title { text-align:center; font-family:'Cinzel',Georgia,serif;
@@ -319,7 +324,9 @@ header[data-testid="stHeader"] { background: transparent; }
 .info-card { background:linear-gradient(180deg,#121009 0%,#0d0b0a 18%,#0d0b0a 100%);
   border:1px solid #30221b; border-top:2px solid #7a4a22; border-radius:5px;
   padding:0.7rem 0.9rem; min-height:75px;
-  box-shadow:0 2px 14px rgba(0,0,0,.55), inset 0 0 18px rgba(120,45,14,.05); }
+  box-shadow:0 14px 34px rgba(0,0,0,.58), 0 2px 8px rgba(0,0,0,.65),
+    inset 0 1px 0 rgba(255,217,160,.14), inset 0 -14px 24px rgba(0,0,0,.42),
+    inset 0 0 22px rgba(120,45,14,.07); }
 .info-label { color:#62584f; font-size:0.62rem; letter-spacing:0.13em;
   text-transform:uppercase; }
 .info-value { color:#cfc6bb; font-size:1.05rem; font-weight:750;
@@ -1498,7 +1505,7 @@ def _money(v):
 # Shown: phone lite first screen, PC first tab, and inside the
 # tower when the Eye is clicked. Inline styles so it renders
 # identically in Streamlit markdown and the 3D scene overlay.
-EYE_BUILD = "eye-phone-readable-2026-12-28-v11"
+EYE_BUILD = "eye-ten-words-2026-12-28-v12"
 
 # Eye of Sauron mark (Andy 24 Dec 2026): original inline SVG drawn
 # here — flaming almond eye, vertical slit pupil, lava gradient.
@@ -1506,7 +1513,7 @@ EYE_BUILD = "eye-phone-readable-2026-12-28-v11"
 SAURON_EYE_SVG = (
     '<svg width="72" height="72" viewBox="0 0 120 120" '
     'role="img" aria-label="Eye of Sauron" '
-    'style="flex:none;filter:drop-shadow(0 0 10px rgba(255,90,0,.75))">'
+    'class="eye-bloom" style="flex:none;filter:drop-shadow(0 0 10px rgba(255,90,0,.85)) drop-shadow(0 0 26px rgba(255,45,0,.42))">'
     '<defs>'
     '<radialGradient id="sauronIris" cx="50%" cy="50%" r="55%">'
     '<stop offset="0%" stop-color="#fff3b0"/>'
@@ -1520,6 +1527,9 @@ SAURON_EYE_SVG = (
     '<stop offset="100%" stop-color="#ffd23e"/>'
     '</linearGradient>'
     '</defs>'
+    '<ellipse cx="60" cy="60" rx="54" ry="42" fill="#ff5a00" opacity=".16"/>'
+    '<path d="M8 60 Q34 34 60 60 Q34 86 8 60 Z" fill="#ffb35c" opacity=".20"/>'
+    '<path d="M112 60 Q86 34 60 60 Q86 86 112 60 Z" fill="#ffb35c" opacity=".20"/>'
     # outer flame tongues
     '<g fill="url(#sauronFlame)" opacity=".95">'
     '<path d="M60 2 C66 16 78 20 76 36 C84 24 92 28 90 42 '
@@ -1594,9 +1604,17 @@ def _chart_map_html(dash, pending, open_signals, price):
     open trade lines, thinking panel. SVG, Mordor colours."""
     GOLD = "#ff5a00"; GOLD2 = "#ffc44d"; INK = "#cfc6bb"
     MUT = "#c98a4b"; DIM = "#766b62"; RED = "#ff5a4e"; GRN = "#3ddc74"
-    PANEL = ("background:linear-gradient(180deg,#121009,#0d0b0a);"
-             "border:1px solid #30221b;border-top:2px solid #7a4a22;"
-             "border-radius:12px;padding:12px 14px;box-sizing:border-box")
+    PANEL = ("background:"
+             "linear-gradient(115deg,rgba(255,217,160,.055),transparent 34%,rgba(0,0,0,.16) 78%),"
+             "repeating-radial-gradient(circle at 12% -20%,rgba(255,140,40,.035) 0 1px,transparent 1px 30px),"
+             "radial-gradient(420px 180px at 50% -60px,rgba(255,90,0,.075),transparent 65%),"
+             "linear-gradient(180deg,#16110b,#0d0b0a 55%,#090706);"
+             "border:1px solid #3a281c;border-top:2px solid #9a5c28;"
+             "border-bottom-color:#140d09;border-radius:12px;"
+             "box-shadow:0 16px 36px rgba(0,0,0,.52),0 3px 10px rgba(0,0,0,.62),"
+             "inset 0 1px 0 rgba(255,217,160,.13),inset 0 -16px 26px rgba(0,0,0,.44),"
+             "inset 0 0 24px rgba(120,45,14,.06);"
+             "padding:12px 14px;box-sizing:border-box")
     LAB = ("font-size:10px;letter-spacing:2px;color:%s;"
            "text-transform:uppercase;font-weight:700" % MUT)
     MONO = "font-family:ui-monospace,Menlo,Consolas,monospace"
@@ -1686,7 +1704,18 @@ def _chart_map_html(dash, pending, open_signals, price):
     t0, t1 = candles[0]["t"], candles[-1]["t"]
     def xt(t): return 8 + (t - t0) / max(1, t1 - t0) * plot_w
     svg = [f'<svg viewBox="0 0 {W} {H}" style="width:100%;height:auto;display:block" role="img" aria-label="US100 M15 chart map">']
+    svg.append('<defs><linearGradient id="eyeFog" x1="0" y1="0" x2="0" y2="1">'
+               '<stop offset="0%" stop-color="#ff8a1e" stop-opacity=".10"/>'
+               '<stop offset="42%" stop-color="#3a1c0d" stop-opacity=".05"/>'
+               '<stop offset="100%" stop-color="#000000" stop-opacity=".34"/></linearGradient>'
+               '<filter id="eyeBloom" x="-20%" y="-20%" width="140%" height="140%">'
+               '<feGaussianBlur stdDeviation="2.2" result="b"/>'
+               '<feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter></defs>')
     svg.append(f'<rect x="0" y="0" width="{W}" height="{H}" fill="#0a0705"/>')
+    svg.append(f'<rect x="0" y="0" width="{W}" height="{H}" fill="url(#eyeFog)"/>')
+    for _r in range(70, 620, 72):
+        svg.append(f'<circle cx="90" cy="{H + 40}" r="{_r}" fill="none" '
+                   f'stroke="#ff8a1e" stroke-opacity="0.035"/>')
     for frac in range(6):
         p = lo + (hi - lo) * frac / 5
         svg.append(f'<line x1="8" x2="{8 + plot_w}" y1="{y(p):.1f}" y2="{y(p):.1f}" stroke="#241811" stroke-width="1"/>')
@@ -1704,16 +1733,20 @@ def _chart_map_html(dash, pending, open_signals, price):
     # candles
     for i, c in enumerate(candles):
         col = GRN if c["c"] >= c["o"] else RED
-        svg.append(f'<line x1="{x(i):.1f}" x2="{x(i):.1f}" y1="{y(c["h"]):.1f}" y2="{y(c["l"]):.1f}" stroke="{col}" stroke-width="1"/>'
+        _dof = 0.62 + 0.38 * (i / max(1, n - 1))
+        svg.append(f'<g opacity="{_dof:.2f}"><line x1="{x(i):.1f}" x2="{x(i):.1f}" y1="{y(c["h"]):.1f}" y2="{y(c["l"]):.1f}" stroke="{col}" stroke-width="1"/>'
                    f'<rect x="{x(i) - bw / 2:.1f}" y="{y(max(c["o"], c["c"])):.1f}" width="{bw:.1f}" '
-                   f'height="{max(1.5, abs(y(c["o"]) - y(c["c"]))):.1f}" fill="{col}"/>')
+                   f'height="{max(1.5, abs(y(c["o"]) - y(c["c"]))):.1f}" fill="{col}"/></g>')
     # EMA trend lines
     for key, col, lab in (("ema12", GOLD2, "EMA12"), ("ema25", GOLD, "EMA25")):
         series = (cm.get(key) or [])[-n:]
         pts = " ".join(f"{x(i):.1f},{y(v):.1f}" for i, v in enumerate(series[:n])
                        if isinstance(v, (int, float)))
         if pts:
-            svg.append(f'<polyline points="{pts}" fill="none" stroke="{col}" stroke-width="1.6" opacity="0.9"/>')
+            svg.append(f'<polyline points="{pts}" fill="none" stroke="{col}" stroke-width="4.5" '
+                       f'opacity="0.16" transform="translate(-3 0)"/>'
+                       f'<polyline points="{pts}" fill="none" stroke="{col}" stroke-width="1.6" '
+                       f'opacity="0.95" filter="url(#eyeBloom)"/>')
     # levels
     kind_col = {"pd": GOLD2, "eq": "#fff3b0", "session": MUT, "round": DIM}
     # Merge same-price levels (PDH == NYAM HIGH) into one label;
@@ -1831,8 +1864,18 @@ def eye_panel_html(summary, price=None):
 
     GOLD = "#ff5a00"; GOLD2 = "#ffc44d"; INK = "#cfc6bb"
     MUT = "#c98a4b"; DIM = "#766b62"; RED = "#ff5a4e"; GRN = "#3ddc74"
-    PANEL = ("background:linear-gradient(180deg,#121009,#0d0b0a);"
-             "border:1px solid #30221b;border-top:2px solid #7a4a22;border-radius:12px;"
+    # v12 ten-words: displacement contours, normal bevel,
+    # roughness sheen, AO inset, soft shadow, fog depth.
+    PANEL = ("background:"
+             "linear-gradient(115deg,rgba(255,217,160,.055),transparent 34%,rgba(0,0,0,.16) 78%),"
+             "repeating-radial-gradient(circle at 12% -20%,rgba(255,140,40,.035) 0 1px,transparent 1px 30px),"
+             "radial-gradient(420px 180px at 50% -60px,rgba(255,90,0,.075),transparent 65%),"
+             "linear-gradient(180deg,#16110b,#0d0b0a 55%,#090706);"
+             "border:1px solid #3a281c;border-top:2px solid #9a5c28;"
+             "border-bottom-color:#140d09;border-radius:12px;"
+             "box-shadow:0 16px 36px rgba(0,0,0,.52),0 3px 10px rgba(0,0,0,.62),"
+             "inset 0 1px 0 rgba(255,217,160,.13),inset 0 -16px 26px rgba(0,0,0,.44),"
+             "inset 0 0 24px rgba(120,45,14,.06);"
              "padding:12px 14px;box-sizing:border-box")
     LAB = ("font-size:10px;letter-spacing:2px;color:%s;"
            "text-transform:uppercase;font-weight:700" % MUT)
@@ -2341,6 +2384,12 @@ def eye_panel_html(summary, price=None):
         "@media (max-width:520px){.eye4-agents{grid-template-columns:1fr}}"
         "#eyeCommandCentre,#eyeCommandCentre div{box-sizing:border-box;min-width:0}"
         "#eyeCommandCentre svg{max-width:100%}"
+        "#eyeCommandCentre{animation:eyeFocus .65s ease-out}"
+        "@keyframes eyeFocus{from{opacity:.55;filter:blur(3px);transform:translateY(4px)}"
+        "to{opacity:1;filter:blur(0);transform:none}}"
+        ".eye-bloom{animation:eyePulse 3.6s ease-in-out infinite}"
+        "@keyframes eyePulse{0%,100%{transform:scale(1)}50%{transform:scale(1.025)}}"
+        "@media (prefers-reduced-motion:reduce){#eyeCommandCentre,.eye-bloom{animation:none}}"
         "</style>")
     return (
         style_tag
