@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 16333,
+  "near_miss": 16341,
   "open": 0,
   "outcomes": 94,
   "signals": 88
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-28T01:45:17.456339+00:00",
+    "detail": "last poll 2026-12-28T01:58:18.877144+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 16333,
-   "blocked_gate": 12540,
-   "informational": 3793
+   "audit_total": 16341,
+   "blocked_gate": 12547,
+   "informational": 3794
   },
   "bias": {
    "ema_trend": "SHORT",
@@ -746,9 +746,9 @@
      "t": 1798421400
     },
     {
-     "c": 27797.5,
-     "h": 27805.4,
-     "l": 27796.9,
+     "c": 27806.9,
+     "h": 27814.7,
+     "l": 27755.0,
      "o": 27796.9,
      "t": 1798422300
     }
@@ -849,7 +849,7 @@
     27919.89,
     27901.27,
     27885.06,
-    27871.59
+    27873.04
    ],
    "ema25": [
     27814.65,
@@ -947,7 +947,7 @@
     27955.77,
     27943.7,
     27932.33,
-    27921.96
+    27922.68
    ],
    "fvgs": [
     {
@@ -1012,10 +1012,10 @@
      "price": 27968.4
     },
     {
-     "formed_t": 1798421400,
+     "formed_t": 1798422300,
      "kind": "session",
      "label": "ASIA LOW",
-     "price": 27765.4
+     "price": 27755.0
     },
     {
      "formed_t": 1798112700,
@@ -1395,22 +1395,22 @@
    ]
   },
   "feed": {
-   "ask": 27798.9,
-   "bid": 27796.1,
+   "ask": 27808.3,
+   "bid": 27805.5,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-28T01:45:17.456339+00:00",
+   "last_poll_at": "2026-12-28T01:58:18.877144+00:00",
    "latest_5m": {
-    "close": 27797.5,
-    "high": 27805.4,
-    "low": 27796.9,
-    "open": 27796.9,
-    "raw_timestamp": 1798422300,
-    "start_brisbane": "2026-12-28T11:45:00+10:00"
+    "close": 27806.9,
+    "high": 27814.699999999997,
+    "low": 27782.300000000003,
+    "open": 27790.4,
+    "raw_timestamp": 1798422900,
+    "start_brisbane": "2026-12-28T11:55:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 2.8,
-   "written_at_brisbane": "2026-12-28T11:45:17.456339+10:00"
+   "written_at_brisbane": "2026-12-28T11:58:18.877144+10:00"
   },
   "leaderboard": [
    {
@@ -1728,7 +1728,7 @@
   "thinking": [
    {
     "at": "2026-12-28T08:00:00+10:00",
-    "detail": "S/R limit disarmed: EQ-location LONG at ROUND 27,500 27500.00 vs established session bias score -4 (ASIA 165m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27968.67",
+    "detail": "S/R limit disarmed: EQ-location LONG at ROUND 27,500 27500.00 vs established session bias score -4 (ASIA 178m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27968.67",
     "direction": "LONG",
     "entry": 27500.0,
     "level": "ROUND 27,500",
@@ -1737,7 +1737,7 @@
    },
    {
     "at": "2026-12-28T08:00:00+10:00",
-    "detail": "S/R limit disarmed: EQ-location LONG at ROUND 27,500 27500.00 vs established session bias score -4 (ASIA 165m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27968.67",
+    "detail": "S/R limit disarmed: EQ-location LONG at ROUND 27,500 27500.00 vs established session bias score -4 (ASIA 178m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27968.67",
     "direction": "LONG",
     "entry": 27500.0,
     "level": "ROUND 27,500",
@@ -1746,7 +1746,7 @@
    },
    {
     "at": "2026-12-28T08:00:00+10:00",
-    "detail": "S/R limit disarmed: EQ-location LONG at ROUND 27,500 27500.00 vs established session bias score -4 (ASIA 165m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27968.67",
+    "detail": "S/R limit disarmed: EQ-location LONG at ROUND 27,500 27500.00 vs established session bias score -4 (ASIA 178m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27968.67",
     "direction": "LONG",
     "entry": 27500.0,
     "level": "ROUND 27,500",
@@ -1755,7 +1755,7 @@
    },
    {
     "at": "2026-12-28T08:00:00+10:00",
-    "detail": "S/R limit disarmed: EQ-location LONG at ROUND 27,500 27500.00 vs established session bias score -4 (ASIA 165m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27968.67",
+    "detail": "S/R limit disarmed: EQ-location LONG at ROUND 27,500 27500.00 vs established session bias score -4 (ASIA 178m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27968.67",
     "direction": "LONG",
     "entry": 27500.0,
     "level": "ROUND 27,500",
@@ -1764,7 +1764,7 @@
    },
    {
     "at": "2026-12-28T08:00:00+10:00",
-    "detail": "S/R limit disarmed: EQ-location LONG at ROUND 27,500 27500.00 vs established session bias score -4 (ASIA 165m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27968.67",
+    "detail": "S/R limit disarmed: EQ-location LONG at ROUND 27,500 27500.00 vs established session bias score -4 (ASIA 178m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27968.67",
     "direction": "LONG",
     "entry": 27500.0,
     "level": "ROUND 27,500",
@@ -1773,7 +1773,7 @@
    },
    {
     "at": "2026-12-28T08:00:00+10:00",
-    "detail": "S/R limit disarmed: EQ-location LONG at ROUND 27,500 27500.00 vs established session bias score -4 (ASIA 165m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27968.67",
+    "detail": "S/R limit disarmed: EQ-location LONG at ROUND 27,500 27500.00 vs established session bias score -4 (ASIA 178m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27968.67",
     "direction": "LONG",
     "entry": 27500.0,
     "level": "ROUND 27,500",
@@ -1782,7 +1782,7 @@
    },
    {
     "at": "2026-12-28T08:00:00+10:00",
-    "detail": "S/R limit disarmed: EQ-location LONG at ROUND 27,500 27500.00 vs established session bias score -4 (ASIA 165m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27968.67",
+    "detail": "S/R limit disarmed: EQ-location LONG at ROUND 27,500 27500.00 vs established session bias score -4 (ASIA 178m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27968.67",
     "direction": "LONG",
     "entry": 27500.0,
     "level": "ROUND 27,500",
@@ -2548,18 +2548,18 @@
    }
   }
  },
- "generated_at": "2026-12-28T01:45:17.456339+00:00",
- "last_poll_at": "2026-12-28T01:45:17.456339+00:00",
+ "generated_at": "2026-12-28T01:58:18.877144+00:00",
+ "last_poll_at": "2026-12-28T01:58:18.877144+00:00",
  "live_price": {
-  "ask": 27798.9,
-  "bid": 27796.1,
+  "ask": 27808.3,
+  "bid": 27805.5,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 2.8000000000029104,
-  "utc_time": "2026-12-28T01:45:00+00:00"
+  "spread": 2.7999999999992724,
+  "utc_time": "2026-12-28T01:55:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 219,
-  "BIAS_DISARM": 221,
+  "BIAS_DISARM": 228,
   "CONTINUATION_RETRACED": 31,
   "COOLDOWN": 30,
   "DAILY_NET_STOP": 293,
@@ -2577,7 +2577,7 @@
   "SR_LIMIT_PENDING": 2180,
   "STALE_TRIGGER": 2827,
   "STOP_TOO_WIDE": 5165,
-  "SWEEP_FLAGGED": 1607
+  "SWEEP_FLAGGED": 1608
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -3676,6 +3676,13 @@
   {
    "direction": "LONG",
    "origin_label": "ASIA LOW",
+   "origin_price": 27765.4,
+   "sweep_time": "2026-12-28T01:45:00+00:00",
+   "trigger_time": "2026-12-28T01:45:00+00:00"
+  },
+  {
+   "direction": "LONG",
+   "origin_label": "ASIA LOW",
    "origin_price": 27780.0,
    "sweep_time": "2026-12-28T01:35:00+00:00",
    "trigger_time": "2026-12-28T01:35:00+00:00"
@@ -3749,13 +3756,6 @@
    "origin_price": 28000.0,
    "sweep_time": "2026-12-24T14:35:00+00:00",
    "trigger_time": "2026-12-24T14:35:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "PDH",
-   "origin_price": 27945.3,
-   "sweep_time": "2026-12-24T12:40:00+00:00",
-   "trigger_time": "2026-12-24T12:40:00+00:00"
   }
  ],
  "schema_version": 1,
