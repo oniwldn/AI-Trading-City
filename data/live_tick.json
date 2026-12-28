@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-28T20:44:16.875892+00:00",
+ "generated_at": "2026-12-28T20:45:16.829233+00:00",
  "last_closed_signal": {
   "active_stop": null,
   "bos_confirmed": false,
@@ -60,11 +60,11 @@
   "zone_fresh": true
  },
  "live_price": {
-  "ask": 27907.4,
-  "bid": 27906.3,
+  "ask": 27906.1,
+  "bid": 27905.0,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 1.1000000000021828,
-  "utc_time": "2026-12-28T20:40:00+00:00"
+  "spread": 1.0999999999985448,
+  "utc_time": "2026-12-28T20:45:00+00:00"
  },
  "open_signals": [
   {
@@ -404,13 +404,65 @@
    "trigger_time": "2026-12-28T20:15:00+00:00",
    "variant": "V2.1-G",
    "zone_fresh": true
+  },
+  {
+   "active_stop": null,
+   "bos_confirmed": false,
+   "direction": "LONG",
+   "dol_label": "ASIA HIGH",
+   "dol_price": 27968.4,
+   "entry": 27903.35,
+   "entry_model": "fvg_bias_retrace",
+   "eq_partial_fraction": 0.0,
+   "eq_partial_label": null,
+   "eq_partial_price": null,
+   "hybrid_lock_floor_r": null,
+   "labels": [
+    "SECOND_SWEEP",
+    "HTF_FVG",
+    "HTF_FVG_DEPTH",
+    "OPENING_RANGE_RETEST",
+    "BIAS_AGREE",
+    "PD_EQ_ALIGNED",
+    "RE_SWEEP",
+    "PREMIUM_ENTRY",
+    "ZONE_15M",
+    "FRESH_ZONE",
+    "INSTITUTIONAL_ZONE",
+    "EXTERNAL_TARGET",
+    "DAY_TYPE_RANGE",
+    "DAILY_BIAS_LONG",
+    "VWAP_ABOVE",
+    "STRUCTURE_AGREE",
+    "DXY_AGAINST",
+    "V2_A_PLUS",
+    "NY_A_PLUS",
+    "SESSION_BIAS_ALIGNED",
+    "FVG_BIAS_RETRACE",
+    "LIMIT_FILL",
+    "SR_BIAS_DIRECTION"
+   ],
+   "macro_window": "OTHER",
+   "opened_at": "2026-12-28T20:45:00+00:00",
+   "origin_label": "15M FVG PD-EQ ZONE",
+   "original_stop": 27884.35,
+   "pd_eq_aligned": true,
+   "pd_eq_bias": "LONG",
+   "planned_rr": 3.42,
+   "premium_discount": "PREMIUM",
+   "retroactive": false,
+   "session": "NEW_YORK",
+   "signal_id": "SH-0b2da3be94279819",
+   "stacked_dol_count": 2,
+   "stop": 27884.35,
+   "target": 27968.4,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-28T20:45:00+00:00",
+   "variant": "V2.1-B2",
+   "zone_fresh": true
   }
  ],
  "price_history": [
-  [
-   1798479900,
-   27815.8
-  ],
   [
    1798479960,
    27810.0
@@ -1125,7 +1177,11 @@
   ],
   [
    1798490640,
-   27906.3
+   27903.2
+  ],
+  [
+   1798490700,
+   27905.0
   ]
  ],
  "schema_version": 1
