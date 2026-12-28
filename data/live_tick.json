@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-28T03:01:45.981982+00:00",
+ "generated_at": "2026-12-28T03:02:46.030426+00:00",
  "last_closed_signal": {
   "active_stop": null,
   "bos_confirmed": false,
@@ -59,18 +59,71 @@
   "zone_fresh": true
  },
  "live_price": {
-  "ask": 27852.2,
-  "bid": 27849.4,
+  "ask": 27849.3,
+  "bid": 27846.5,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
   "utc_time": "2026-12-28T03:00:00+00:00"
  },
- "open_signals": [],
+ "open_signals": [
+  {
+   "active_stop": null,
+   "bos_confirmed": false,
+   "direction": "SHORT",
+   "dol_label": "PDL",
+   "dol_price": 27803.2,
+   "entry": 27953.08,
+   "entry_model": "fvg_bias_retrace",
+   "eq_partial_fraction": 0.0,
+   "eq_partial_label": null,
+   "eq_partial_price": null,
+   "hybrid_lock_floor_r": null,
+   "labels": [
+    "HTF_FVG",
+    "HTF_FVG_DEPTH",
+    "SHORT_MIRROR",
+    "OPENING_RANGE_RETEST",
+    "BIAS_AGREE",
+    "EMA_RECLAIM",
+    "PD_EQ_AGAINST",
+    "DISCOUNT_ENTRY",
+    "ZONE_15M",
+    "FRESH_ZONE",
+    "INSTITUTIONAL_ZONE",
+    "EXTERNAL_TARGET",
+    "DAILY_BIAS_LONG",
+    "VWAP_ABOVE",
+    "STRUCTURE_AGAINST",
+    "DXY_AGREE",
+    "BIAS_DIRECTION_COMPASS_OVERRIDE",
+    "SESSION_BIAS_ALIGNED",
+    "FVG_BIAS_RETRACE",
+    "LIMIT_FILL",
+    "SR_BIAS_DIRECTION",
+    "FVG_PRIORITY",
+    "SR_RETROACTIVE_FILL"
+   ],
+   "macro_window": "ASIA_MID",
+   "opened_at": "2026-12-28T01:05:00+00:00",
+   "origin_label": "15M FVG PD-EQ ZONE",
+   "original_stop": 27978.67,
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "LONG",
+   "planned_rr": 5.85,
+   "premium_discount": "DISCOUNT",
+   "retroactive": true,
+   "session": "ASIA",
+   "signal_id": "SH-5e975a9858983ccc",
+   "stacked_dol_count": 1,
+   "stop": 27978.67,
+   "target": 27803.2,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-28T01:15:00+00:00",
+   "variant": "V2.1-D",
+   "zone_fresh": true
+  }
+ ],
  "price_history": [
-  [
-   1798416120,
-   27864.9
-  ],
   [
    1798416180,
    27861.4
@@ -785,7 +838,11 @@
   ],
   [
    1798426860,
-   27850.4
+   27850.1
+  ],
+  [
+   1798426920,
+   27846.5
   ]
  ],
  "schema_version": 1
