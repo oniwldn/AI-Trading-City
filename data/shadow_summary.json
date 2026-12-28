@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-28T08:58:42.343355+00:00",
+    "detail": "last poll 2026-12-28T08:59:16.696278+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -746,9 +746,9 @@
      "t": 1798446600
     },
     {
-     "c": 27751.9,
+     "c": 27749.0,
      "h": 27783.7,
-     "l": 27750.9,
+     "l": 27749.0,
      "o": 27769.0,
      "t": 1798447500
     }
@@ -849,7 +849,7 @@
     27750.41,
     27745.91,
     27749.31,
-    27749.71
+    27749.26
    ],
    "ema25": [
     27914.8,
@@ -947,7 +947,7 @@
     27798.25,
     27792.32,
     27790.45,
-    27787.49
+    27787.26
    ],
    "fvgs": [
     {
@@ -981,9 +981,9 @@
     {
      "bottom": 27730.9,
      "direction": "bullish",
-     "size": 20.0,
+     "size": 18.1,
      "t": 1798446600,
-     "top": 27750.9
+     "top": 27749.0
     }
    ],
    "levels": [
@@ -1052,6 +1052,11 @@
     },
     {
      "kind": "round",
+     "label": "ROUND 27,000",
+     "price": 27000.0
+    },
+    {
+     "kind": "round",
      "label": "ROUND 27,500",
      "price": 27500.0
     },
@@ -1059,11 +1064,6 @@
      "kind": "round",
      "label": "ROUND 28,000",
      "price": 28000.0
-    },
-    {
-     "kind": "round",
-     "label": "ROUND 28,500",
-     "price": 28500.0
     }
    ],
    "note": "tick-driven eval 5s; dashboard publish <=30s",
@@ -1416,14 +1416,14 @@
    ]
   },
   "feed": {
-   "ask": 27753.2,
-   "bid": 27750.6,
+   "ask": 27750.3,
+   "bid": 27747.7,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-28T08:58:42.343355+00:00",
+   "last_poll_at": "2026-12-28T08:59:16.696278+00:00",
    "latest_5m": {
-    "close": 27751.9,
+    "close": 27749.0,
     "high": 27766.2,
-    "low": 27750.9,
+    "low": 27749.0,
     "open": 27766.2,
     "raw_timestamp": 1798448100,
     "start_brisbane": "2026-12-28T18:55:00+10:00"
@@ -1431,7 +1431,7 @@
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 2.6,
-   "written_at_brisbane": "2026-12-28T18:58:42.343355+10:00"
+   "written_at_brisbane": "2026-12-28T18:59:16.696278+10:00"
   },
   "leaderboard": [
    {
@@ -2856,13 +2856,13 @@
    }
   }
  },
- "generated_at": "2026-12-28T08:58:42.343355+00:00",
- "last_poll_at": "2026-12-28T08:58:42.343355+00:00",
+ "generated_at": "2026-12-28T08:59:16.696278+00:00",
+ "last_poll_at": "2026-12-28T08:59:16.696278+00:00",
  "live_price": {
-  "ask": 27753.2,
-  "bid": 27750.6,
+  "ask": 27750.3,
+  "bid": 27747.7,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 2.600000000002183,
+  "spread": 2.599999999998545,
   "utc_time": "2026-12-28T08:55:00+00:00"
  },
  "near_miss_counts": {
