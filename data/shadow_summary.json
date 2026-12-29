@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 18700,
+  "near_miss": 18726,
   "open": 0,
   "outcomes": 138,
   "signals": 129
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-29T00:04:16.689045+00:00",
+    "detail": "last poll 2026-12-29T00:13:19.773883+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 18700,
-   "blocked_gate": 13237,
-   "informational": 5463
+   "audit_total": 18726,
+   "blocked_gate": 13246,
+   "informational": 5480
   },
   "bias": {
    "ema_trend": "LONG",
@@ -746,9 +746,9 @@
      "t": 1798501500
     },
     {
-     "c": 27975.9,
-     "h": 27981.5,
-     "l": 27956.1,
+     "c": 27950.4,
+     "h": 27996.6,
+     "l": 27946.1,
      "o": 27957.4,
      "t": 1798502400
     }
@@ -849,7 +849,7 @@
     27939.83,
     27945.78,
     27947.37,
-    27951.76
+    27947.83
    ],
    "ema25": [
     27926.5,
@@ -947,7 +947,7 @@
     27903.23,
     27909.02,
     27912.64,
-    27917.51
+    27915.55
    ],
    "fvgs": [
     {
@@ -1511,22 +1511,22 @@
    ]
   },
   "feed": {
-   "ask": 27977.3,
-   "bid": 27974.5,
+   "ask": 27951.8,
+   "bid": 27949.0,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-29T00:04:16.689045+00:00",
+   "last_poll_at": "2026-12-29T00:13:19.773883+00:00",
    "latest_5m": {
-    "close": 27975.9,
-    "high": 27981.5,
-    "low": 27956.1,
-    "open": 27957.4,
-    "raw_timestamp": 1798502400,
-    "start_brisbane": "2026-12-29T10:00:00+10:00"
+    "close": 27950.4,
+    "high": 27961.9,
+    "low": 27946.1,
+    "open": 27956.699999999997,
+    "raw_timestamp": 1798503000,
+    "start_brisbane": "2026-12-29T10:10:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 2.8,
-   "written_at_brisbane": "2026-12-29T10:04:16.689045+10:00"
+   "written_at_brisbane": "2026-12-29T10:13:19.773883+10:00"
   },
   "leaderboard": [
    {
@@ -2360,12 +2360,12 @@
     "variant": "V2.1-A"
    },
    {
-    "at": "2026-12-29T08:00:00+10:00",
-    "detail": "FVG priority armed: 15m FVG 27840.85-27858.35 near PD EQ 27797.50, midpoint limit 27849.60, stop 27787.50, target PDH 27974.35; same-direction S/R limits held until 2026-12-29T02:00:00+00:00 or retrace/invalidation/bias ",
-    "direction": "LONG",
-    "entry": 27849.6,
-    "level": "15M FVG PD-EQ ZONE",
-    "reason": "FVG_PRIORITY_PENDING",
+    "at": "2026-12-29T00:05:00+00:00",
+    "detail": "S/R limit disarmed: bias-direction SHORT at NYPM HIGH 27974.35 vs established session bias score 2 (ASIA 65m, votes {'drive': 0, 'vwap': 0, 'disp': 1, 'range': 0, 'struct': 1}); PD EQ 27797.50",
+    "direction": "SHORT",
+    "entry": 27974.35,
+    "level": "NYPM HIGH",
+    "reason": "BIAS_DISARM",
     "variant": "V2.1-G"
    },
    {
@@ -2375,16 +2375,16 @@
     "entry": 27849.6,
     "level": "15M FVG PD-EQ ZONE",
     "reason": "FVG_PRIORITY_PENDING",
+    "variant": "V2.1-G"
+   },
+   {
+    "at": "2026-12-29T00:05:00+00:00",
+    "detail": "S/R limit disarmed: bias-direction SHORT at NYPM HIGH 27974.35 vs established session bias score 2 (ASIA 65m, votes {'drive': 0, 'vwap': 0, 'disp': 1, 'range': 0, 'struct': 1}); PD EQ 27797.50",
+    "direction": "SHORT",
+    "entry": 27974.35,
+    "level": "NYPM HIGH",
+    "reason": "BIAS_DISARM",
     "variant": "V2.1-F"
-   },
-   {
-    "at": "2026-12-29T08:00:00+10:00",
-    "detail": "S/R direction waiting on established session bias: score 3 (ASIA 58m, votes {'drive': 0, 'vwap': 0, 'disp': 1, 'range': 1, 'struct': 1}); needs >=60m and |score|>=2 (London inherits Asia |score|>=4 first 60m); PD EQ 2779",
-    "direction": "LONG",
-    "entry": 27797.5,
-    "level": "PD EQ",
-    "reason": "SR_BIAS_WAIT",
-    "variant": "V2.1-G"
    }
   ],
   "trade_log": [
@@ -3082,18 +3082,18 @@
    }
   }
  },
- "generated_at": "2026-12-29T00:04:16.689045+00:00",
- "last_poll_at": "2026-12-29T00:04:16.689045+00:00",
+ "generated_at": "2026-12-29T00:13:19.773883+00:00",
+ "last_poll_at": "2026-12-29T00:13:19.773883+00:00",
  "live_price": {
-  "ask": 27977.3,
-  "bid": 27974.5,
+  "ask": 27951.8,
+  "bid": 27949.0,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
-  "utc_time": "2026-12-29T00:00:00+00:00"
+  "utc_time": "2026-12-29T00:10:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 406,
-  "BIAS_DISARM": 252,
+  "BIAS_DISARM": 259,
   "CONTINUATION_RETRACED": 31,
   "DAILY_NET_STOP": 293,
   "MAX_LOSSES_DAY": 197,
@@ -3108,10 +3108,10 @@
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_BIAS_WAIT": 231,
-  "SR_LIMIT_PENDING": 3808,
+  "SR_LIMIT_PENDING": 3823,
   "STALE_TRIGGER": 2875,
   "STOP_TOO_WIDE": 5165,
-  "SWEEP_FLAGGED": 1647
+  "SWEEP_FLAGGED": 1649
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -4269,6 +4269,20 @@
    "direction": "SHORT",
    "origin_label": "PDH",
    "origin_price": 27974.35,
+   "sweep_time": "2026-12-29T00:05:00+00:00",
+   "trigger_time": "2026-12-29T00:05:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "PDH",
+   "origin_price": 27974.35,
+   "sweep_time": "2026-12-29T00:00:00+00:00",
+   "trigger_time": "2026-12-29T00:00:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "PDH",
+   "origin_price": 27974.35,
    "sweep_time": "2026-12-28T23:45:00+00:00",
    "trigger_time": "2026-12-28T23:45:00+00:00"
   },
@@ -4334,20 +4348,6 @@
    "origin_price": 27931.35,
    "sweep_time": "2026-12-28T19:35:00+00:00",
    "trigger_time": "2026-12-28T19:35:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYPM HIGH",
-   "origin_price": 27916.25,
-   "sweep_time": "2026-12-28T19:15:00+00:00",
-   "trigger_time": "2026-12-28T19:15:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYAM HIGH",
-   "origin_price": 27888.45,
-   "sweep_time": "2026-12-28T19:05:00+00:00",
-   "trigger_time": "2026-12-28T19:05:00+00:00"
   }
  ],
  "schema_version": 1,
