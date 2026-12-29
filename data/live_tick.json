@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-29T09:44:13.594291+00:00",
+ "generated_at": "2026-12-29T09:58:19.638006+00:00",
  "last_closed_signal": {
   "active_stop": null,
   "bos_confirmed": true,
@@ -52,70 +52,119 @@
   "zone_fresh": null
  },
  "live_price": {
-  "ask": 27887.8,
-  "bid": 27885.2,
+  "ask": 27883.0,
+  "bid": 27880.4,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.599999999998545,
-  "utc_time": "2026-12-29T09:40:00+00:00"
+  "utc_time": "2026-12-29T09:55:00+00:00"
  },
- "open_signals": [],
+ "open_signals": [
+  {
+   "active_stop": null,
+   "bos_confirmed": true,
+   "direction": "SHORT",
+   "dol_label": "PDL",
+   "dol_price": 27620.65,
+   "entry": 27891.7,
+   "entry_model": "sr_limit_15m",
+   "eq_partial_fraction": 0.0,
+   "eq_partial_label": null,
+   "eq_partial_price": null,
+   "hybrid_lock_floor_r": null,
+   "labels": [
+    "SHORT_MIRROR",
+    "BIAS_AGAINST",
+    "EMA_RECLAIM",
+    "PD_EQ_ALIGNED",
+    "PREMIUM_ENTRY",
+    "BOS_CONFIRMED",
+    "EXTERNAL_TARGET",
+    "DAILY_BIAS_LONG",
+    "VWAP_BELOW",
+    "STRUCTURE_AGAINST",
+    "BIAS_COUNTER_STRONG",
+    "SESSION_BIAS_ALIGNED",
+    "SR_LIMIT",
+    "LIMIT_FILL",
+    "SR_15M",
+    "SR_BIAS_DIRECTION",
+    "EQ_PARTIAL_REVERTED",
+    "SR_STACKED",
+    "SR_FAST_APPROACH"
+   ],
+   "macro_window": "LONDON_OTHER",
+   "opened_at": "2026-12-29T09:45:00+00:00",
+   "origin_label": "ASIA LOW",
+   "original_stop": 27933.7,
+   "pd_eq_aligned": true,
+   "pd_eq_bias": "SHORT",
+   "planned_rr": 6.45,
+   "premium_discount": "PREMIUM",
+   "retroactive": false,
+   "session": "LONDON",
+   "signal_id": "SH-e30501b2445d5617",
+   "stacked_dol_count": 2,
+   "stop": 27933.7,
+   "target": 27620.65,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-29T09:50:00+00:00",
+   "variant": "V2.1-F",
+   "zone_fresh": null
+  },
+  {
+   "active_stop": null,
+   "bos_confirmed": true,
+   "direction": "SHORT",
+   "dol_label": "PDL",
+   "dol_price": 27620.65,
+   "entry": 27891.7,
+   "entry_model": "sr_limit_15m",
+   "eq_partial_fraction": 0.0,
+   "eq_partial_label": null,
+   "eq_partial_price": null,
+   "hybrid_lock_floor_r": null,
+   "labels": [
+    "SHORT_MIRROR",
+    "BIAS_AGAINST",
+    "EMA_RECLAIM",
+    "PD_EQ_ALIGNED",
+    "PREMIUM_ENTRY",
+    "BOS_CONFIRMED",
+    "EXTERNAL_TARGET",
+    "DAILY_BIAS_LONG",
+    "VWAP_BELOW",
+    "STRUCTURE_AGAINST",
+    "BIAS_COUNTER_STRONG",
+    "SESSION_BIAS_ALIGNED",
+    "SR_LIMIT",
+    "LIMIT_FILL",
+    "SR_15M",
+    "SR_BIAS_DIRECTION",
+    "EQ_PARTIAL_REVERTED",
+    "SR_STACKED",
+    "SR_FAST_APPROACH"
+   ],
+   "macro_window": "LONDON_OTHER",
+   "opened_at": "2026-12-29T09:45:00+00:00",
+   "origin_label": "ASIA LOW",
+   "original_stop": 27933.7,
+   "pd_eq_aligned": true,
+   "pd_eq_bias": "SHORT",
+   "planned_rr": 6.45,
+   "premium_discount": "PREMIUM",
+   "retroactive": false,
+   "session": "LONDON",
+   "signal_id": "SH-75a91374c07bd897",
+   "stacked_dol_count": 2,
+   "stop": 27933.7,
+   "target": 27620.65,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-29T09:50:00+00:00",
+   "variant": "V2.1-G",
+   "zone_fresh": null
+  }
+ ],
  "price_history": [
-  [
-   1798526700,
-   27991.8
-  ],
-  [
-   1798526760,
-   27994.3
-  ],
-  [
-   1798526820,
-   27991.1
-  ],
-  [
-   1798526880,
-   27989.1
-  ],
-  [
-   1798526940,
-   27990.6
-  ],
-  [
-   1798527000,
-   27984.1
-  ],
-  [
-   1798527060,
-   27981.8
-  ],
-  [
-   1798527120,
-   27980.7
-  ],
-  [
-   1798527180,
-   27981.3
-  ],
-  [
-   1798527240,
-   27982.7
-  ],
-  [
-   1798527300,
-   27978.3
-  ],
-  [
-   1798527360,
-   27976.1
-  ],
-  [
-   1798527420,
-   27982.3
-  ],
-  [
-   1798527480,
-   27979.3
-  ],
   [
    1798527540,
    27977.1
@@ -778,7 +827,63 @@
   ],
   [
    1798537440,
-   27885.2
+   27886.4
+  ],
+  [
+   1798537500,
+   27891.1
+  ],
+  [
+   1798537560,
+   27887.8
+  ],
+  [
+   1798537620,
+   27884.4
+  ],
+  [
+   1798537680,
+   27887.2
+  ],
+  [
+   1798537740,
+   27879.9
+  ],
+  [
+   1798537800,
+   27871.6
+  ],
+  [
+   1798537860,
+   27875.2
+  ],
+  [
+   1798537920,
+   27871.4
+  ],
+  [
+   1798537980,
+   27874.7
+  ],
+  [
+   1798538040,
+   27875.4
+  ],
+  [
+   1798538100,
+   27873.4
+  ],
+  [
+   1798538160,
+   27879.7
+  ],
+  [
+   1798538220,
+   27882.6
+  ],
+  [
+   1798538280,
+   27880.4
   ]
  ],
  "schema_version": 1
