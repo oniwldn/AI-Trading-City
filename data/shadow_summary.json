@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 20889,
+  "near_miss": 20911,
   "open": 0,
   "outcomes": 170,
   "signals": 157
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-29T16:59:17.988489+00:00",
+    "detail": "last poll 2026-12-29T17:00:18.024002+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -58,12 +58,12 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 20889,
-   "blocked_gate": 13796,
-   "informational": 7093
+   "audit_total": 20911,
+   "blocked_gate": 13802,
+   "informational": 7109
   },
   "bias": {
-   "ema_trend": "LONG",
+   "ema_trend": "SHORT",
    "levels_source": "engine PD levels",
    "pd_eq": 27797.5,
    "pdh": 27974.35,
@@ -72,7 +72,7 @@
    "price_vs_value": "INSIDE_VA",
    "profile_pdh": 27974.35,
    "session": "CONTINUOUS",
-   "session_bias_score": -2,
+   "session_bias_score": -4,
    "sub_session": "NEW_YORK",
    "vah": 27900,
    "val": 27730
@@ -80,13 +80,6 @@
   "build_marker": "eye-ten-words-2026-12-28-v12",
   "chart_map": {
    "candles": [
-    {
-     "c": 27773.75,
-     "h": 27787.35,
-     "l": 27751.05,
-     "o": 27776.35,
-     "t": 1798473600
-    },
     {
      "c": 27780.55,
      "h": 27790.95,
@@ -746,61 +739,67 @@
      "t": 1798561800
     },
     {
-     "c": 27891.25,
+     "c": 27889.45,
      "h": 27918.25,
      "l": 27884.05,
      "o": 27907.05,
      "t": 1798562700
+    },
+    {
+     "c": 27884.05,
+     "h": 27889.15,
+     "l": 27882.75,
+     "o": 27888.75,
+     "t": 1798563600
     }
    ],
    "ema12": [
-    27773.75,
-    27774.8,
-    27780.07,
-    27791.74,
-    27798.93,
-    27802.71,
-    27804.23,
-    27804.85,
-    27809.11,
-    27817.52,
-    27832.06,
-    27841.44,
-    27849.38,
-    27860.41,
-    27869.8,
-    27874.3,
-    27883.08,
-    27888.3,
-    27890.68,
-    27899.07,
-    27907.91,
-    27915.54,
-    27922.46,
-    27928.88,
-    27931.28,
-    27939.53,
-    27945.53,
-    27947.15,
-    27947.84,
-    27946.08,
-    27950.0,
-    27950.6,
-    27944.73,
-    27940.94,
-    27938.47,
-    27941.2,
-    27937.57,
-    27942.25,
-    27947.16,
-    27950.97,
+    27780.55,
+    27784.93,
+    27795.86,
+    27802.41,
+    27805.66,
+    27806.72,
+    27806.96,
+    27810.9,
+    27819.03,
+    27833.34,
+    27842.52,
+    27850.3,
+    27861.18,
+    27870.45,
+    27874.85,
+    27883.55,
+    27888.7,
+    27891.02,
+    27899.36,
+    27908.15,
+    27915.74,
+    27922.63,
+    27929.02,
+    27931.4,
+    27939.63,
+    27945.61,
+    27947.23,
+    27947.9,
+    27946.13,
+    27950.05,
+    27950.64,
+    27944.76,
+    27940.96,
+    27938.49,
+    27941.22,
+    27937.58,
+    27942.26,
+    27947.18,
+    27950.98,
     27958.01,
-    27964.62,
-    27971.91,
-    27974.18,
+    27964.63,
+    27971.92,
+    27974.19,
     27973.31,
     27971.99,
-    27973.6,
+    27973.61,
     27973.65,
     27977.58,
     27978.09,
@@ -811,9 +810,9 @@
     27984.24,
     27983.36,
     27986.22,
-    27990.6,
+    27990.61,
     27991.05,
-    27987.73,
+    27987.74,
     27987.93,
     27988.36,
     27990.32,
@@ -849,105 +848,106 @@
     27907.28,
     27905.11,
     27905.28,
-    27903.12
+    27902.85,
+    27899.96
    ],
    "ema25": [
-    27773.75,
-    27774.27,
-    27776.95,
-    27783.03,
-    27787.29,
-    27790.08,
-    27791.81,
-    27793.07,
-    27796.11,
-    27801.31,
-    27809.83,
-    27816.23,
-    27822.14,
-    27829.75,
-    27836.8,
-    27841.59,
-    27848.5,
-    27853.77,
-    27857.61,
-    27864.36,
-    27871.44,
-    27878.06,
-    27884.4,
-    27890.54,
-    27894.69,
-    27901.63,
-    27907.54,
-    27911.28,
-    27914.38,
-    27916.08,
-    27920.35,
-    27922.93,
-    27922.12,
-    27921.96,
-    27922.19,
-    27924.8,
-    27924.25,
-    27927.62,
-    27931.2,
-    27934.33,
-    27939.13,
-    27943.89,
-    27949.13,
-    27952.02,
-    27953.28,
-    27954.16,
-    27956.34,
-    27957.69,
-    27960.89,
-    27962.43,
-    27963.25,
-    27963.94,
-    27966.17,
-    27968.48,
-    27970.77,
-    27971.36,
-    27973.72,
-    27976.87,
-    27978.15,
-    27977.48,
-    27978.37,
-    27979.32,
-    27980.99,
-    27980.58,
-    27975.18,
-    27970.77,
-    27964.38,
-    27957.62,
-    27950.53,
-    27945.81,
-    27940.68,
-    27935.9,
-    27929.23,
-    27923.86,
-    27919.12,
-    27913.35,
-    27908.3,
-    27905.39,
-    27902.89,
-    27901.65,
-    27901.01,
-    27900.67,
-    27898.46,
-    27897.44,
-    27897.34,
-    27893.94,
+    27780.55,
+    27782.74,
+    27788.37,
+    27792.23,
+    27794.64,
+    27796.01,
+    27796.95,
+    27799.69,
+    27804.62,
+    27812.88,
+    27819.05,
+    27824.74,
+    27832.15,
+    27839.02,
+    27843.64,
+    27850.39,
+    27855.51,
+    27859.22,
+    27865.84,
+    27872.81,
+    27879.33,
+    27885.57,
+    27891.62,
+    27895.69,
+    27902.55,
+    27908.39,
+    27912.06,
+    27915.1,
+    27916.74,
+    27920.96,
+    27923.5,
+    27922.64,
+    27922.45,
+    27922.64,
+    27925.22,
+    27924.63,
+    27927.97,
+    27931.52,
+    27934.63,
+    27939.4,
+    27944.14,
+    27949.36,
+    27952.23,
+    27953.49,
+    27954.35,
+    27956.51,
+    27957.85,
+    27961.03,
+    27962.56,
+    27963.38,
+    27964.06,
+    27966.28,
+    27968.58,
+    27970.86,
+    27971.44,
+    27973.79,
+    27976.94,
+    27978.22,
+    27977.54,
+    27978.43,
+    27979.37,
+    27981.04,
+    27980.62,
+    27975.22,
+    27970.81,
+    27964.42,
+    27957.65,
+    27950.56,
+    27945.84,
+    27940.71,
+    27935.92,
+    27929.25,
+    27923.88,
+    27919.14,
+    27913.37,
+    27908.32,
+    27905.41,
+    27902.91,
+    27901.66,
+    27901.02,
+    27900.68,
+    27898.47,
+    27897.45,
+    27897.35,
+    27893.95,
     27897.57,
-    27900.4,
-    27899.98,
+    27900.41,
+    27899.99,
     27903.0,
-    27906.82,
+    27906.83,
     27907.39,
     27905.94,
-    27904.95,
-    27905.05,
-    27903.99
+    27904.96,
+    27905.06,
+    27903.86,
+    27902.33
    ],
    "fvgs": [
     {
@@ -1622,22 +1622,22 @@
    ]
   },
   "feed": {
-   "ask": 27891.8,
-   "bid": 27890.7,
+   "ask": 27884.6,
+   "bid": 27883.5,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-29T16:59:17.988489+00:00",
+   "last_poll_at": "2026-12-29T17:00:18.024002+00:00",
    "latest_5m": {
-    "close": 27891.25,
-    "high": 27896.75,
-    "low": 27887.75,
-    "open": 27893.55,
-    "raw_timestamp": 1798563300,
-    "start_brisbane": "2026-12-30T02:55:00+10:00"
+    "close": 27884.05,
+    "high": 27889.15,
+    "low": 27882.75,
+    "open": 27888.75,
+    "raw_timestamp": 1798563600,
+    "start_brisbane": "2026-12-30T03:00:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 1.1,
-   "written_at_brisbane": "2026-12-30T02:59:17.988489+10:00"
+   "written_at_brisbane": "2026-12-30T03:00:18.024002+10:00"
   },
   "leaderboard": [
    {
@@ -1772,7 +1772,7 @@
   "open_signals": [],
   "pending_limits": [
    {
-    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -2), stop 42pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -4), stop 42pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -1797,7 +1797,7 @@
     "variant": "V2.1-A"
    },
    {
-    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -2), stop 42pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -4), stop 42pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -1822,7 +1822,7 @@
     "variant": "V2.1-A"
    },
    {
-    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -2), stop 42pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -4), stop 42pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -1847,7 +1847,7 @@
     "variant": "V2.1-B"
    },
    {
-    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -2), stop 42pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -4), stop 42pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -1872,7 +1872,7 @@
     "variant": "V2.1-B"
    },
    {
-    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -2), stop 42pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -4), stop 42pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -1897,7 +1897,7 @@
     "variant": "V2.1-B2"
    },
    {
-    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -2), stop 42pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -4), stop 42pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -1922,7 +1922,7 @@
     "variant": "V2.1-B2"
    },
    {
-    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -2), stop 42pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -4), stop 42pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -1947,7 +1947,7 @@
     "variant": "V2.1-D"
    },
    {
-    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -2), stop 42pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -4), stop 42pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -1972,7 +1972,7 @@
     "variant": "V2.1-D"
    },
    {
-    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -2), stop 30pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -4), stop 30pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -1997,7 +1997,7 @@
     "variant": "V2.1-E"
    },
    {
-    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -2), stop 30pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -4), stop 30pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -2022,7 +2022,7 @@
     "variant": "V2.1-E"
    },
    {
-    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -2), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -4), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -2047,7 +2047,7 @@
     "variant": "V2.1-F"
    },
    {
-    "detail": "S/R limit resting at ROUND 28,000 28000.00, bias-direction (score -2), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -2, stacked ['NYPM HIGH']",
+    "detail": "S/R limit resting at ROUND 28,000 28000.00, bias-direction (score -4), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -4, stacked ['NYPM HIGH']",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -2072,7 +2072,7 @@
     "variant": "V2.1-F"
    },
    {
-    "detail": "S/R limit resting at LONDON HIGH 28012.90, bias-direction (score -2), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -2, stacked ['NYPM HIGH', 'ROUND 28,000']",
+    "detail": "S/R limit resting at LONDON HIGH 28012.90, bias-direction (score -4), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -4, stacked ['NYPM HIGH', 'ROUND 28,000']",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -2097,7 +2097,7 @@
     "variant": "V2.1-F"
    },
    {
-    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -2), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -4), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -2122,7 +2122,7 @@
     "variant": "V2.1-G"
    },
    {
-    "detail": "S/R limit resting at ROUND 28,000 28000.00, bias-direction (score -2), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -2, stacked ['NYPM HIGH']",
+    "detail": "S/R limit resting at ROUND 28,000 28000.00, bias-direction (score -4), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -4, stacked ['NYPM HIGH']",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -2147,7 +2147,7 @@
     "variant": "V2.1-G"
    },
    {
-    "detail": "S/R limit resting at LONDON HIGH 28012.90, bias-direction (score -2), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -2, stacked ['NYPM HIGH', 'ROUND 28,000']",
+    "detail": "S/R limit resting at LONDON HIGH 28012.90, bias-direction (score -4), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -4, stacked ['NYPM HIGH', 'ROUND 28,000']",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -2327,7 +2327,7 @@
   "regime": {
    "adx14_d": 17.2,
    "asia_bucket": "ASIA_NARROW_LT220",
-   "atr14_15m": 41.8,
+   "atr14_15m": 41.2,
    "composite": "MIXED",
    "gap_tag": "GAP_FADE_CANDIDATE",
    "vol_bucket": "MID",
@@ -2362,7 +2362,7 @@
   "thinking": [
    {
     "at": null,
-    "detail": "S/R limit resting at LONDON HIGH 28012.90, bias-direction (score -2), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -2, stacked ['NYPM HIGH', 'ROUND 28,000']",
+    "detail": "S/R limit resting at LONDON HIGH 28012.90, bias-direction (score -4), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -4, stacked ['NYPM HIGH', 'ROUND 28,000']",
     "direction": "SHORT",
     "entry": 28012.9,
     "level": "LONDON HIGH",
@@ -2371,7 +2371,7 @@
    },
    {
     "at": null,
-    "detail": "S/R limit resting at ROUND 28,000 28000.00, bias-direction (score -2), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -2, stacked ['NYPM HIGH']",
+    "detail": "S/R limit resting at ROUND 28,000 28000.00, bias-direction (score -4), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -4, stacked ['NYPM HIGH']",
     "direction": "SHORT",
     "entry": 28000.0,
     "level": "ROUND 28,000",
@@ -2380,7 +2380,7 @@
    },
    {
     "at": null,
-    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -2), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -4), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "entry": 27974.35,
     "level": "NYPM HIGH",
@@ -2389,7 +2389,7 @@
    },
    {
     "at": null,
-    "detail": "S/R limit resting at LONDON HIGH 28012.90, bias-direction (score -2), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -2, stacked ['NYPM HIGH', 'ROUND 28,000']",
+    "detail": "S/R limit resting at LONDON HIGH 28012.90, bias-direction (score -4), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -4, stacked ['NYPM HIGH', 'ROUND 28,000']",
     "direction": "SHORT",
     "entry": 28012.9,
     "level": "LONDON HIGH",
@@ -2398,7 +2398,7 @@
    },
    {
     "at": null,
-    "detail": "S/R limit resting at ROUND 28,000 28000.00, bias-direction (score -2), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -2, stacked ['NYPM HIGH']",
+    "detail": "S/R limit resting at ROUND 28,000 28000.00, bias-direction (score -4), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -4, stacked ['NYPM HIGH']",
     "direction": "SHORT",
     "entry": 28000.0,
     "level": "ROUND 28,000",
@@ -2407,7 +2407,7 @@
    },
    {
     "at": null,
-    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -2), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -4), stop 42pts, target PDL 27620.65, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "entry": 27974.35,
     "level": "NYPM HIGH",
@@ -2416,7 +2416,7 @@
    },
    {
     "at": null,
-    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -2), stop 30pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -4), stop 30pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "entry": 28134.15,
     "level": "PWH",
@@ -2425,7 +2425,7 @@
    },
    {
     "at": null,
-    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -2), stop 30pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -4), stop 30pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "entry": 27974.35,
     "level": "NYPM HIGH",
@@ -2434,7 +2434,7 @@
    },
    {
     "at": null,
-    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -2), stop 42pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -4), stop 42pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "entry": 28134.15,
     "level": "PWH",
@@ -2443,7 +2443,7 @@
    },
    {
     "at": null,
-    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -2), stop 42pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -4), stop 42pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "entry": 27974.35,
     "level": "NYPM HIGH",
@@ -2452,7 +2452,7 @@
    },
    {
     "at": null,
-    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -2), stop 42pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -4), stop 42pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "entry": 28134.15,
     "level": "PWH",
@@ -2461,7 +2461,7 @@
    },
    {
     "at": null,
-    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -2), stop 42pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -4), stop 42pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "entry": 27974.35,
     "level": "NYPM HIGH",
@@ -2470,7 +2470,7 @@
    },
    {
     "at": null,
-    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -2), stop 42pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -4), stop 42pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "entry": 28134.15,
     "level": "PWH",
@@ -2479,7 +2479,7 @@
    },
    {
     "at": null,
-    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -2), stop 42pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -4), stop 42pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "entry": 27974.35,
     "level": "NYPM HIGH",
@@ -2488,7 +2488,7 @@
    },
    {
     "at": null,
-    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -2), stop 42pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at PWH 28134.15, bias-direction (score -4), stop 42pts, target ASIA HIGH 28023.50, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "entry": 28134.15,
     "level": "PWH",
@@ -2497,7 +2497,7 @@
    },
    {
     "at": null,
-    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -2), stop 42pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -2",
+    "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -4), stop 42pts, target ASIA LOW 27891.70, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "entry": 27974.35,
     "level": "NYPM HIGH",
@@ -2505,7 +2505,7 @@
     "variant": "V2.1-A"
    },
    {
-    "at": "2026-12-29T16:55:00+00:00",
+    "at": "2026-12-29T17:00:00+00:00",
     "detail": "A+ score 0/2 criteria {'second_sweep': False, 'stacked_dol_ge3': False, 'bos_confirmed': False, 'planned_rr_ge_2_5': True, 'origin_zone_present': False}",
     "direction": "SHORT",
     "entry": 27891.7,
@@ -2514,7 +2514,7 @@
     "variant": "V2.1-G"
    },
    {
-    "at": "2026-12-29T16:55:00+00:00",
+    "at": "2026-12-29T17:00:00+00:00",
     "detail": "A+ score 1/2 criteria {'second_sweep': False, 'stacked_dol_ge3': False, 'bos_confirmed': True, 'planned_rr_ge_2_5': True, 'origin_zone_present': False}",
     "direction": "SHORT",
     "entry": 27888.45,
@@ -3218,14 +3218,14 @@
    }
   }
  },
- "generated_at": "2026-12-29T16:59:17.988489+00:00",
- "last_poll_at": "2026-12-29T16:59:17.988489+00:00",
+ "generated_at": "2026-12-29T17:00:18.024002+00:00",
+ "last_poll_at": "2026-12-29T17:00:18.024002+00:00",
  "live_price": {
-  "ask": 27891.8,
-  "bid": 27890.7,
+  "ask": 27884.6,
+  "bid": 27883.5,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 1.0999999999985448,
-  "utc_time": "2026-12-29T16:55:00+00:00"
+  "utc_time": "2026-12-29T17:00:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 631,
@@ -3238,14 +3238,14 @@
   "NO_5M_FVG": 574,
   "NO_DOL_ROOM": 46,
   "NO_RETRACE": 313,
-  "NY_NOT_A_PLUS": 280,
+  "NY_NOT_A_PLUS": 285,
   "OPEN_SIGNAL": 247,
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_BIAS_WAIT": 392,
-  "SR_LIMIT_PENDING": 5342,
-  "STALE_TRIGGER": 2889,
+  "SR_LIMIT_PENDING": 5358,
+  "STALE_TRIGGER": 2890,
   "STOP_TOO_WIDE": 5165,
   "SWEEP_FLAGGED": 1742
  },
