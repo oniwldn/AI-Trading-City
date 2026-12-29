@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 19445,
+  "near_miss": 19462,
   "open": 0,
   "outcomes": 145,
   "signals": 134
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-29T07:00:34.255003+00:00",
+    "detail": "last poll 2026-12-29T07:13:19.620523+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 19445,
+   "audit_total": 19462,
    "blocked_gate": 13330,
-   "informational": 6115
+   "informational": 6132
   },
   "bias": {
    "ema_trend": "LONG",
@@ -746,9 +746,9 @@
      "t": 1798526700
     },
     {
-     "c": 27976.4,
-     "h": 27980.5,
-     "l": 27975.4,
+     "c": 27989.7,
+     "h": 28004.2,
+     "l": 27973.0,
      "o": 27977.5,
      "t": 1798527600
     }
@@ -849,7 +849,7 @@
     27981.7,
     27984.24,
     27983.36,
-    27982.29
+    27984.33
    ],
    "ema25": [
     27826.9,
@@ -947,7 +947,7 @@
     27968.64,
     27970.91,
     27971.49,
-    27971.87
+    27972.9
    ],
    "fvgs": [
     {
@@ -963,13 +963,6 @@
      "size": 17.5,
      "t": 1798481700,
      "top": 27858.35
-    },
-    {
-     "bottom": 27980.5,
-     "direction": "bearish",
-     "size": 12.9,
-     "t": 1798526700,
-     "top": 27993.4
     }
    ],
    "levels": [
@@ -1538,22 +1531,22 @@
    ]
   },
   "feed": {
-   "ask": 27977.8,
-   "bid": 27975.0,
+   "ask": 27991.0,
+   "bid": 27988.4,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-29T07:00:34.255003+00:00",
+   "last_poll_at": "2026-12-29T07:13:19.620523+00:00",
    "latest_5m": {
-    "close": 27976.4,
-    "high": 27980.5,
-    "low": 27975.4,
-    "open": 27977.5,
-    "raw_timestamp": 1798527600,
-    "start_brisbane": "2026-12-29T17:00:00+10:00"
+    "close": 27989.7,
+    "high": 27999.7,
+    "low": 27989.7,
+    "open": 27996.6,
+    "raw_timestamp": 1798528200,
+    "start_brisbane": "2026-12-29T17:10:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-   "spread": 2.8,
-   "written_at_brisbane": "2026-12-29T17:00:34.255003+10:00"
+   "spread": 2.6,
+   "written_at_brisbane": "2026-12-29T17:13:19.620523+10:00"
   },
   "leaderboard": [
    {
@@ -3134,14 +3127,14 @@
    }
   }
  },
- "generated_at": "2026-12-29T07:00:34.255003+00:00",
- "last_poll_at": "2026-12-29T07:00:34.255003+00:00",
+ "generated_at": "2026-12-29T07:13:19.620523+00:00",
+ "last_poll_at": "2026-12-29T07:13:19.620523+00:00",
  "live_price": {
-  "ask": 27977.8,
-  "bid": 27975.0,
+  "ask": 27991.0,
+  "bid": 27988.4,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 2.7999999999992724,
-  "utc_time": "2026-12-29T07:00:00+00:00"
+  "spread": 2.599999999998545,
+  "utc_time": "2026-12-29T07:10:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 406,
@@ -3160,10 +3153,10 @@
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_BIAS_WAIT": 294,
-  "SR_LIMIT_PENDING": 4423,
+  "SR_LIMIT_PENDING": 4439,
   "STALE_TRIGGER": 2875,
   "STOP_TOO_WIDE": 5165,
-  "SWEEP_FLAGGED": 1684
+  "SWEEP_FLAGGED": 1685
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -4298,6 +4291,13 @@
    "direction": "SHORT",
    "origin_label": "ROUND 28,000",
    "origin_price": 28000.0,
+   "sweep_time": "2026-12-29T07:05:00+00:00",
+   "trigger_time": "2026-12-29T07:05:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "ROUND 28,000",
+   "origin_price": 28000.0,
    "sweep_time": "2026-12-29T06:35:00+00:00",
    "trigger_time": "2026-12-29T06:35:00+00:00"
   },
@@ -4370,13 +4370,6 @@
    "origin_price": 27974.35,
    "sweep_time": "2026-12-29T05:00:00+00:00",
    "trigger_time": "2026-12-29T05:00:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "PDH",
-   "origin_price": 27974.35,
-   "sweep_time": "2026-12-29T04:55:00+00:00",
-   "trigger_time": "2026-12-29T04:55:00+00:00"
   }
  ],
  "schema_version": 1,
