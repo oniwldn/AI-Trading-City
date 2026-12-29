@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 19790,
+  "near_miss": 19815,
   "open": 2,
   "outcomes": 145,
   "signals": 136
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-29T10:34:19.188921+00:00",
+    "detail": "last poll 2026-12-29T10:35:19.183040+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 19790,
-   "blocked_gate": 13413,
-   "informational": 6377
+   "audit_total": 19815,
+   "blocked_gate": 13420,
+   "informational": 6395
   },
   "bias": {
    "ema_trend": "SHORT",
@@ -746,9 +746,9 @@
      "t": 1798539300
     },
     {
-     "c": 27881.1,
+     "c": 27880.6,
      "h": 27890.7,
-     "l": 27876.6,
+     "l": 27874.2,
      "o": 27890.5,
      "t": 1798540200
     }
@@ -849,7 +849,7 @@
     27942.85,
     27930.95,
     27924.52,
-    27917.84
+    27917.77
    ],
    "ema25": [
     27743.3,
@@ -947,7 +947,7 @@
     27957.65,
     27950.57,
     27945.84,
-    27940.86
+    27940.83
    ],
    "fvgs": [
     {
@@ -1545,22 +1545,22 @@
    ]
   },
   "feed": {
-   "ask": 27882.4,
-   "bid": 27879.8,
+   "ask": 27881.9,
+   "bid": 27879.3,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-29T10:34:19.188921+00:00",
+   "last_poll_at": "2026-12-29T10:35:19.183040+00:00",
    "latest_5m": {
-    "close": 27881.1,
-    "high": 27890.7,
-    "low": 27876.6,
-    "open": 27890.5,
-    "raw_timestamp": 1798540200,
-    "start_brisbane": "2026-12-29T20:30:00+10:00"
+    "close": 27880.6,
+    "high": 27880.6,
+    "low": 27874.2,
+    "open": 27876.7,
+    "raw_timestamp": 1798540500,
+    "start_brisbane": "2026-12-29T20:35:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 2.6,
-   "written_at_brisbane": "2026-12-29T20:34:19.188921+10:00"
+   "written_at_brisbane": "2026-12-29T20:35:19.183040+10:00"
   },
   "leaderboard": [
    {
@@ -2535,7 +2535,7 @@
     "variant": "V2.1-A"
    },
    {
-    "at": "2026-12-29T10:30:00+00:00",
+    "at": "2026-12-29T10:35:00+00:00",
     "detail": "",
     "direction": "SHORT",
     "entry": 27888.45,
@@ -2544,7 +2544,7 @@
     "variant": "V2.1-G"
    },
    {
-    "at": "2026-12-29T10:30:00+00:00",
+    "at": "2026-12-29T10:35:00+00:00",
     "detail": "",
     "direction": "SHORT",
     "entry": 27888.45,
@@ -3248,17 +3248,17 @@
    }
   }
  },
- "generated_at": "2026-12-29T10:34:19.188921+00:00",
- "last_poll_at": "2026-12-29T10:34:19.188921+00:00",
+ "generated_at": "2026-12-29T10:35:19.183040+00:00",
+ "last_poll_at": "2026-12-29T10:35:19.183040+00:00",
  "live_price": {
-  "ask": 27882.4,
-  "bid": 27879.8,
+  "ask": 27881.9,
+  "bid": 27879.3,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.600000000002183,
-  "utc_time": "2026-12-29T10:30:00+00:00"
+  "utc_time": "2026-12-29T10:35:00+00:00"
  },
  "near_miss_counts": {
-  "BIAS_COUNTER_WEAK": 431,
+  "BIAS_COUNTER_WEAK": 436,
   "BIAS_DISARM": 277,
   "DAILY_NET_STOP": 293,
   "FVG_PRIORITY_PENDING": 32,
@@ -3269,15 +3269,15 @@
   "NO_DOL_ROOM": 46,
   "NO_RETRACE": 313,
   "NY_NOT_A_PLUS": 259,
-  "OPEN_SIGNAL": 225,
+  "OPEN_SIGNAL": 227,
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_BIAS_WAIT": 336,
-  "SR_LIMIT_PENDING": 4663,
+  "SR_LIMIT_PENDING": 4679,
   "STALE_TRIGGER": 2875,
   "STOP_TOO_WIDE": 5165,
-  "SWEEP_FLAGGED": 1705
+  "SWEEP_FLAGGED": 1707
  },
  "open_signals": [
   {
@@ -4506,6 +4506,20 @@
    "direction": "SHORT",
    "origin_label": "NYAM HIGH",
    "origin_price": 27888.45,
+   "sweep_time": "2026-12-29T10:30:00+00:00",
+   "trigger_time": "2026-12-29T10:30:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "NYAM HIGH",
+   "origin_price": 27888.45,
+   "sweep_time": "2026-12-29T10:25:00+00:00",
+   "trigger_time": "2026-12-29T10:25:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "NYAM HIGH",
+   "origin_price": 27888.45,
    "sweep_time": "2026-12-29T10:05:00+00:00",
    "trigger_time": "2026-12-29T10:05:00+00:00"
   },
@@ -4571,20 +4585,6 @@
    "origin_price": 28000.0,
    "sweep_time": "2026-12-29T08:35:00+00:00",
    "trigger_time": "2026-12-29T08:35:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "ROUND 28,000",
-   "origin_price": 28000.0,
-   "sweep_time": "2026-12-29T08:20:00+00:00",
-   "trigger_time": "2026-12-29T08:20:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "ROUND 28,000",
-   "origin_price": 28000.0,
-   "sweep_time": "2026-12-29T08:15:00+00:00",
-   "trigger_time": "2026-12-29T08:15:00+00:00"
   }
  ],
  "schema_version": 1,
