@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 20817,
+  "near_miss": 20843,
   "open": 0,
   "outcomes": 170,
   "signals": 157
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-29T16:32:17.349261+00:00",
+    "detail": "last poll 2026-12-29T16:40:36.637437+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 20817,
-   "blocked_gate": 13778,
-   "informational": 7039
+   "audit_total": 20843,
+   "blocked_gate": 13784,
+   "informational": 7059
   },
   "bias": {
    "ema_trend": "LONG",
@@ -746,9 +746,9 @@
      "t": 1798560900
     },
     {
-     "c": 27877.45,
-     "h": 27893.55,
-     "l": 27876.75,
+     "c": 27891.55,
+     "h": 27898.65,
+     "l": 27870.25,
      "o": 27892.55,
      "t": 1798561800
     }
@@ -849,7 +849,7 @@
     27910.69,
     27907.28,
     27905.11,
-    27900.85
+    27903.02
    ],
    "ema25": [
     27776.85,
@@ -947,7 +947,7 @@
     27907.39,
     27905.94,
     27904.96,
-    27902.84
+    27903.92
    ],
    "fvgs": [
     {
@@ -1622,22 +1622,22 @@
    ]
   },
   "feed": {
-   "ask": 27877.6,
-   "bid": 27876.5,
+   "ask": 27892.1,
+   "bid": 27891.0,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-29T16:32:17.349261+00:00",
+   "last_poll_at": "2026-12-29T16:40:36.637437+00:00",
    "latest_5m": {
-    "close": 27877.05,
-    "high": 27893.55,
-    "low": 27876.75,
-    "open": 27892.55,
-    "raw_timestamp": 1798561800,
-    "start_brisbane": "2026-12-30T02:30:00+10:00"
+    "close": 27891.55,
+    "high": 27893.75,
+    "low": 27889.25,
+    "open": 27891.75,
+    "raw_timestamp": 1798562400,
+    "start_brisbane": "2026-12-30T02:40:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 1.1,
-   "written_at_brisbane": "2026-12-30T02:32:17.349261+10:00"
+   "written_at_brisbane": "2026-12-30T02:40:36.637437+10:00"
   },
   "leaderboard": [
    {
@@ -2505,22 +2505,22 @@
     "variant": "V2.1-A"
    },
    {
-    "at": "2026-12-29T16:30:00+00:00",
+    "at": "2026-12-29T16:40:00+00:00",
     "detail": "A+ score 0/2 criteria {'second_sweep': False, 'stacked_dol_ge3': False, 'bos_confirmed': False, 'planned_rr_ge_2_5': True, 'origin_zone_present': False}",
+    "direction": "SHORT",
+    "entry": 27891.7,
+    "level": "ASIA LOW",
+    "reason": "NY_NOT_A_PLUS",
+    "variant": "V2.1-G"
+   },
+   {
+    "at": "2026-12-29T16:40:00+00:00",
+    "detail": "A+ score 1/2 criteria {'second_sweep': False, 'stacked_dol_ge3': False, 'bos_confirmed': True, 'planned_rr_ge_2_5': True, 'origin_zone_present': False}",
     "direction": "SHORT",
     "entry": 27888.45,
     "level": "NYAM HIGH",
     "reason": "NY_NOT_A_PLUS",
     "variant": "V2.1-G"
-   },
-   {
-    "at": "2026-12-29T16:30:00+00:00",
-    "detail": "",
-    "direction": "SHORT",
-    "entry": 27964.5,
-    "level": "LONDON LOW",
-    "reason": "STALE_TRIGGER",
-    "variant": "V2.1-F"
    }
   ],
   "trade_log": [
@@ -3218,14 +3218,14 @@
    }
   }
  },
- "generated_at": "2026-12-29T16:32:17.349261+00:00",
- "last_poll_at": "2026-12-29T16:32:17.349261+00:00",
+ "generated_at": "2026-12-29T16:40:36.637437+00:00",
+ "last_poll_at": "2026-12-29T16:40:36.637437+00:00",
  "live_price": {
-  "ask": 27877.6,
-  "bid": 27876.5,
+  "ask": 27892.1,
+  "bid": 27891.0,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 1.0999999999985448,
-  "utc_time": "2026-12-29T16:30:00+00:00"
+  "utc_time": "2026-12-29T16:40:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 631,
@@ -3238,16 +3238,16 @@
   "NO_5M_FVG": 574,
   "NO_DOL_ROOM": 46,
   "NO_RETRACE": 313,
-  "NY_NOT_A_PLUS": 265,
+  "NY_NOT_A_PLUS": 270,
   "OPEN_SIGNAL": 247,
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_BIAS_WAIT": 392,
-  "SR_LIMIT_PENDING": 5294,
-  "STALE_TRIGGER": 2886,
+  "SR_LIMIT_PENDING": 5310,
+  "STALE_TRIGGER": 2887,
   "STOP_TOO_WIDE": 5165,
-  "SWEEP_FLAGGED": 1736
+  "SWEEP_FLAGGED": 1740
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -4346,6 +4346,34 @@
  ],
  "recent_sweeps": [
   {
+   "direction": "SHORT",
+   "origin_label": "NYAM HIGH",
+   "origin_price": 27888.45,
+   "sweep_time": "2026-12-29T16:30:00+00:00",
+   "trigger_time": "2026-12-29T16:30:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "NYAM HIGH",
+   "origin_price": 27888.45,
+   "sweep_time": "2026-12-29T16:25:00+00:00",
+   "trigger_time": "2026-12-29T16:25:00+00:00"
+  },
+  {
+   "direction": "LONG",
+   "origin_label": "ASIA LOW",
+   "origin_price": 27891.7,
+   "sweep_time": "2026-12-29T16:35:00+00:00",
+   "trigger_time": "2026-12-29T16:35:00+00:00"
+  },
+  {
+   "direction": "LONG",
+   "origin_label": "ASIA LOW",
+   "origin_price": 27891.7,
+   "sweep_time": "2026-12-29T16:30:00+00:00",
+   "trigger_time": "2026-12-29T16:30:00+00:00"
+  },
+  {
    "direction": "LONG",
    "origin_label": "ASIA LOW",
    "origin_price": 27891.7,
@@ -4400,34 +4428,6 @@
    "origin_price": 27891.7,
    "sweep_time": "2026-12-29T15:10:00+00:00",
    "trigger_time": "2026-12-29T15:10:00+00:00"
-  },
-  {
-   "direction": "LONG",
-   "origin_label": "ASIA LOW",
-   "origin_price": 27891.7,
-   "sweep_time": "2026-12-29T14:50:00+00:00",
-   "trigger_time": "2026-12-29T14:50:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYAM HIGH",
-   "origin_price": 27888.45,
-   "sweep_time": "2026-12-29T14:25:00+00:00",
-   "trigger_time": "2026-12-29T14:25:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "NYAM HIGH",
-   "origin_price": 27888.45,
-   "sweep_time": "2026-12-29T14:20:00+00:00",
-   "trigger_time": "2026-12-29T14:20:00+00:00"
-  },
-  {
-   "direction": "LONG",
-   "origin_label": "ASIA LOW",
-   "origin_price": 27891.7,
-   "sweep_time": "2026-12-29T14:30:00+00:00",
-   "trigger_time": "2026-12-29T14:30:00+00:00"
   }
  ],
  "schema_version": 1,
