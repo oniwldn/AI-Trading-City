@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 19890,
+  "near_miss": 19913,
   "open": 2,
   "outcomes": 145,
   "signals": 136
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-29T11:00:17.926643+00:00",
+    "detail": "last poll 2026-12-29T11:13:19.638043+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 19890,
-   "blocked_gate": 13441,
-   "informational": 6449
+   "audit_total": 19913,
+   "blocked_gate": 13448,
+   "informational": 6465
   },
   "bias": {
    "ema_trend": "SHORT",
@@ -746,9 +746,9 @@
      "t": 1798541100
     },
     {
-     "c": 27883.4,
-     "h": 27883.4,
-     "l": 27877.5,
+     "c": 27850.6,
+     "h": 27884.4,
+     "l": 27845.9,
      "o": 27877.5,
      "t": 1798542000
     }
@@ -849,7 +849,7 @@
     27924.52,
     27917.54,
     27911.53,
-    27907.2
+    27902.16
    ],
    "ema25": [
     27745.4,
@@ -947,7 +947,7 @@
     27945.85,
     27940.71,
     27935.93,
-    27931.89
+    27929.36
    ],
    "fvgs": [
     {
@@ -1038,10 +1038,10 @@
      "price": 28012.9
     },
     {
-     "formed_t": 1798538400,
+     "formed_t": 1798542000,
      "kind": "session",
      "label": "LONDON LOW",
-     "price": 27859.9
+     "price": 27845.9
     },
     {
      "kind": "round",
@@ -1545,22 +1545,22 @@
    ]
   },
   "feed": {
-   "ask": 27884.7,
-   "bid": 27882.1,
+   "ask": 27851.9,
+   "bid": 27849.3,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-29T11:00:17.926643+00:00",
+   "last_poll_at": "2026-12-29T11:13:19.638043+00:00",
    "latest_5m": {
-    "close": 27883.4,
-    "high": 27883.4,
-    "low": 27877.5,
-    "open": 27877.5,
-    "raw_timestamp": 1798542000,
-    "start_brisbane": "2026-12-29T21:00:00+10:00"
+    "close": 27850.6,
+    "high": 27856.1,
+    "low": 27845.9,
+    "open": 27855.1,
+    "raw_timestamp": 1798542600,
+    "start_brisbane": "2026-12-29T21:10:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 2.6,
-   "written_at_brisbane": "2026-12-29T21:00:17.926643+10:00"
+   "written_at_brisbane": "2026-12-29T21:13:19.638043+10:00"
   },
   "leaderboard": [
    {
@@ -1694,7 +1694,7 @@
   ],
   "open_signals": [
    {
-    "active_stop": 27933.7,
+    "active_stop": 27891.7,
     "bos_confirmed": true,
     "direction": "SHORT",
     "dol_label": "PDL",
@@ -2535,7 +2535,7 @@
     "variant": "V2.1-A"
    },
    {
-    "at": "2026-12-29T11:00:00+00:00",
+    "at": "2026-12-29T11:10:00+00:00",
     "detail": "",
     "direction": "SHORT",
     "entry": 27888.45,
@@ -2544,7 +2544,7 @@
     "variant": "V2.1-G"
    },
    {
-    "at": "2026-12-29T11:00:00+00:00",
+    "at": "2026-12-29T11:10:00+00:00",
     "detail": "",
     "direction": "SHORT",
     "entry": 27888.45,
@@ -3248,17 +3248,17 @@
    }
   }
  },
- "generated_at": "2026-12-29T11:00:17.926643+00:00",
- "last_poll_at": "2026-12-29T11:00:17.926643+00:00",
+ "generated_at": "2026-12-29T11:13:19.638043+00:00",
+ "last_poll_at": "2026-12-29T11:13:19.638043+00:00",
  "live_price": {
-  "ask": 27884.7,
-  "bid": 27882.1,
+  "ask": 27851.9,
+  "bid": 27849.3,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.600000000002183,
-  "utc_time": "2026-12-29T11:00:00+00:00"
+  "utc_time": "2026-12-29T11:10:00+00:00"
  },
  "near_miss_counts": {
-  "BIAS_COUNTER_WEAK": 451,
+  "BIAS_COUNTER_WEAK": 456,
   "BIAS_DISARM": 277,
   "DAILY_NET_STOP": 293,
   "FVG_PRIORITY_PENDING": 32,
@@ -3269,12 +3269,12 @@
   "NO_DOL_ROOM": 46,
   "NO_RETRACE": 313,
   "NY_NOT_A_PLUS": 259,
-  "OPEN_SIGNAL": 233,
+  "OPEN_SIGNAL": 235,
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_BIAS_WAIT": 336,
-  "SR_LIMIT_PENDING": 4727,
+  "SR_LIMIT_PENDING": 4743,
   "STALE_TRIGGER": 2875,
   "STOP_TOO_WIDE": 5165,
   "SWEEP_FLAGGED": 1713
