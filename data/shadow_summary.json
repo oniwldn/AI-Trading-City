@@ -2,13 +2,13 @@
  "counts": {
   "near_miss": 18726,
   "open": 0,
-  "outcomes": 138,
+  "outcomes": 139,
   "signals": 129
  },
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-29T00:13:19.773883+00:00",
+    "detail": "last poll 2026-12-29T00:14:16.804395+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -43,7 +43,7 @@
     "status": "A$500 / 1R"
    },
    {
-    "detail": "138 outcomes recorded",
+    "detail": "139 outcomes recorded",
     "kind": "JOURNAL",
     "name": "LOGGER",
     "role": "shadow journal",
@@ -746,9 +746,9 @@
      "t": 1798501500
     },
     {
-     "c": 27950.4,
+     "c": 27941.7,
      "h": 27996.6,
-     "l": 27946.1,
+     "l": 27941.7,
      "o": 27957.4,
      "t": 1798502400
     }
@@ -849,7 +849,7 @@
     27939.83,
     27945.78,
     27947.37,
-    27947.83
+    27946.5
    ],
    "ema25": [
     27926.5,
@@ -947,7 +947,7 @@
     27903.23,
     27909.02,
     27912.64,
-    27915.55
+    27914.88
    ],
    "fvgs": [
     {
@@ -1511,14 +1511,14 @@
    ]
   },
   "feed": {
-   "ask": 27951.8,
-   "bid": 27949.0,
+   "ask": 27943.1,
+   "bid": 27940.3,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-29T00:13:19.773883+00:00",
+   "last_poll_at": "2026-12-29T00:14:16.804395+00:00",
    "latest_5m": {
-    "close": 27950.4,
+    "close": 27941.699999999997,
     "high": 27961.9,
-    "low": 27946.1,
+    "low": 27941.699999999997,
     "open": 27956.699999999997,
     "raw_timestamp": 1798503000,
     "start_brisbane": "2026-12-29T10:10:00+10:00"
@@ -1526,7 +1526,7 @@
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 2.8,
-   "written_at_brisbane": "2026-12-29T10:13:19.773883+10:00"
+   "written_at_brisbane": "2026-12-29T10:14:16.804395+10:00"
   },
   "leaderboard": [
    {
@@ -3082,11 +3082,11 @@
    }
   }
  },
- "generated_at": "2026-12-29T00:13:19.773883+00:00",
- "last_poll_at": "2026-12-29T00:13:19.773883+00:00",
+ "generated_at": "2026-12-29T00:14:16.804395+00:00",
+ "last_poll_at": "2026-12-29T00:14:16.804395+00:00",
  "live_price": {
-  "ask": 27951.8,
-  "bid": 27949.0,
+  "ask": 27943.1,
+  "bid": 27940.3,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
   "utc_time": "2026-12-29T00:10:00+00:00"
@@ -4609,6 +4609,13 @@
    },
    {
     "closed_at": "2026-12-28T20:55:00+00:00",
+    "outcome_r": -1.05,
+    "pnl_dollars": -525.0,
+    "reason": "RESEARCH-TAG, not a variant",
+    "variant": "RESEARCH-TAG"
+   },
+   {
+    "closed_at": "2026-12-29T00:15:00+00:00",
     "outcome_r": -1.05,
     "pnl_dollars": -525.0,
     "reason": "RESEARCH-TAG, not a variant",
