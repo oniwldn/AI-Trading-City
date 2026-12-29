@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 19720,
+  "near_miss": 19744,
   "open": 2,
   "outcomes": 145,
   "signals": 136
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-29T10:03:16.714447+00:00",
+    "detail": "last poll 2026-12-29T10:13:19.816365+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 19720,
-   "blocked_gate": 13392,
-   "informational": 6328
+   "audit_total": 19744,
+   "blocked_gate": 13399,
+   "informational": 6345
   },
   "bias": {
    "ema_trend": "SHORT",
@@ -746,9 +746,9 @@
      "t": 1798537500
     },
     {
-     "c": 27872.7,
-     "h": 27883.2,
-     "l": 27872.5,
+     "c": 27875.2,
+     "h": 27891.5,
+     "l": 27859.9,
      "o": 27877.7,
      "t": 1798538400
     }
@@ -849,7 +849,7 @@
     27967.15,
     27954.93,
     27942.85,
-    27932.06
+    27932.44
    ],
    "ema25": [
     27748.4,
@@ -947,7 +947,7 @@
     27970.82,
     27964.43,
     27957.66,
-    27951.12
+    27951.31
    ],
    "fvgs": [
     {
@@ -1038,10 +1038,10 @@
      "price": 28012.9
     },
     {
-     "formed_t": 1798537500,
+     "formed_t": 1798538400,
      "kind": "session",
      "label": "LONDON LOW",
-     "price": 27868.5
+     "price": 27859.9
     },
     {
      "kind": "round",
@@ -1545,22 +1545,22 @@
    ]
   },
   "feed": {
-   "ask": 27874.0,
-   "bid": 27871.4,
+   "ask": 27876.5,
+   "bid": 27873.9,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-29T10:03:16.714447+00:00",
+   "last_poll_at": "2026-12-29T10:13:19.816365+00:00",
    "latest_5m": {
-    "close": 27872.7,
-    "high": 27883.2,
-    "low": 27872.5,
-    "open": 27877.7,
-    "raw_timestamp": 1798538400,
-    "start_brisbane": "2026-12-29T20:00:00+10:00"
+    "close": 27875.2,
+    "high": 27875.2,
+    "low": 27859.9,
+    "open": 27864.9,
+    "raw_timestamp": 1798539000,
+    "start_brisbane": "2026-12-29T20:10:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 2.6,
-   "written_at_brisbane": "2026-12-29T20:03:16.714447+10:00"
+   "written_at_brisbane": "2026-12-29T20:13:19.816365+10:00"
   },
   "leaderboard": [
    {
@@ -2052,31 +2052,6 @@
     "variant": "V2.1-E"
    },
    {
-    "detail": "S/R limit resting at NYAM HIGH 27888.45, bias-direction (score -5), stop 42pts, target PDL 27620.65, session LONDON, session bias score -5",
-    "direction": "SHORT",
-    "eq_targets": {
-     "case": "EQ_PARTIAL_REVERTED",
-     "partial_fraction": 0.0,
-     "partial_label": null,
-     "partial_price": null,
-     "pd_eq": 27797.5,
-     "pdh": 27974.35,
-     "pdl": 27620.65,
-     "planned_rr": 6.376190476190459,
-     "planned_rr_partial": null,
-     "planned_rr_tp": 6.376190476190459,
-     "target": 27620.65,
-     "target_label": "PDL",
-     "target_mode": "PD_EXTREME"
-    },
-    "level": "NYAM HIGH",
-    "limit_price": 27888.45,
-    "planned_rr": 6.38,
-    "stop": 27930.45,
-    "target": 27620.65,
-    "variant": "V2.1-F"
-   },
-   {
     "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -5), stop 42pts, target PDL 27620.65, session LONDON, session bias score -5",
     "direction": "SHORT",
     "eq_targets": {
@@ -2127,7 +2102,7 @@
     "variant": "V2.1-F"
    },
    {
-    "detail": "S/R limit resting at NYAM HIGH 27888.45, bias-direction (score -5), stop 42pts, target PDL 27620.65, session LONDON, session bias score -5",
+    "detail": "S/R limit resting at ASIA HIGH 28023.50, bias-direction (score -5), stop 42pts, target PDL 27620.65, session LONDON, session bias score -5, stacked ['ROUND 28,000']",
     "direction": "SHORT",
     "eq_targets": {
      "case": "EQ_PARTIAL_REVERTED",
@@ -2137,19 +2112,19 @@
      "pd_eq": 27797.5,
      "pdh": 27974.35,
      "pdl": 27620.65,
-     "planned_rr": 6.376190476190459,
+     "planned_rr": 9.591666666666631,
      "planned_rr_partial": null,
-     "planned_rr_tp": 6.376190476190459,
+     "planned_rr_tp": 9.591666666666631,
      "target": 27620.65,
      "target_label": "PDL",
      "target_mode": "PD_EXTREME"
     },
-    "level": "NYAM HIGH",
-    "limit_price": 27888.45,
-    "planned_rr": 6.38,
-    "stop": 27930.45,
+    "level": "ASIA HIGH",
+    "limit_price": 28023.5,
+    "planned_rr": 9.59,
+    "stop": 28065.5,
     "target": 27620.65,
-    "variant": "V2.1-G"
+    "variant": "V2.1-F"
    },
    {
     "detail": "S/R limit resting at NYPM HIGH 27974.35, bias-direction (score -5), stop 42pts, target PDL 27620.65, session LONDON, session bias score -5",
@@ -2198,6 +2173,31 @@
     "limit_price": 28000.0,
     "planned_rr": 9.03,
     "stop": 28042.0,
+    "target": 27620.65,
+    "variant": "V2.1-G"
+   },
+   {
+    "detail": "S/R limit resting at ASIA HIGH 28023.50, bias-direction (score -5), stop 42pts, target PDL 27620.65, session LONDON, session bias score -5, stacked ['ROUND 28,000']",
+    "direction": "SHORT",
+    "eq_targets": {
+     "case": "EQ_PARTIAL_REVERTED",
+     "partial_fraction": 0.0,
+     "partial_label": null,
+     "partial_price": null,
+     "pd_eq": 27797.5,
+     "pdh": 27974.35,
+     "pdl": 27620.65,
+     "planned_rr": 9.591666666666631,
+     "planned_rr_partial": null,
+     "planned_rr_tp": 9.591666666666631,
+     "target": 27620.65,
+     "target_label": "PDL",
+     "target_mode": "PD_EXTREME"
+    },
+    "level": "ASIA HIGH",
+    "limit_price": 28023.5,
+    "planned_rr": 9.59,
+    "stop": 28065.5,
     "target": 27620.65,
     "variant": "V2.1-G"
    }
@@ -2392,6 +2392,15 @@
   "thinking": [
    {
     "at": null,
+    "detail": "S/R limit resting at ASIA HIGH 28023.50, bias-direction (score -5), stop 42pts, target PDL 27620.65, session LONDON, session bias score -5, stacked ['ROUND 28,000']",
+    "direction": "SHORT",
+    "entry": 28023.5,
+    "level": "ASIA HIGH",
+    "reason": "ARMED",
+    "variant": "V2.1-G"
+   },
+   {
+    "at": null,
     "detail": "S/R limit resting at ROUND 28,000 28000.00, bias-direction (score -5), stop 42pts, target PDL 27620.65, session LONDON, session bias score -5, stacked ['NYPM HIGH']",
     "direction": "SHORT",
     "entry": 28000.0,
@@ -2410,12 +2419,12 @@
    },
    {
     "at": null,
-    "detail": "S/R limit resting at NYAM HIGH 27888.45, bias-direction (score -5), stop 42pts, target PDL 27620.65, session LONDON, session bias score -5",
+    "detail": "S/R limit resting at ASIA HIGH 28023.50, bias-direction (score -5), stop 42pts, target PDL 27620.65, session LONDON, session bias score -5, stacked ['ROUND 28,000']",
     "direction": "SHORT",
-    "entry": 27888.45,
-    "level": "NYAM HIGH",
+    "entry": 28023.5,
+    "level": "ASIA HIGH",
     "reason": "ARMED",
-    "variant": "V2.1-G"
+    "variant": "V2.1-F"
    },
    {
     "at": null,
@@ -2432,15 +2441,6 @@
     "direction": "SHORT",
     "entry": 27974.35,
     "level": "NYPM HIGH",
-    "reason": "ARMED",
-    "variant": "V2.1-F"
-   },
-   {
-    "at": null,
-    "detail": "S/R limit resting at NYAM HIGH 27888.45, bias-direction (score -5), stop 42pts, target PDL 27620.65, session LONDON, session bias score -5",
-    "direction": "SHORT",
-    "entry": 27888.45,
-    "level": "NYAM HIGH",
     "reason": "ARMED",
     "variant": "V2.1-F"
    },
@@ -2535,22 +2535,22 @@
     "variant": "V2.1-A"
    },
    {
-    "at": "2026-12-29T10:00:00+00:00",
-    "detail": "counter-bias vs BULLISH combined (BOTH_AGREE, 1H BULLISH, 4H BULLISH); needs RR>=3.0 plus second sweep / stacked DOL>=3 / BOS; criteria {'planned_rr_ge_3': False, 'second_sweep': False, 'stacked_dol_ge3': False, 'bos_con",
+    "at": "2026-12-29T10:10:00+00:00",
+    "detail": "",
     "direction": "SHORT",
     "entry": 27888.45,
     "level": "NYAM HIGH",
-    "reason": "BIAS_COUNTER_WEAK",
-    "variant": "V2.1-E"
+    "reason": "OPEN_SIGNAL",
+    "variant": "V2.1-G"
    },
    {
-    "at": "2026-12-29T10:00:00+00:00",
-    "detail": "counter-bias vs BULLISH combined (BOTH_AGREE, 1H BULLISH, 4H BULLISH); needs RR>=3.0 plus second sweep / stacked DOL>=3 / BOS; criteria {'planned_rr_ge_3': False, 'second_sweep': False, 'stacked_dol_ge3': False, 'bos_con",
+    "at": "2026-12-29T10:10:00+00:00",
+    "detail": "",
     "direction": "SHORT",
     "entry": 27888.45,
     "level": "NYAM HIGH",
-    "reason": "BIAS_COUNTER_WEAK",
-    "variant": "V2.1-D"
+    "reason": "OPEN_SIGNAL",
+    "variant": "V2.1-F"
    }
   ],
   "trade_log": [
@@ -3248,17 +3248,17 @@
    }
   }
  },
- "generated_at": "2026-12-29T10:03:16.714447+00:00",
- "last_poll_at": "2026-12-29T10:03:16.714447+00:00",
+ "generated_at": "2026-12-29T10:13:19.816365+00:00",
+ "last_poll_at": "2026-12-29T10:13:19.816365+00:00",
  "live_price": {
-  "ask": 27874.0,
-  "bid": 27871.4,
+  "ask": 27876.5,
+  "bid": 27873.9,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.599999999998545,
-  "utc_time": "2026-12-29T10:00:00+00:00"
+  "utc_time": "2026-12-29T10:10:00+00:00"
  },
  "near_miss_counts": {
-  "BIAS_COUNTER_WEAK": 416,
+  "BIAS_COUNTER_WEAK": 421,
   "BIAS_DISARM": 277,
   "DAILY_NET_STOP": 293,
   "FVG_PRIORITY_PENDING": 32,
@@ -3269,15 +3269,15 @@
   "NO_DOL_ROOM": 46,
   "NO_RETRACE": 313,
   "NY_NOT_A_PLUS": 259,
-  "OPEN_SIGNAL": 219,
+  "OPEN_SIGNAL": 221,
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_BIAS_WAIT": 336,
-  "SR_LIMIT_PENDING": 4615,
+  "SR_LIMIT_PENDING": 4631,
   "STALE_TRIGGER": 2875,
   "STOP_TOO_WIDE": 5165,
-  "SWEEP_FLAGGED": 1704
+  "SWEEP_FLAGGED": 1705
  },
  "open_signals": [
   {
@@ -4506,6 +4506,13 @@
    "direction": "SHORT",
    "origin_label": "NYAM HIGH",
    "origin_price": 27888.45,
+   "sweep_time": "2026-12-29T10:05:00+00:00",
+   "trigger_time": "2026-12-29T10:05:00+00:00"
+  },
+  {
+   "direction": "SHORT",
+   "origin_label": "NYAM HIGH",
+   "origin_price": 27888.45,
    "sweep_time": "2026-12-29T09:45:00+00:00",
    "trigger_time": "2026-12-29T09:45:00+00:00"
   },
@@ -4578,13 +4585,6 @@
    "origin_price": 28000.0,
    "sweep_time": "2026-12-29T08:15:00+00:00",
    "trigger_time": "2026-12-29T08:15:00+00:00"
-  },
-  {
-   "direction": "SHORT",
-   "origin_label": "PDH",
-   "origin_price": 27974.35,
-   "sweep_time": "2026-12-29T07:55:00+00:00",
-   "trigger_time": "2026-12-29T07:55:00+00:00"
   }
  ],
  "schema_version": 1,
