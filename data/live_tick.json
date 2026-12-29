@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-29T13:14:25.969084+00:00",
+ "generated_at": "2026-12-29T13:15:25.810467+00:00",
  "last_closed_signal": {
   "active_stop": null,
   "bos_confirmed": false,
@@ -39,29 +39,29 @@
   "opened_at": "2026-12-29T12:55:00+00:00",
   "origin_label": "NYAM HIGH",
   "original_stop": 27930.45,
-  "outcome_r": -0.261,
+  "outcome_r": -0.199,
   "pd_eq_aligned": true,
   "pd_eq_bias": "SHORT",
   "planned_rr": 6.38,
   "premium_discount": "PREMIUM",
   "retroactive": false,
   "session": "LONDON",
-  "signal_id": "SH-08338cd677689f34",
+  "signal_id": "SH-1fb7741f25fa9ab3",
   "stacked_dol_count": 2,
   "stop": 27930.45,
   "target": 27620.65,
   "target_classification": "EXTERNAL",
   "trigger_time": "2026-12-29T13:00:00+00:00",
-  "variant": "V2.1-G",
+  "variant": "V2.1-F",
   "would_have_reached_dol": false,
   "zone_fresh": null
  },
  "live_price": {
-  "ask": 27897.3,
-  "bid": 27894.7,
+  "ask": 27890.9,
+  "bid": 27888.3,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 2.599999999998545,
-  "utc_time": "2026-12-29T13:10:00+00:00"
+  "spread": 2.600000000002183,
+  "utc_time": "2026-12-29T13:15:00+00:00"
  },
  "open_signals": [
   {
@@ -70,7 +70,7 @@
    "direction": "SHORT",
    "dol_label": "PDL",
    "dol_price": 27620.65,
-   "entry": 27888.45,
+   "entry": 27891.7,
    "entry_model": "sr_limit_15m",
    "eq_partial_fraction": 0.0,
    "eq_partial_label": null,
@@ -96,33 +96,30 @@
     "LIMIT_FILL",
     "SR_15M",
     "SR_BIAS_DIRECTION",
-    "EQ_PARTIAL_REVERTED"
+    "EQ_PARTIAL_REVERTED",
+    "SR_STACKED"
    ],
    "macro_window": "LONDON_OTHER",
-   "opened_at": "2026-12-29T12:55:00+00:00",
-   "origin_label": "NYAM HIGH",
-   "original_stop": 27930.45,
+   "opened_at": "2026-12-29T13:00:00+00:00",
+   "origin_label": "ASIA LOW",
+   "original_stop": 27933.7,
    "pd_eq_aligned": true,
    "pd_eq_bias": "SHORT",
-   "planned_rr": 6.38,
+   "planned_rr": 6.45,
    "premium_discount": "PREMIUM",
    "retroactive": false,
    "session": "LONDON",
-   "signal_id": "SH-1fb7741f25fa9ab3",
+   "signal_id": "SH-5b9cec660192b430",
    "stacked_dol_count": 2,
-   "stop": 27930.45,
+   "stop": 27933.7,
    "target": 27620.65,
    "target_classification": "EXTERNAL",
-   "trigger_time": "2026-12-29T13:00:00+00:00",
+   "trigger_time": "2026-12-29T13:05:00+00:00",
    "variant": "V2.1-F",
    "zone_fresh": null
   }
  ],
  "price_history": [
-  [
-   1798539300,
-   27862.4
-  ],
   [
    1798539360,
    27858.7
@@ -837,7 +834,11 @@
   ],
   [
    1798550040,
-   27894.7
+   27892.1
+  ],
+  [
+   1798550100,
+   27888.3
   ]
  ],
  "schema_version": 1
