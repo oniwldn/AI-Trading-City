@@ -1,14 +1,14 @@
 {
  "counts": {
-  "near_miss": 21283,
+  "near_miss": 21312,
   "open": 0,
-  "outcomes": 173,
+  "outcomes": 174,
   "signals": 160
  },
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-29T19:30:16.968893+00:00",
+    "detail": "last poll 2026-12-29T19:43:19.919959+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -43,7 +43,7 @@
     "status": "A$500 / 1R"
    },
    {
-    "detail": "173 outcomes recorded",
+    "detail": "174 outcomes recorded",
     "kind": "JOURNAL",
     "name": "LOGGER",
     "role": "shadow journal",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 21283,
-   "blocked_gate": 13942,
-   "informational": 7341
+   "audit_total": 21312,
+   "blocked_gate": 13954,
+   "informational": 7358
   },
   "bias": {
    "ema_trend": "SHORT",
@@ -69,7 +69,7 @@
    "pdh": 27974.35,
    "pdl": 27620.65,
    "poc": 27825,
-   "price_vs_value": "BELOW_VAL",
+   "price_vs_value": "INSIDE_VA",
    "profile_pdh": 27974.35,
    "session": "CONTINUOUS",
    "session_bias_score": -5,
@@ -746,8 +746,8 @@
      "t": 1798571700
     },
     {
-     "c": 27729.75,
-     "h": 27730.45,
+     "c": 27751.75,
+     "h": 27755.05,
      "l": 27726.25,
      "o": 27729.75,
      "t": 1798572600
@@ -849,7 +849,7 @@
     27832.24,
     27820.23,
     27806.23,
-    27794.46
+    27797.85
    ],
    "ema25": [
     27893.05,
@@ -947,7 +947,7 @@
     27860.44,
     27852.26,
     27842.8,
-    27834.11
+    27835.8
    ],
    "fvgs": [
     {
@@ -984,13 +984,6 @@
      "size": 8.3,
      "t": 1798568100,
      "top": 27810.05
-    },
-    {
-     "bottom": 27730.45,
-     "direction": "bearish",
-     "size": 18.1,
-     "t": 1798571700,
-     "top": 27748.55
     }
    ],
    "levels": [
@@ -1059,11 +1052,6 @@
     },
     {
      "kind": "round",
-     "label": "ROUND 27,000",
-     "price": 27000.0
-    },
-    {
-     "kind": "round",
      "label": "ROUND 27,500",
      "price": 27500.0
     },
@@ -1071,6 +1059,11 @@
      "kind": "round",
      "label": "ROUND 28,000",
      "price": 28000.0
+    },
+    {
+     "kind": "round",
+     "label": "ROUND 28,500",
+     "price": 28500.0
     }
    ],
    "note": "tick-driven eval 5s; dashboard publish <=30s",
@@ -1655,22 +1648,22 @@
    ]
   },
   "feed": {
-   "ask": 27730.3,
-   "bid": 27729.2,
+   "ask": 27752.3,
+   "bid": 27751.2,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-29T19:30:16.968893+00:00",
+   "last_poll_at": "2026-12-29T19:43:19.919959+00:00",
    "latest_5m": {
-    "close": 27729.75,
-    "high": 27730.45,
-    "low": 27726.25,
-    "open": 27729.75,
-    "raw_timestamp": 1798572600,
-    "start_brisbane": "2026-12-30T05:30:00+10:00"
+    "close": 27751.75,
+    "high": 27755.05,
+    "low": 27733.25,
+    "open": 27736.25,
+    "raw_timestamp": 1798573200,
+    "start_brisbane": "2026-12-30T05:40:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 1.1,
-   "written_at_brisbane": "2026-12-30T05:30:16.968893+10:00"
+   "written_at_brisbane": "2026-12-30T05:43:19.919959+10:00"
   },
   "leaderboard": [
    {
@@ -2572,7 +2565,7 @@
     "variant": "V2.1-A"
    },
    {
-    "at": "2026-12-29T19:30:00+00:00",
+    "at": "2026-12-29T19:40:00+00:00",
     "detail": "A+ score 1/2 criteria {'second_sweep': False, 'stacked_dol_ge3': False, 'bos_confirmed': True, 'planned_rr_ge_2_5': True, 'origin_zone_present': False}",
     "direction": "SHORT",
     "entry": 27826.9,
@@ -3276,17 +3269,17 @@
    }
   }
  },
- "generated_at": "2026-12-29T19:30:16.968893+00:00",
- "last_poll_at": "2026-12-29T19:30:16.968893+00:00",
+ "generated_at": "2026-12-29T19:43:19.919959+00:00",
+ "last_poll_at": "2026-12-29T19:43:19.919959+00:00",
  "live_price": {
-  "ask": 27730.3,
-  "bid": 27729.2,
+  "ask": 27752.3,
+  "bid": 27751.2,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 1.0999999999985448,
-  "utc_time": "2026-12-29T19:30:00+00:00"
+  "utc_time": "2026-12-29T19:40:00+00:00"
  },
  "near_miss_counts": {
-  "BIAS_COUNTER_WEAK": 647,
+  "BIAS_COUNTER_WEAK": 651,
   "BIAS_DISARM": 293,
   "COOLDOWN": 38,
   "DAILY_NET_STOP": 293,
@@ -3296,14 +3289,14 @@
   "NO_5M_FVG": 574,
   "NO_DOL_ROOM": 46,
   "NO_RETRACE": 313,
-  "NY_NOT_A_PLUS": 384,
+  "NY_NOT_A_PLUS": 391,
   "OPEN_SIGNAL": 247,
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_BIAS_WAIT": 392,
-  "SR_LIMIT_PENDING": 5588,
-  "STALE_TRIGGER": 2905,
+  "SR_LIMIT_PENDING": 5605,
+  "STALE_TRIGGER": 2906,
   "STOP_TOO_WIDE": 5165,
   "SWEEP_FLAGGED": 1744
  },
@@ -4796,6 +4789,13 @@
     "closed_at": "2026-12-29T12:45:00+00:00",
     "outcome_r": -1.05,
     "pnl_dollars": -525.0,
+    "reason": "RESEARCH-TAG, not a variant",
+    "variant": "RESEARCH-TAG"
+   },
+   {
+    "closed_at": "2026-12-29T19:45:00+00:00",
+    "outcome_r": 0.95,
+    "pnl_dollars": 475.0,
     "reason": "RESEARCH-TAG, not a variant",
     "variant": "RESEARCH-TAG"
    }
