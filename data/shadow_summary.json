@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 21312,
+  "near_miss": 21341,
   "open": 0,
   "outcomes": 174,
   "signals": 160
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-29T19:44:55.113867+00:00",
+    "detail": "last poll 2026-12-29T19:45:17.144237+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 21312,
-   "blocked_gate": 13954,
-   "informational": 7358
+   "audit_total": 21341,
+   "blocked_gate": 13966,
+   "informational": 7375
   },
   "bias": {
    "ema_trend": "SHORT",
@@ -80,13 +80,6 @@
   "build_marker": "eye-ten-words-2026-12-28-v12",
   "chart_map": {
    "candles": [
-    {
-     "c": 27893.05,
-     "h": 27915.35,
-     "l": 27884.45,
-     "o": 27911.55,
-     "t": 1798483500
-    },
     {
      "c": 27893.05,
      "h": 27894.35,
@@ -746,15 +739,21 @@
      "t": 1798571700
     },
     {
-     "c": 27763.95,
+     "c": 27763.65,
      "h": 27766.75,
      "l": 27726.25,
      "o": 27729.75,
      "t": 1798572600
+    },
+    {
+     "c": 27765.25,
+     "h": 27766.05,
+     "l": 27763.05,
+     "o": 27764.55,
+     "t": 1798573500
     }
    ],
    "ema12": [
-    27893.05,
     27893.05,
     27897.36,
     27901.06,
@@ -849,10 +848,10 @@
     27832.24,
     27820.23,
     27806.23,
-    27799.72
+    27799.68,
+    27794.38
    ],
    "ema25": [
-    27893.05,
     27893.05,
     27895.2,
     27897.22,
@@ -947,7 +946,8 @@
     27860.44,
     27852.26,
     27842.8,
-    27836.74
+    27836.71,
+    27831.22
    ],
    "fvgs": [
     {
@@ -1648,22 +1648,22 @@
    ]
   },
   "feed": {
-   "ask": 27764.5,
-   "bid": 27763.4,
+   "ask": 27765.8,
+   "bid": 27764.7,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-29T19:44:55.113867+00:00",
+   "last_poll_at": "2026-12-29T19:45:17.144237+00:00",
    "latest_5m": {
-    "close": 27763.95,
-    "high": 27766.75,
-    "low": 27733.25,
-    "open": 27736.25,
-    "raw_timestamp": 1798573200,
-    "start_brisbane": "2026-12-30T05:40:00+10:00"
+    "close": 27765.25,
+    "high": 27766.05,
+    "low": 27763.05,
+    "open": 27764.55,
+    "raw_timestamp": 1798573500,
+    "start_brisbane": "2026-12-30T05:45:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 1.1,
-   "written_at_brisbane": "2026-12-30T05:44:55.113867+10:00"
+   "written_at_brisbane": "2026-12-30T05:45:17.144237+10:00"
   },
   "leaderboard": [
    {
@@ -2565,7 +2565,7 @@
     "variant": "V2.1-A"
    },
    {
-    "at": "2026-12-29T19:40:00+00:00",
+    "at": "2026-12-29T19:45:00+00:00",
     "detail": "A+ score 1/2 criteria {'second_sweep': False, 'stacked_dol_ge3': False, 'bos_confirmed': True, 'planned_rr_ge_2_5': True, 'origin_zone_present': False}",
     "direction": "SHORT",
     "entry": 27826.9,
@@ -3269,17 +3269,17 @@
    }
   }
  },
- "generated_at": "2026-12-29T19:44:55.113867+00:00",
- "last_poll_at": "2026-12-29T19:44:55.113867+00:00",
+ "generated_at": "2026-12-29T19:45:17.144237+00:00",
+ "last_poll_at": "2026-12-29T19:45:17.144237+00:00",
  "live_price": {
-  "ask": 27764.5,
-  "bid": 27763.4,
+  "ask": 27765.8,
+  "bid": 27764.7,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 1.0999999999985448,
-  "utc_time": "2026-12-29T19:40:00+00:00"
+  "utc_time": "2026-12-29T19:45:00+00:00"
  },
  "near_miss_counts": {
-  "BIAS_COUNTER_WEAK": 651,
+  "BIAS_COUNTER_WEAK": 655,
   "BIAS_DISARM": 293,
   "COOLDOWN": 38,
   "DAILY_NET_STOP": 293,
@@ -3289,14 +3289,14 @@
   "NO_5M_FVG": 574,
   "NO_DOL_ROOM": 46,
   "NO_RETRACE": 313,
-  "NY_NOT_A_PLUS": 391,
+  "NY_NOT_A_PLUS": 398,
   "OPEN_SIGNAL": 247,
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_BIAS_WAIT": 392,
-  "SR_LIMIT_PENDING": 5605,
-  "STALE_TRIGGER": 2906,
+  "SR_LIMIT_PENDING": 5622,
+  "STALE_TRIGGER": 2907,
   "STOP_TOO_WIDE": 5165,
   "SWEEP_FLAGGED": 1744
  },
