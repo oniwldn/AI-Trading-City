@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 23505,
+  "near_miss": 23522,
   "open": 0,
   "outcomes": 225,
   "signals": 208
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-30T20:54:33.998887+00:00",
+    "detail": "last poll 2026-12-30T20:55:34.001843+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 23505,
-   "blocked_gate": 14902,
-   "informational": 8603
+   "audit_total": 23522,
+   "blocked_gate": 14903,
+   "informational": 8619
   },
   "bias": {
    "ema_trend": "SHORT",
@@ -746,8 +746,8 @@
      "t": 1798662600
     },
     {
-     "c": 27587.65,
-     "h": 27604.75,
+     "c": 27592.85,
+     "h": 27630.75,
      "l": 27537.15,
      "o": 27560.95,
      "t": 1798663500
@@ -849,7 +849,7 @@
     27522.67,
     27524.22,
     27529.78,
-    27538.68
+    27539.48
    ],
    "ema25": [
     27758.05,
@@ -947,7 +947,7 @@
     27609.96,
     27604.02,
     27600.66,
-    27599.66
+    27600.06
    ],
    "fvgs": [
     {
@@ -970,13 +970,6 @@
      "size": 46.5,
      "t": 1798644600,
      "top": 27800.15
-    },
-    {
-     "bottom": 27611.25,
-     "direction": "bearish",
-     "size": 18.7,
-     "t": 1798651800,
-     "top": 27629.95
     },
     {
      "bottom": 27490.45,
@@ -1840,22 +1833,22 @@
    ]
   },
   "feed": {
-   "ask": 27587.3,
-   "bid": 27586.2,
+   "ask": 27593.4,
+   "bid": 27592.3,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-30T20:54:33.998887+00:00",
+   "last_poll_at": "2026-12-30T20:55:34.001843+00:00",
    "latest_5m": {
-    "close": 27586.75,
-    "high": 27604.75,
-    "low": 27561.85,
-    "open": 27583.75,
-    "raw_timestamp": 1798663800,
-    "start_brisbane": "2026-12-31T06:50:00+10:00"
+    "close": 27592.85,
+    "high": 27630.75,
+    "low": 27591.45,
+    "open": 27598.75,
+    "raw_timestamp": 1798664100,
+    "start_brisbane": "2026-12-31T06:55:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 1.1,
-   "written_at_brisbane": "2026-12-31T06:54:33.998887+10:00"
+   "written_at_brisbane": "2026-12-31T06:55:34.001843+10:00"
   },
   "leaderboard": [
    {
@@ -2729,6 +2722,15 @@
     "variant": "V2.1-A"
    },
    {
+    "at": "2026-12-30T15:55:00-05:00",
+    "detail": "Logging-only IBS daily check 15:55 NY: IBS 0.3854 (entry <0.10, exit >0.5), RTH 27395.95-27914.35, ATR14 687.86 (prior14_completed_oanda_daily_cfd).",
+    "direction": "LONG",
+    "entry": null,
+    "level": "IBS 2026-12-30",
+    "reason": "IBS_DAILY_CHECK",
+    "variant": "RESEARCH-TAG"
+   },
+   {
     "at": "2026-12-30T20:45:00+00:00",
     "detail": "limit pending; awaiting excursion away from level",
     "direction": "LONG",
@@ -2736,15 +2738,6 @@
     "level": "ROUND 27,500",
     "reason": "FVG_LIMIT_PENDING",
     "variant": "V2.1-F"
-   },
-   {
-    "at": "2026-12-30T18:55:00+00:00",
-    "detail": "S/R limit disarmed: bias-direction LONG at ROUND 27,500 27500.00 vs established session bias score -5 (NEW_YORK 265m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': -1}); PD EQ 27873.88",
-    "direction": "LONG",
-    "entry": 27500.0,
-    "level": "ROUND 27,500",
-    "reason": "BIAS_DISARM",
-    "variant": "V2.1-G"
    }
   ],
   "trade_log": [
@@ -3442,14 +3435,14 @@
    }
   }
  },
- "generated_at": "2026-12-30T20:54:33.998887+00:00",
- "last_poll_at": "2026-12-30T20:54:33.998887+00:00",
+ "generated_at": "2026-12-30T20:55:34.001843+00:00",
+ "last_poll_at": "2026-12-30T20:55:34.001843+00:00",
  "live_price": {
-  "ask": 27587.3,
-  "bid": 27586.2,
+  "ask": 27593.4,
+  "bid": 27592.3,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 1.0999999999985448,
-  "utc_time": "2026-12-30T20:50:00+00:00"
+  "spread": 1.1000000000021828,
+  "utc_time": "2026-12-30T20:55:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 703,
@@ -3468,7 +3461,7 @@
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_BIAS_WAIT": 700,
-  "SR_LIMIT_PENDING": 6768,
+  "SR_LIMIT_PENDING": 6784,
   "STALE_TRIGGER": 3290,
   "STOP_TOO_WIDE": 5165,
   "SWEEP_FLAGGED": 1819
