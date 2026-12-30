@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-30T04:44:31.514847+00:00",
+ "generated_at": "2026-12-30T04:58:19.786388+00:00",
  "last_closed_signal": {
   "active_stop": null,
   "bos_confirmed": false,
@@ -51,70 +51,67 @@
   "zone_fresh": null
  },
  "live_price": {
-  "ask": 27805.1,
-  "bid": 27802.3,
+  "ask": 27821.8,
+  "bid": 27819.0,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
-  "utc_time": "2026-12-30T04:40:00+00:00"
+  "utc_time": "2026-12-30T04:55:00+00:00"
  },
- "open_signals": [],
+ "open_signals": [
+  {
+   "active_stop": null,
+   "bos_confirmed": true,
+   "direction": "SHORT",
+   "dol_label": "PDL",
+   "dol_price": 27724.25,
+   "entry": 27825.95,
+   "entry_model": "fvg_limit",
+   "eq_partial_fraction": 0.0,
+   "eq_partial_label": null,
+   "eq_partial_price": null,
+   "hybrid_lock_floor_r": null,
+   "labels": [
+    "SECOND_SWEEP",
+    "HTF_FVG",
+    "HTF_FVG_DEPTH",
+    "SHORT_MIRROR",
+    "BIAS_AGREE",
+    "PD_EQ_AGAINST",
+    "RE_SWEEP",
+    "BOS_CONFIRMED",
+    "ZONE_15M",
+    "FRESH_ZONE",
+    "INSTITUTIONAL_ZONE",
+    "EXTERNAL_TARGET",
+    "VWAP_ABOVE",
+    "V2_A_PLUS",
+    "FVG_LIMIT",
+    "LIMIT_FILL",
+    "ORIGIN_ZONE_15M",
+    "F_REACTIVE",
+    "EQ_PARTIAL_REVERTED"
+   ],
+   "macro_window": "ASIA_LATE",
+   "opened_at": "2026-12-30T04:20:00+00:00",
+   "origin_label": "NYAM LOW",
+   "original_stop": 27840.95,
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "LONG",
+   "planned_rr": 6.78,
+   "premium_discount": "EQUILIBRIUM",
+   "retroactive": false,
+   "session": "ASIA",
+   "signal_id": "SH-5c64810588d99e47",
+   "stacked_dol_count": 3,
+   "stop": 27840.95,
+   "target": 27724.25,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-30T04:25:00+00:00",
+   "variant": "V2.1-F",
+   "zone_fresh": true
+  }
+ ],
  "price_history": [
-  [
-   1798595100,
-   27848.0
-  ],
-  [
-   1798595160,
-   27851.8
-  ],
-  [
-   1798595220,
-   27867.0
-  ],
-  [
-   1798595280,
-   27878.2
-  ],
-  [
-   1798595340,
-   27871.8
-  ],
-  [
-   1798595400,
-   27868.9
-  ],
-  [
-   1798595460,
-   27864.0
-  ],
-  [
-   1798595520,
-   27857.5
-  ],
-  [
-   1798595580,
-   27862.5
-  ],
-  [
-   1798595640,
-   27868.8
-  ],
-  [
-   1798595700,
-   27863.5
-  ],
-  [
-   1798595760,
-   27858.0
-  ],
-  [
-   1798595820,
-   27849.5
-  ],
-  [
-   1798595880,
-   27852.8
-  ],
   [
    1798595940,
    27841.0
@@ -777,7 +774,63 @@
   ],
   [
    1798605840,
-   27801.2
+   27804.9
+  ],
+  [
+   1798605900,
+   27803.2
+  ],
+  [
+   1798605960,
+   27799.2
+  ],
+  [
+   1798606020,
+   27808.0
+  ],
+  [
+   1798606080,
+   27814.4
+  ],
+  [
+   1798606140,
+   27813.4
+  ],
+  [
+   1798606200,
+   27817.8
+  ],
+  [
+   1798606260,
+   27826.5
+  ],
+  [
+   1798606320,
+   27820.4
+  ],
+  [
+   1798606380,
+   27817.7
+  ],
+  [
+   1798606440,
+   27819.0
+  ],
+  [
+   1798606500,
+   27815.0
+  ],
+  [
+   1798606560,
+   27814.9
+  ],
+  [
+   1798606620,
+   27818.3
+  ],
+  [
+   1798606680,
+   27819.0
   ]
  ],
  "schema_version": 1
