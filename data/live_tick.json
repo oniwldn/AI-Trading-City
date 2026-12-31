@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-31T17:59:42.368771+00:00",
+ "generated_at": "2026-12-31T18:00:16.807288+00:00",
  "last_closed_signal": {
   "active_stop": null,
   "bos_confirmed": true,
@@ -56,18 +56,67 @@
   "zone_fresh": null
  },
  "live_price": {
-  "ask": 27116.3,
-  "bid": 27115.2,
+  "ask": 27118.8,
+  "bid": 27117.7,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 1.0999999999985448,
-  "utc_time": "2026-12-31T17:55:00+00:00"
+  "utc_time": "2026-12-31T18:00:00+00:00"
  },
- "open_signals": [],
+ "open_signals": [
+  {
+   "active_stop": null,
+   "bos_confirmed": false,
+   "direction": "SHORT",
+   "dol_label": "ROUND 27,000",
+   "dol_price": 27000.0,
+   "entry": 27093.05,
+   "entry_model": "sr_limit_15m",
+   "eq_partial_fraction": 0.0,
+   "eq_partial_label": null,
+   "eq_partial_price": null,
+   "hybrid_lock_floor_r": null,
+   "labels": [
+    "SECOND_SWEEP",
+    "SHORT_MIRROR",
+    "BIAS_AGREE",
+    "PD_EQ_AGAINST",
+    "RE_SWEEP",
+    "PREMIUM_ENTRY",
+    "INTERNAL_TARGET",
+    "DAY_TYPE_TREND_DOWN",
+    "DAILY_BIAS_SHORT",
+    "VWAP_BELOW",
+    "STRUCTURE_AGREE",
+    "DXY_AGREE",
+    "NY_A_PLUS",
+    "SESSION_BIAS_ALIGNED",
+    "SR_LIMIT",
+    "LIMIT_FILL",
+    "SR_15M",
+    "SR_BIAS_DIRECTION",
+    "EQ_PARTIAL_REVERTED"
+   ],
+   "macro_window": "OTHER",
+   "opened_at": "2026-12-31T17:55:00+00:00",
+   "origin_label": "PQL",
+   "original_stop": 27123.05,
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "LONG",
+   "planned_rr": 3.1,
+   "premium_discount": "PREMIUM",
+   "retroactive": false,
+   "session": "NEW_YORK",
+   "signal_id": "SH-4bd869bbfaea8aea",
+   "stacked_dol_count": 1,
+   "stop": 27123.05,
+   "target": 27000.0,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-31T18:00:00+00:00",
+   "variant": "V2.1-E",
+   "zone_fresh": null
+  }
+ ],
  "price_history": [
-  [
-   1798729200,
-   27441.9
-  ],
   [
    1798729260,
    27421.0
@@ -782,7 +831,11 @@
   ],
   [
    1798739940,
-   27115.2
+   27121.4
+  ],
+  [
+   1798740000,
+   27117.5
   ]
  ],
  "schema_version": 1
