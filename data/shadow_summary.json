@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 26156,
+  "near_miss": 26177,
   "open": 0,
   "outcomes": 239,
   "signals": 221
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-31T20:34:16.875215+00:00",
+    "detail": "last poll 2026-12-31T20:43:21.615454+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 26156,
-   "blocked_gate": 16323,
-   "informational": 9833
+   "audit_total": 26177,
+   "blocked_gate": 16328,
+   "informational": 9849
   },
   "bias": {
    "ema_trend": "SHORT",
@@ -746,9 +746,9 @@
      "t": 1798748100
     },
     {
-     "c": 27260.75,
+     "c": 27247.65,
      "h": 27281.95,
-     "l": 27252.95,
+     "l": 27245.65,
      "o": 27279.15,
      "t": 1798749000
     }
@@ -849,7 +849,7 @@
     27159.84,
     27173.11,
     27189.96,
-    27200.85
+    27198.83
    ],
    "ema25": [
     27484.25,
@@ -947,7 +947,7 @@
     27212.19,
     27214.8,
     27220.02,
-    27223.15
+    27222.14
    ],
    "fvgs": [
     {
@@ -1045,6 +1045,11 @@
     },
     {
      "kind": "round",
+     "label": "ROUND 26,500",
+     "price": 26500.0
+    },
+    {
+     "kind": "round",
      "label": "ROUND 27,000",
      "price": 27000.0
     },
@@ -1052,11 +1057,6 @@
      "kind": "round",
      "label": "ROUND 27,500",
      "price": 27500.0
-    },
-    {
-     "kind": "round",
-     "label": "ROUND 28,000",
-     "price": 28000.0
     }
    ],
    "note": "tick-driven eval 5s; dashboard publish <=30s",
@@ -1885,22 +1885,22 @@
    ]
   },
   "feed": {
-   "ask": 27261.3,
-   "bid": 27260.2,
+   "ask": 27248.2,
+   "bid": 27247.1,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-31T20:34:16.875215+00:00",
+   "last_poll_at": "2026-12-31T20:43:21.615454+00:00",
    "latest_5m": {
-    "close": 27260.75,
-    "high": 27281.95,
-    "low": 27252.95,
-    "open": 27279.15,
-    "raw_timestamp": 1798749000,
-    "start_brisbane": "2027-01-01T06:30:00+10:00"
+    "close": 27247.65,
+    "high": 27275.15,
+    "low": 27245.65,
+    "open": 27264.55,
+    "raw_timestamp": 1798749600,
+    "start_brisbane": "2027-01-01T06:40:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 1.1,
-   "written_at_brisbane": "2027-01-01T06:34:16.875215+10:00"
+   "written_at_brisbane": "2027-01-01T06:43:21.615454+10:00"
   },
   "leaderboard": [
    {
@@ -2774,7 +2774,7 @@
     "variant": "V2.1-A"
    },
    {
-    "at": "2026-12-31T20:30:00+00:00",
+    "at": "2026-12-31T20:40:00+00:00",
     "detail": "Holiday London session 2026-12-31 paused (Andy 20 Dec 2026 pre-freeze decision); logged separately, outside sample",
     "direction": "LONG",
     "entry": 27464.2,
@@ -2783,7 +2783,7 @@
     "variant": "V2.1-F"
    },
    {
-    "at": "2026-12-31T20:30:00+00:00",
+    "at": "2026-12-31T20:40:00+00:00",
     "detail": "A+ score 1/2 criteria {'second_sweep': True, 'stacked_dol_ge3': False, 'bos_confirmed': False, 'planned_rr_ge_2_5': False, 'origin_zone_present': False}",
     "direction": "SHORT",
     "entry": 27093.05,
@@ -3487,33 +3487,33 @@
    }
   }
  },
- "generated_at": "2026-12-31T20:34:16.875215+00:00",
- "last_poll_at": "2026-12-31T20:34:16.875215+00:00",
+ "generated_at": "2026-12-31T20:43:21.615454+00:00",
+ "last_poll_at": "2026-12-31T20:43:21.615454+00:00",
  "live_price": {
-  "ask": 27261.3,
-  "bid": 27260.2,
+  "ask": 27248.2,
+  "bid": 27247.1,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 1.0999999999985448,
-  "utc_time": "2026-12-31T20:30:00+00:00"
+  "spread": 1.1000000000021828,
+  "utc_time": "2026-12-31T20:40:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 703,
   "BIAS_DISARM": 383,
   "DAILY_NET_STOP": 293,
   "FVG_PRIORITY_PENDING": 68,
-  "HOLIDAY_PAUSED": 685,
+  "HOLIDAY_PAUSED": 686,
   "MAX_LOSSES_DAY": 242,
   "MAX_TRADES_DAY": 89,
   "NO_1H_FVG_ZONE": 162,
   "NO_5M_FVG": 574,
   "NO_RETRACE": 313,
-  "NY_NOT_A_PLUS": 547,
+  "NY_NOT_A_PLUS": 551,
   "OPEN_SIGNAL": 288,
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_BIAS_WAIT": 1274,
-  "SR_LIMIT_PENDING": 7950,
+  "SR_LIMIT_PENDING": 7966,
   "STALE_TRIGGER": 3303,
   "STOP_TOO_WIDE": 5165,
   "SWEEP_FLAGGED": 1867
