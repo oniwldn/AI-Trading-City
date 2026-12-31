@@ -1,5 +1,5 @@
 {
- "generated_at": "2026-12-31T15:31:19.202667+00:00",
+ "generated_at": "2026-12-31T15:43:21.811128+00:00",
  "last_closed_signal": {
   "active_stop": null,
   "bos_confirmed": false,
@@ -54,62 +54,275 @@
   "zone_fresh": null
  },
  "live_price": {
-  "ask": 27321.7,
-  "bid": 27320.6,
+  "ask": 27259.0,
+  "bid": 27257.9,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
-  "spread": 1.1000000000021828,
-  "utc_time": "2026-12-31T15:30:00+00:00"
+  "spread": 1.0999999999985448,
+  "utc_time": "2026-12-31T15:40:00+00:00"
  },
- "open_signals": [],
+ "open_signals": [
+  {
+   "active_stop": null,
+   "bos_confirmed": true,
+   "direction": "SHORT",
+   "dol_label": "PQL",
+   "dol_price": 27093.05,
+   "entry": 27316.35,
+   "entry_model": "sr_limit_15m",
+   "eq_partial_fraction": 0.0,
+   "eq_partial_label": null,
+   "eq_partial_price": null,
+   "hybrid_lock_floor_r": null,
+   "labels": [
+    "SHORT_MIRROR",
+    "BIAS_AGREE",
+    "PD_EQ_AGAINST",
+    "PREMIUM_ENTRY",
+    "BOS_CONFIRMED",
+    "INTERNAL_TARGET",
+    "DAY_TYPE_TREND_DOWN",
+    "DAILY_BIAS_SHORT",
+    "VWAP_BELOW",
+    "STRUCTURE_AGREE",
+    "DXY_AGREE",
+    "NY_A_PLUS",
+    "SESSION_BIAS_ALIGNED",
+    "SR_LIMIT",
+    "LIMIT_FILL",
+    "SR_15M",
+    "SR_BIAS_DIRECTION",
+    "EQ_PARTIAL_REVERTED",
+    "SR_FAST_APPROACH"
+   ],
+   "macro_window": "OTHER",
+   "opened_at": "2026-12-31T15:25:00+00:00",
+   "origin_label": "PWL",
+   "original_stop": 27358.35,
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "LONG",
+   "planned_rr": 5.32,
+   "premium_discount": "PREMIUM",
+   "retroactive": false,
+   "session": "NEW_YORK",
+   "signal_id": "SH-c34a1081a2f55c20",
+   "stacked_dol_count": 2,
+   "stop": 27358.35,
+   "target": 27093.05,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-31T15:30:00+00:00",
+   "variant": "V2.1-A",
+   "zone_fresh": null
+  },
+  {
+   "active_stop": null,
+   "bos_confirmed": true,
+   "direction": "SHORT",
+   "dol_label": "PQL",
+   "dol_price": 27093.05,
+   "entry": 27316.35,
+   "entry_model": "sr_limit_15m",
+   "eq_partial_fraction": 0.0,
+   "eq_partial_label": null,
+   "eq_partial_price": null,
+   "hybrid_lock_floor_r": null,
+   "labels": [
+    "SHORT_MIRROR",
+    "BIAS_AGREE",
+    "PD_EQ_AGAINST",
+    "PREMIUM_ENTRY",
+    "BOS_CONFIRMED",
+    "INTERNAL_TARGET",
+    "DAY_TYPE_TREND_DOWN",
+    "DAILY_BIAS_SHORT",
+    "VWAP_BELOW",
+    "STRUCTURE_AGREE",
+    "DXY_AGREE",
+    "NY_A_PLUS",
+    "SESSION_BIAS_ALIGNED",
+    "SR_LIMIT",
+    "LIMIT_FILL",
+    "SR_15M",
+    "SR_BIAS_DIRECTION",
+    "EQ_PARTIAL_REVERTED",
+    "SR_FAST_APPROACH"
+   ],
+   "macro_window": "OTHER",
+   "opened_at": "2026-12-31T15:25:00+00:00",
+   "origin_label": "PWL",
+   "original_stop": 27358.35,
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "LONG",
+   "planned_rr": 5.32,
+   "premium_discount": "PREMIUM",
+   "retroactive": false,
+   "session": "NEW_YORK",
+   "signal_id": "SH-70c305a787cd6dfb",
+   "stacked_dol_count": 2,
+   "stop": 27358.35,
+   "target": 27093.05,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-31T15:30:00+00:00",
+   "variant": "V2.1-B",
+   "zone_fresh": null
+  },
+  {
+   "active_stop": null,
+   "bos_confirmed": true,
+   "direction": "SHORT",
+   "dol_label": "PQL",
+   "dol_price": 27093.05,
+   "entry": 27316.35,
+   "entry_model": "sr_limit_15m",
+   "eq_partial_fraction": 0.0,
+   "eq_partial_label": null,
+   "eq_partial_price": null,
+   "hybrid_lock_floor_r": null,
+   "labels": [
+    "SHORT_MIRROR",
+    "BIAS_AGREE",
+    "PD_EQ_AGAINST",
+    "PREMIUM_ENTRY",
+    "BOS_CONFIRMED",
+    "INTERNAL_TARGET",
+    "DAY_TYPE_TREND_DOWN",
+    "DAILY_BIAS_SHORT",
+    "VWAP_BELOW",
+    "STRUCTURE_AGREE",
+    "DXY_AGREE",
+    "NY_A_PLUS",
+    "SESSION_BIAS_ALIGNED",
+    "SR_LIMIT",
+    "LIMIT_FILL",
+    "SR_15M",
+    "SR_BIAS_DIRECTION",
+    "EQ_PARTIAL_REVERTED",
+    "SR_FAST_APPROACH"
+   ],
+   "macro_window": "OTHER",
+   "opened_at": "2026-12-31T15:25:00+00:00",
+   "origin_label": "PWL",
+   "original_stop": 27358.35,
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "LONG",
+   "planned_rr": 5.32,
+   "premium_discount": "PREMIUM",
+   "retroactive": false,
+   "session": "NEW_YORK",
+   "signal_id": "SH-a28bebddb1a2888d",
+   "stacked_dol_count": 2,
+   "stop": 27358.35,
+   "target": 27093.05,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-31T15:30:00+00:00",
+   "variant": "V2.1-B2",
+   "zone_fresh": null
+  },
+  {
+   "active_stop": null,
+   "bos_confirmed": true,
+   "direction": "SHORT",
+   "dol_label": "PQL",
+   "dol_price": 27093.05,
+   "entry": 27316.35,
+   "entry_model": "sr_limit_15m",
+   "eq_partial_fraction": 0.0,
+   "eq_partial_label": null,
+   "eq_partial_price": null,
+   "hybrid_lock_floor_r": null,
+   "labels": [
+    "SHORT_MIRROR",
+    "BIAS_AGREE",
+    "PD_EQ_AGAINST",
+    "PREMIUM_ENTRY",
+    "BOS_CONFIRMED",
+    "INTERNAL_TARGET",
+    "DAY_TYPE_TREND_DOWN",
+    "DAILY_BIAS_SHORT",
+    "VWAP_BELOW",
+    "STRUCTURE_AGREE",
+    "DXY_AGREE",
+    "NY_A_PLUS",
+    "SESSION_BIAS_ALIGNED",
+    "SR_LIMIT",
+    "LIMIT_FILL",
+    "SR_15M",
+    "SR_BIAS_DIRECTION",
+    "EQ_PARTIAL_REVERTED",
+    "SR_FAST_APPROACH"
+   ],
+   "macro_window": "OTHER",
+   "opened_at": "2026-12-31T15:25:00+00:00",
+   "origin_label": "PWL",
+   "original_stop": 27358.35,
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "LONG",
+   "planned_rr": 5.32,
+   "premium_discount": "PREMIUM",
+   "retroactive": false,
+   "session": "NEW_YORK",
+   "signal_id": "SH-a8dd0084655321af",
+   "stacked_dol_count": 2,
+   "stop": 27358.35,
+   "target": 27093.05,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-31T15:30:00+00:00",
+   "variant": "V2.1-D",
+   "zone_fresh": null
+  },
+  {
+   "active_stop": null,
+   "bos_confirmed": true,
+   "direction": "SHORT",
+   "dol_label": "PQL",
+   "dol_price": 27093.05,
+   "entry": 27316.35,
+   "entry_model": "sr_limit_15m",
+   "eq_partial_fraction": 0.0,
+   "eq_partial_label": null,
+   "eq_partial_price": null,
+   "hybrid_lock_floor_r": null,
+   "labels": [
+    "SHORT_MIRROR",
+    "BIAS_AGREE",
+    "PD_EQ_AGAINST",
+    "PREMIUM_ENTRY",
+    "BOS_CONFIRMED",
+    "INTERNAL_TARGET",
+    "DAY_TYPE_TREND_DOWN",
+    "DAILY_BIAS_SHORT",
+    "VWAP_BELOW",
+    "STRUCTURE_AGREE",
+    "DXY_AGREE",
+    "NY_A_PLUS",
+    "SESSION_BIAS_ALIGNED",
+    "SR_LIMIT",
+    "LIMIT_FILL",
+    "SR_15M",
+    "SR_BIAS_DIRECTION",
+    "EQ_PARTIAL_REVERTED",
+    "SR_FAST_APPROACH"
+   ],
+   "macro_window": "OTHER",
+   "opened_at": "2026-12-31T15:25:00+00:00",
+   "origin_label": "PWL",
+   "original_stop": 27346.35,
+   "pd_eq_aligned": false,
+   "pd_eq_bias": "LONG",
+   "planned_rr": 7.44,
+   "premium_discount": "PREMIUM",
+   "retroactive": false,
+   "session": "NEW_YORK",
+   "signal_id": "SH-7d02efdbb93acd44",
+   "stacked_dol_count": 2,
+   "stop": 27346.35,
+   "target": 27093.05,
+   "target_classification": "EXTERNAL",
+   "trigger_time": "2026-12-31T15:30:00+00:00",
+   "variant": "V2.1-E",
+   "zone_fresh": null
+  }
+ ],
  "price_history": [
-  [
-   1798720320,
-   27427.4
-  ],
-  [
-   1798720380,
-   27427.3
-  ],
-  [
-   1798720440,
-   27428.6
-  ],
-  [
-   1798720500,
-   27423.7
-  ],
-  [
-   1798720560,
-   27435.8
-  ],
-  [
-   1798720620,
-   27434.4
-  ],
-  [
-   1798720680,
-   27430.1
-  ],
-  [
-   1798720740,
-   27429.8
-  ],
-  [
-   1798720800,
-   27407.9
-  ],
-  [
-   1798720860,
-   27416.6
-  ],
-  [
-   1798720920,
-   27418.3
-  ],
-  [
-   1798720980,
-   27413.3
-  ],
   [
    1798721040,
    27412.7
@@ -780,7 +993,55 @@
   ],
   [
    1798731060,
-   27320.6
+   27303.2
+  ],
+  [
+   1798731120,
+   27289.4
+  ],
+  [
+   1798731180,
+   27288.4
+  ],
+  [
+   1798731240,
+   27273.1
+  ],
+  [
+   1798731300,
+   27260.0
+  ],
+  [
+   1798731360,
+   27257.5
+  ],
+  [
+   1798731420,
+   27251.1
+  ],
+  [
+   1798731480,
+   27249.1
+  ],
+  [
+   1798731540,
+   27237.4
+  ],
+  [
+   1798731600,
+   27221.1
+  ],
+  [
+   1798731660,
+   27250.4
+  ],
+  [
+   1798731720,
+   27248.6
+  ],
+  [
+   1798731780,
+   27257.9
   ]
  ],
  "schema_version": 1
