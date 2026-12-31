@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 25927,
+  "near_miss": 25946,
   "open": 0,
   "outcomes": 239,
   "signals": 221
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-31T18:31:16.792040+00:00",
+    "detail": "last poll 2026-12-31T18:40:38.511719+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 25927,
-   "blocked_gate": 16241,
-   "informational": 9686
+   "audit_total": 25946,
+   "blocked_gate": 16254,
+   "informational": 9692
   },
   "bias": {
    "ema_trend": "SHORT",
@@ -746,8 +746,8 @@
      "t": 1798740900
     },
     {
-     "c": 27113.95,
-     "h": 27129.45,
+     "c": 27159.95,
+     "h": 27174.75,
      "l": 27091.55,
      "o": 27100.15,
      "t": 1798741800
@@ -849,7 +849,7 @@
     27183.61,
     27167.21,
     27157.07,
-    27150.43
+    27157.51
    ],
    "ema25": [
     27552.65,
@@ -947,7 +947,7 @@
     27272.95,
     27257.88,
     27245.83,
-    27235.68
+    27239.22
    ],
    "fvgs": [
     {
@@ -1001,10 +1001,10 @@
      "price": 27034.25
     },
     {
-     "formed_t": 1798738200,
+     "formed_t": 1798741800,
      "kind": "session",
      "label": "NYPM HIGH",
-     "price": 27137.55
+     "price": 27174.75
     },
     {
      "formed_t": 1798738200,
@@ -1878,22 +1878,22 @@
    ]
   },
   "feed": {
-   "ask": 27115.0,
-   "bid": 27113.9,
+   "ask": 27160.5,
+   "bid": 27159.4,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-31T18:31:16.792040+00:00",
+   "last_poll_at": "2026-12-31T18:40:38.511719+00:00",
    "latest_5m": {
-    "close": 27114.45,
-    "high": 27129.45,
-    "low": 27091.55,
-    "open": 27100.15,
-    "raw_timestamp": 1798741800,
-    "start_brisbane": "2027-01-01T04:30:00+10:00"
+    "close": 27159.95,
+    "high": 27164.65,
+    "low": 27153.75,
+    "open": 27155.25,
+    "raw_timestamp": 1798742400,
+    "start_brisbane": "2027-01-01T04:40:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 1.1,
-   "written_at_brisbane": "2027-01-01T04:31:16.792040+10:00"
+   "written_at_brisbane": "2027-01-01T04:40:38.511719+10:00"
   },
   "leaderboard": [
    {
@@ -2393,7 +2393,16 @@
     "variant": "V2.1-A"
    },
    {
-    "at": "2026-12-31T18:30:00+00:00",
+    "at": "2026-12-31T18:35:00+00:00",
+    "detail": "S/R limit disarmed: bias-direction LONG at PQL 27093.05 vs established session bias score -5 (NEW_YORK 245m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': -1}); PD EQ 27678.28",
+    "direction": "LONG",
+    "entry": 27093.05,
+    "level": "PQL",
+    "reason": "BIAS_DISARM",
+    "variant": "V2.1-G"
+   },
+   {
+    "at": "2026-12-31T18:40:00+00:00",
     "detail": "Holiday London session 2026-12-31 paused (Andy 20 Dec 2026 pre-freeze decision); logged separately, outside sample",
     "direction": "SHORT",
     "entry": 27500.0,
@@ -2402,7 +2411,7 @@
     "variant": "V2.1-F"
    },
    {
-    "at": "2026-12-31T18:30:00+00:00",
+    "at": "2026-12-31T18:40:00+00:00",
     "detail": "Holiday London session 2026-12-31 paused (Andy 20 Dec 2026 pre-freeze decision); logged separately, outside sample",
     "direction": "LONG",
     "entry": 27464.2,
@@ -2411,7 +2420,25 @@
     "variant": "V2.1-F"
    },
    {
-    "at": "2026-12-31T18:30:00+00:00",
+    "at": "2026-12-31T18:35:00+00:00",
+    "detail": "S/R limit disarmed: bias-direction LONG at PQL 27093.05 vs established session bias score -5 (NEW_YORK 245m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': -1}); PD EQ 27678.28",
+    "direction": "LONG",
+    "entry": 27093.05,
+    "level": "PQL",
+    "reason": "BIAS_DISARM",
+    "variant": "V2.1-F"
+   },
+   {
+    "at": "2026-12-31T18:35:00+00:00",
+    "detail": "S/R limit disarmed: bias-direction LONG at PQL 27093.05 vs established session bias score -5 (NEW_YORK 245m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': -1}); PD EQ 27678.28",
+    "direction": "LONG",
+    "entry": 27093.05,
+    "level": "PQL",
+    "reason": "BIAS_DISARM",
+    "variant": "V2.1-E"
+   },
+   {
+    "at": "2026-12-31T18:40:00+00:00",
     "detail": "A+ score 1/2 criteria {'second_sweep': True, 'stacked_dol_ge3': False, 'bos_confirmed': False, 'planned_rr_ge_2_5': False, 'origin_zone_present': False}",
     "direction": "SHORT",
     "entry": 27093.05,
@@ -2420,7 +2447,16 @@
     "variant": "V2.1-D"
    },
    {
-    "at": "2026-12-31T18:30:00+00:00",
+    "at": "2026-12-31T18:35:00+00:00",
+    "detail": "S/R limit disarmed: bias-direction LONG at PQL 27093.05 vs established session bias score -5 (NEW_YORK 245m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': -1}); PD EQ 27678.28",
+    "direction": "LONG",
+    "entry": 27093.05,
+    "level": "PQL",
+    "reason": "BIAS_DISARM",
+    "variant": "V2.1-D"
+   },
+   {
+    "at": "2026-12-31T18:40:00+00:00",
     "detail": "A+ score 1/2 criteria {'second_sweep': True, 'stacked_dol_ge3': False, 'bos_confirmed': False, 'planned_rr_ge_2_5': False, 'origin_zone_present': False}",
     "direction": "SHORT",
     "entry": 27093.05,
@@ -2429,7 +2465,16 @@
     "variant": "V2.1-B2"
    },
    {
-    "at": "2026-12-31T18:30:00+00:00",
+    "at": "2026-12-31T18:35:00+00:00",
+    "detail": "S/R limit disarmed: bias-direction LONG at PQL 27093.05 vs established session bias score -5 (NEW_YORK 245m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': -1}); PD EQ 27678.28",
+    "direction": "LONG",
+    "entry": 27093.05,
+    "level": "PQL",
+    "reason": "BIAS_DISARM",
+    "variant": "V2.1-B2"
+   },
+   {
+    "at": "2026-12-31T18:40:00+00:00",
     "detail": "A+ score 1/2 criteria {'second_sweep': True, 'stacked_dol_ge3': False, 'bos_confirmed': False, 'planned_rr_ge_2_5': False, 'origin_zone_present': False}",
     "direction": "SHORT",
     "entry": 27093.05,
@@ -2438,7 +2483,16 @@
     "variant": "V2.1-B"
    },
    {
-    "at": "2026-12-31T18:30:00+00:00",
+    "at": "2026-12-31T18:35:00+00:00",
+    "detail": "S/R limit disarmed: bias-direction LONG at PQL 27093.05 vs established session bias score -5 (NEW_YORK 245m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': -1}); PD EQ 27678.28",
+    "direction": "LONG",
+    "entry": 27093.05,
+    "level": "PQL",
+    "reason": "BIAS_DISARM",
+    "variant": "V2.1-B"
+   },
+   {
+    "at": "2026-12-31T18:40:00+00:00",
     "detail": "A+ score 1/2 criteria {'second_sweep': True, 'stacked_dol_ge3': False, 'bos_confirmed': False, 'planned_rr_ge_2_5': False, 'origin_zone_present': False}",
     "direction": "SHORT",
     "entry": 27093.05,
@@ -2447,62 +2501,8 @@
     "variant": "V2.1-A"
    },
    {
-    "at": "2026-12-31T17:40:00+00:00",
-    "detail": "S/R limit disarmed: bias-direction LONG at PQL 27093.05 vs established session bias score -4 (NEW_YORK 190m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27678.28",
-    "direction": "LONG",
-    "entry": 27093.05,
-    "level": "PQL",
-    "reason": "BIAS_DISARM",
-    "variant": "V2.1-G"
-   },
-   {
-    "at": "2026-12-31T17:40:00+00:00",
-    "detail": "S/R limit disarmed: bias-direction LONG at PQL 27093.05 vs established session bias score -4 (NEW_YORK 190m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27678.28",
-    "direction": "LONG",
-    "entry": 27093.05,
-    "level": "PQL",
-    "reason": "BIAS_DISARM",
-    "variant": "V2.1-F"
-   },
-   {
-    "at": "2026-12-31T17:40:00+00:00",
-    "detail": "S/R limit disarmed: bias-direction LONG at PQL 27093.05 vs established session bias score -4 (NEW_YORK 190m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27678.28",
-    "direction": "LONG",
-    "entry": 27093.05,
-    "level": "PQL",
-    "reason": "BIAS_DISARM",
-    "variant": "V2.1-E"
-   },
-   {
-    "at": "2026-12-31T17:40:00+00:00",
-    "detail": "S/R limit disarmed: bias-direction LONG at PQL 27093.05 vs established session bias score -4 (NEW_YORK 190m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27678.28",
-    "direction": "LONG",
-    "entry": 27093.05,
-    "level": "PQL",
-    "reason": "BIAS_DISARM",
-    "variant": "V2.1-D"
-   },
-   {
-    "at": "2026-12-31T17:40:00+00:00",
-    "detail": "S/R limit disarmed: bias-direction LONG at PQL 27093.05 vs established session bias score -4 (NEW_YORK 190m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27678.28",
-    "direction": "LONG",
-    "entry": 27093.05,
-    "level": "PQL",
-    "reason": "BIAS_DISARM",
-    "variant": "V2.1-B2"
-   },
-   {
-    "at": "2026-12-31T17:40:00+00:00",
-    "detail": "S/R limit disarmed: bias-direction LONG at PQL 27093.05 vs established session bias score -4 (NEW_YORK 190m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27678.28",
-    "direction": "LONG",
-    "entry": 27093.05,
-    "level": "PQL",
-    "reason": "BIAS_DISARM",
-    "variant": "V2.1-B"
-   },
-   {
-    "at": "2026-12-31T17:40:00+00:00",
-    "detail": "S/R limit disarmed: bias-direction LONG at PQL 27093.05 vs established session bias score -4 (NEW_YORK 190m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': 0}); PD EQ 27678.28",
+    "at": "2026-12-31T18:35:00+00:00",
+    "detail": "S/R limit disarmed: bias-direction LONG at PQL 27093.05 vs established session bias score -5 (NEW_YORK 245m, votes {'drive': -1, 'vwap': -1, 'disp': -1, 'range': -1, 'struct': -1}); PD EQ 27678.28",
     "direction": "LONG",
     "entry": 27093.05,
     "level": "PQL",
@@ -3205,36 +3205,36 @@
    }
   }
  },
- "generated_at": "2026-12-31T18:31:16.792040+00:00",
- "last_poll_at": "2026-12-31T18:31:16.792040+00:00",
+ "generated_at": "2026-12-31T18:40:38.511719+00:00",
+ "last_poll_at": "2026-12-31T18:40:38.511719+00:00",
  "live_price": {
-  "ask": 27115.0,
-  "bid": 27113.9,
+  "ask": 27160.5,
+  "bid": 27159.4,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 1.0999999999985448,
-  "utc_time": "2026-12-31T18:30:00+00:00"
+  "utc_time": "2026-12-31T18:40:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 703,
-  "BIAS_DISARM": 376,
+  "BIAS_DISARM": 383,
   "DAILY_NET_STOP": 293,
   "FVG_PRIORITY_PENDING": 68,
-  "HOLIDAY_PAUSED": 666,
+  "HOLIDAY_PAUSED": 668,
   "MAX_LOSSES_DAY": 242,
   "MAX_TRADES_DAY": 89,
   "NO_1H_FVG_ZONE": 162,
   "NO_5M_FVG": 574,
   "NO_RETRACE": 313,
-  "NY_NOT_A_PLUS": 491,
+  "NY_NOT_A_PLUS": 495,
   "OPEN_SIGNAL": 288,
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_BIAS_WAIT": 1274,
-  "SR_LIMIT_PENDING": 7804,
+  "SR_LIMIT_PENDING": 7809,
   "STALE_TRIGGER": 3303,
   "STOP_TOO_WIDE": 5165,
-  "SWEEP_FLAGGED": 1866
+  "SWEEP_FLAGGED": 1867
  },
  "open_signals": [],
  "poll_status": "OK",
@@ -4319,6 +4319,13 @@
    "direction": "LONG",
    "origin_label": "PQL",
    "origin_price": 27093.05,
+   "sweep_time": "2026-12-31T18:30:00+00:00",
+   "trigger_time": "2026-12-31T18:30:00+00:00"
+  },
+  {
+   "direction": "LONG",
+   "origin_label": "PQL",
+   "origin_price": 27093.05,
    "sweep_time": "2026-12-31T18:20:00+00:00",
    "trigger_time": "2026-12-31T18:20:00+00:00"
   },
@@ -4391,13 +4398,6 @@
    "origin_price": 27464.2,
    "sweep_time": "2026-12-31T14:05:00+00:00",
    "trigger_time": "2026-12-31T14:05:00+00:00"
-  },
-  {
-   "direction": "LONG",
-   "origin_label": "ASIA LOW",
-   "origin_price": 27464.2,
-   "sweep_time": "2026-12-31T14:00:00+00:00",
-   "trigger_time": "2026-12-31T14:00:00+00:00"
   }
  ],
  "schema_version": 1,
