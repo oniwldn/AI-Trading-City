@@ -389,7 +389,7 @@ def _prune_legacy_demo_rows():
             pass
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=20, show_spinner=False)
 def _fetch_shadow_summary():
     """Shadow summary published by the VM evaluator to the repo."""
     local = PROJECT_ROOT / "data" / "shadow_summary.json"
@@ -1505,7 +1505,7 @@ def _money(v):
 # Shown: phone lite first screen, PC first tab, and inside the
 # tower when the Eye is clicked. Inline styles so it renders
 # identically in Streamlit markdown and the 3D scene overlay.
-EYE_BUILD = "eye-ten-words-2026-12-28-v12"
+EYE_BUILD = "eye-autorefresh-2026-12-31-v13"
 
 # Eye of Sauron mark (Andy 24 Dec 2026): original inline SVG drawn
 # here — flaming almond eye, vertical slit pupil, lava gradient.
@@ -2439,16 +2439,19 @@ def eye_panel_html(summary, price=None):
         + f'{log_rows}</div>'
         + '</div>')
 
-def render_command_centre(summary):
-    """Eye command centre only (Andy 24 Dec v9): new panel
-    replaces old sections below it -- duplicate agents, tower
-    table, equity graph, pending/recent lists removed. Eye
-    title graphic kept inside the panel."""
-    summary = summary or {}
+@st.fragment(run_every="30s")
+def render_command_centre(summary=None):
+    """Eye command centre, auto-refreshing in place every 30s
+    (Andy 31 Dec: PC dashboard sat stale all afternoon).
+    Fragment rerun preserves tab/scroll; summary refetched
+    each cycle (20s cache), chart/numbers tick without
+    manual refresh. Display only."""
+    summary = _fetch_shadow_summary() or {}
     st.markdown(eye_panel_html(summary), unsafe_allow_html=True)
-    st.caption("Build " + EYE_BUILD + " · simulated live "
+    st.caption("Build " + EYE_BUILD + " · auto-refresh 30s · simulated live "
                "A$50k per tower · A$500/R · shadow only · Mordor off")
 
+@st.fragment(run_every="30s")
 def render_lite():
     """Phone-lite dashboard: numbers only, no 3D scene or live evaluation.
 
@@ -2530,7 +2533,7 @@ _tab_cmd, _tab_nasdaq, _tab_gold, _tab_journal = st.tabs(
     ["👁 EYE · COMMAND CENTRE", "NASDAQ TOWER · US100",
      "GOLD TOWER · XAU/USD", "📖 JOURNAL"])
 with _tab_cmd:
-    render_command_centre(_fetch_shadow_summary() or {})
+    render_command_centre()
 with _tab_nasdaq:
     render_nasdaq(NASDAQ_TOWER)
 with _tab_gold:
