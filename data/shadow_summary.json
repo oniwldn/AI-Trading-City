@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 26114,
+  "near_miss": 26135,
   "open": 0,
   "outcomes": 239,
   "signals": 221
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-31T20:15:16.753262+00:00",
+    "detail": "last poll 2026-12-31T20:28:21.765300+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 26114,
-   "blocked_gate": 16313,
-   "informational": 9801
+   "audit_total": 26135,
+   "blocked_gate": 16318,
+   "informational": 9817
   },
   "bias": {
    "ema_trend": "SHORT",
@@ -746,8 +746,8 @@
      "t": 1798747200
     },
     {
-     "c": 27257.25,
-     "h": 27258.05,
+     "c": 27271.75,
+     "h": 27294.95,
      "l": 27246.25,
      "o": 27246.75,
      "t": 1798748100
@@ -849,7 +849,7 @@
     27151.28,
     27159.84,
     27173.11,
-    27186.05
+    27188.28
    ],
    "ema25": [
     27460.85,
@@ -947,7 +947,7 @@
     27212.62,
     27212.18,
     27214.79,
-    27218.05
+    27219.17
    ],
    "fvgs": [
     {
@@ -1011,7 +1011,7 @@
      "formed_t": 1798748100,
      "kind": "session",
      "label": "NYPM HIGH",
-     "price": 27258.05
+     "price": 27294.95
     },
     {
      "formed_t": 1798738200,
@@ -1885,22 +1885,22 @@
    ]
   },
   "feed": {
-   "ask": 27257.6,
-   "bid": 27256.5,
+   "ask": 27272.3,
+   "bid": 27271.2,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-31T20:15:16.753262+00:00",
+   "last_poll_at": "2026-12-31T20:28:21.765300+00:00",
    "latest_5m": {
-    "close": 27257.05,
-    "high": 27258.05,
-    "low": 27246.25,
-    "open": 27246.75,
-    "raw_timestamp": 1798748100,
-    "start_brisbane": "2027-01-01T06:15:00+10:00"
+    "close": 27271.75,
+    "high": 27278.25,
+    "low": 27261.55,
+    "open": 27263.95,
+    "raw_timestamp": 1798748700,
+    "start_brisbane": "2027-01-01T06:25:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 1.1,
-   "written_at_brisbane": "2027-01-01T06:15:16.753262+10:00"
+   "written_at_brisbane": "2027-01-01T06:28:21.765300+10:00"
   },
   "leaderboard": [
    {
@@ -2774,7 +2774,7 @@
     "variant": "V2.1-A"
    },
    {
-    "at": "2026-12-31T20:15:00+00:00",
+    "at": "2026-12-31T20:25:00+00:00",
     "detail": "Holiday London session 2026-12-31 paused (Andy 20 Dec 2026 pre-freeze decision); logged separately, outside sample",
     "direction": "LONG",
     "entry": 27464.2,
@@ -2783,7 +2783,7 @@
     "variant": "V2.1-F"
    },
    {
-    "at": "2026-12-31T20:15:00+00:00",
+    "at": "2026-12-31T20:25:00+00:00",
     "detail": "A+ score 1/2 criteria {'second_sweep': True, 'stacked_dol_ge3': False, 'bos_confirmed': False, 'planned_rr_ge_2_5': False, 'origin_zone_present': False}",
     "direction": "SHORT",
     "entry": 27093.05,
@@ -3487,33 +3487,33 @@
    }
   }
  },
- "generated_at": "2026-12-31T20:15:16.753262+00:00",
- "last_poll_at": "2026-12-31T20:15:16.753262+00:00",
+ "generated_at": "2026-12-31T20:28:21.765300+00:00",
+ "last_poll_at": "2026-12-31T20:28:21.765300+00:00",
  "live_price": {
-  "ask": 27257.6,
-  "bid": 27256.5,
+  "ask": 27272.3,
+  "bid": 27271.2,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 1.0999999999985448,
-  "utc_time": "2026-12-31T20:15:00+00:00"
+  "utc_time": "2026-12-31T20:25:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 703,
   "BIAS_DISARM": 383,
   "DAILY_NET_STOP": 293,
   "FVG_PRIORITY_PENDING": 68,
-  "HOLIDAY_PAUSED": 683,
+  "HOLIDAY_PAUSED": 684,
   "MAX_LOSSES_DAY": 242,
   "MAX_TRADES_DAY": 89,
   "NO_1H_FVG_ZONE": 162,
   "NO_5M_FVG": 574,
   "NO_RETRACE": 313,
-  "NY_NOT_A_PLUS": 539,
+  "NY_NOT_A_PLUS": 543,
   "OPEN_SIGNAL": 288,
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_BIAS_WAIT": 1274,
-  "SR_LIMIT_PENDING": 7918,
+  "SR_LIMIT_PENDING": 7934,
   "STALE_TRIGGER": 3303,
   "STOP_TOO_WIDE": 5165,
   "SWEEP_FLAGGED": 1867
