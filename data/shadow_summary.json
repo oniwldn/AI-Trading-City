@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 26072,
+  "near_miss": 26093,
   "open": 0,
   "outcomes": 239,
   "signals": 221
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-31T20:02:16.593884+00:00",
+    "detail": "last poll 2026-12-31T20:13:21.551535+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -26,7 +26,7 @@
     "kind": "ENGINE RULE",
     "name": "SCANNER \u00b7 S/R LIMITS",
     "role": "resting limits at key levels (in evaluator)",
-    "status": "14 ARMED"
+    "status": "16 ARMED"
    },
    {
     "detail": "+research-team-logging \u00b7 193 forward closes scored",
@@ -58,9 +58,9 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 26072,
-   "blocked_gate": 16303,
-   "informational": 9769
+   "audit_total": 26093,
+   "blocked_gate": 16308,
+   "informational": 9785
   },
   "bias": {
    "ema_trend": "SHORT",
@@ -746,8 +746,8 @@
      "t": 1798746300
     },
     {
-     "c": 27218.55,
-     "h": 27226.05,
+     "c": 27247.75,
+     "h": 27254.05,
      "l": 27201.95,
      "o": 27205.45,
      "t": 1798747200
@@ -849,7 +849,7 @@
     27149.78,
     27151.28,
     27159.84,
-    27168.88
+    27173.37
    ],
    "ema25": [
     27425.75,
@@ -947,7 +947,7 @@
     27217.02,
     27212.6,
     27212.16,
-    27212.65
+    27214.9
    ],
    "fvgs": [
     {
@@ -1004,7 +1004,7 @@
      "formed_t": 1798747200,
      "kind": "session",
      "label": "NYPM HIGH",
-     "price": 27226.05
+     "price": 27254.05
     },
     {
      "formed_t": 1798738200,
@@ -1878,22 +1878,22 @@
    ]
   },
   "feed": {
-   "ask": 27218.6,
-   "bid": 27217.5,
+   "ask": 27248.8,
+   "bid": 27247.7,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-31T20:02:16.593884+00:00",
+   "last_poll_at": "2026-12-31T20:13:21.551535+00:00",
    "latest_5m": {
-    "close": 27218.05,
-    "high": 27226.05,
-    "low": 27201.95,
-    "open": 27205.45,
-    "raw_timestamp": 1798747200,
-    "start_brisbane": "2027-01-01T06:00:00+10:00"
+    "close": 27248.25,
+    "high": 27254.05,
+    "low": 27219.25,
+    "open": 27230.55,
+    "raw_timestamp": 1798747800,
+    "start_brisbane": "2027-01-01T06:10:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 1.1,
-   "written_at_brisbane": "2027-01-01T06:02:16.593884+10:00"
+   "written_at_brisbane": "2027-01-01T06:13:21.551535+10:00"
   },
   "leaderboard": [
    {
@@ -2328,6 +2328,31 @@
     "variant": "V2.1-F"
    },
    {
+    "detail": "S/R limit resting at LONDON HIGH 27514.20, bias-direction (score -4), stop 42pts, target PDL 27395.95, session NEW_YORK, session bias score -4, stacked ['ROUND 27,500']",
+    "direction": "SHORT",
+    "eq_targets": {
+     "case": "EQ_PARTIAL_REVERTED",
+     "partial_fraction": 0.0,
+     "partial_label": null,
+     "partial_price": null,
+     "pd_eq": 27678.275,
+     "pdh": 27960.6,
+     "pdl": 27395.95,
+     "planned_rr": 2.8154761904761907,
+     "planned_rr_partial": null,
+     "planned_rr_tp": 2.8154761904761907,
+     "target": 27395.95,
+     "target_label": "PDL",
+     "target_mode": "PD_EXTREME"
+    },
+    "level": "LONDON HIGH",
+    "limit_price": 27514.2,
+    "planned_rr": 2.82,
+    "stop": 27556.2,
+    "target": 27395.95,
+    "variant": "V2.1-F"
+   },
+   {
     "detail": "S/R limit resting at ASIA LOW 27464.20, bias-direction (score -4), stop 42pts, target PDL 27395.95, session NEW_YORK, session bias score -4",
     "direction": "SHORT",
     "eq_targets": {
@@ -2374,6 +2399,31 @@
     "limit_price": 27500.0,
     "planned_rr": 2.48,
     "stop": 27542.0,
+    "target": 27395.95,
+    "variant": "V2.1-G"
+   },
+   {
+    "detail": "S/R limit resting at LONDON HIGH 27514.20, bias-direction (score -4), stop 42pts, target PDL 27395.95, session NEW_YORK, session bias score -4, stacked ['ROUND 27,500']",
+    "direction": "SHORT",
+    "eq_targets": {
+     "case": "EQ_PARTIAL_REVERTED",
+     "partial_fraction": 0.0,
+     "partial_label": null,
+     "partial_price": null,
+     "pd_eq": 27678.275,
+     "pdh": 27960.6,
+     "pdl": 27395.95,
+     "planned_rr": 2.8154761904761907,
+     "planned_rr_partial": null,
+     "planned_rr_tp": 2.8154761904761907,
+     "target": 27395.95,
+     "target_label": "PDL",
+     "target_mode": "PD_EXTREME"
+    },
+    "level": "LONDON HIGH",
+    "limit_price": 27514.2,
+    "planned_rr": 2.82,
+    "stop": 27556.2,
     "target": 27395.95,
     "variant": "V2.1-G"
    }
@@ -2574,6 +2624,15 @@
   "thinking": [
    {
     "at": null,
+    "detail": "S/R limit resting at LONDON HIGH 27514.20, bias-direction (score -4), stop 42pts, target PDL 27395.95, session NEW_YORK, session bias score -4, stacked ['ROUND 27,500']",
+    "direction": "SHORT",
+    "entry": 27514.2,
+    "level": "LONDON HIGH",
+    "reason": "ARMED",
+    "variant": "V2.1-G"
+   },
+   {
+    "at": null,
     "detail": "S/R limit resting at ROUND 27,500 27500.00, bias-direction (score -4), stop 42pts, target PDL 27395.95, session NEW_YORK, session bias score -4, stacked ['ASIA LOW']",
     "direction": "SHORT",
     "entry": 27500.0,
@@ -2589,6 +2648,15 @@
     "level": "ASIA LOW",
     "reason": "ARMED",
     "variant": "V2.1-G"
+   },
+   {
+    "at": null,
+    "detail": "S/R limit resting at LONDON HIGH 27514.20, bias-direction (score -4), stop 42pts, target PDL 27395.95, session NEW_YORK, session bias score -4, stacked ['ROUND 27,500']",
+    "direction": "SHORT",
+    "entry": 27514.2,
+    "level": "LONDON HIGH",
+    "reason": "ARMED",
+    "variant": "V2.1-F"
    },
    {
     "at": null,
@@ -2699,7 +2767,7 @@
     "variant": "V2.1-A"
    },
    {
-    "at": "2026-12-31T20:00:00+00:00",
+    "at": "2026-12-31T20:10:00+00:00",
     "detail": "Holiday London session 2026-12-31 paused (Andy 20 Dec 2026 pre-freeze decision); logged separately, outside sample",
     "direction": "LONG",
     "entry": 27464.2,
@@ -2708,31 +2776,13 @@
     "variant": "V2.1-F"
    },
    {
-    "at": "2026-12-31T20:00:00+00:00",
+    "at": "2026-12-31T20:10:00+00:00",
     "detail": "A+ score 1/2 criteria {'second_sweep': True, 'stacked_dol_ge3': False, 'bos_confirmed': False, 'planned_rr_ge_2_5': False, 'origin_zone_present': False}",
     "direction": "SHORT",
     "entry": 27093.05,
     "level": "PQL",
     "reason": "NY_NOT_A_PLUS",
     "variant": "V2.1-D"
-   },
-   {
-    "at": "2026-12-31T20:00:00+00:00",
-    "detail": "A+ score 1/2 criteria {'second_sweep': True, 'stacked_dol_ge3': False, 'bos_confirmed': False, 'planned_rr_ge_2_5': False, 'origin_zone_present': False}",
-    "direction": "SHORT",
-    "entry": 27093.05,
-    "level": "PQL",
-    "reason": "NY_NOT_A_PLUS",
-    "variant": "V2.1-B2"
-   },
-   {
-    "at": "2026-12-31T20:00:00+00:00",
-    "detail": "A+ score 1/2 criteria {'second_sweep': True, 'stacked_dol_ge3': False, 'bos_confirmed': False, 'planned_rr_ge_2_5': False, 'origin_zone_present': False}",
-    "direction": "SHORT",
-    "entry": 27093.05,
-    "level": "PQL",
-    "reason": "NY_NOT_A_PLUS",
-    "variant": "V2.1-B"
    }
   ],
   "trade_log": [
@@ -3430,33 +3480,33 @@
    }
   }
  },
- "generated_at": "2026-12-31T20:02:16.593884+00:00",
- "last_poll_at": "2026-12-31T20:02:16.593884+00:00",
+ "generated_at": "2026-12-31T20:13:21.551535+00:00",
+ "last_poll_at": "2026-12-31T20:13:21.551535+00:00",
  "live_price": {
-  "ask": 27218.6,
-  "bid": 27217.5,
+  "ask": 27248.8,
+  "bid": 27247.7,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 1.0999999999985448,
-  "utc_time": "2026-12-31T20:00:00+00:00"
+  "utc_time": "2026-12-31T20:10:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 703,
   "BIAS_DISARM": 383,
   "DAILY_NET_STOP": 293,
   "FVG_PRIORITY_PENDING": 68,
-  "HOLIDAY_PAUSED": 681,
+  "HOLIDAY_PAUSED": 682,
   "MAX_LOSSES_DAY": 242,
   "MAX_TRADES_DAY": 89,
   "NO_1H_FVG_ZONE": 162,
   "NO_5M_FVG": 574,
   "NO_RETRACE": 313,
-  "NY_NOT_A_PLUS": 531,
+  "NY_NOT_A_PLUS": 535,
   "OPEN_SIGNAL": 288,
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
   "SR_BIAS_WAIT": 1274,
-  "SR_LIMIT_PENDING": 7886,
+  "SR_LIMIT_PENDING": 7902,
   "STALE_TRIGGER": 3303,
   "STOP_TOO_WIDE": 5165,
   "SWEEP_FLAGGED": 1867
