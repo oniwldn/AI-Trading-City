@@ -1,6 +1,6 @@
 {
  "counts": {
-  "near_miss": 23819,
+  "near_miss": 23827,
   "open": 0,
   "outcomes": 225,
   "signals": 208
@@ -8,7 +8,7 @@
  "dashboard": {
   "agents": [
    {
-    "detail": "last poll 2026-12-31T03:19:35.506445+00:00",
+    "detail": "last poll 2026-12-31T03:20:35.541025+00:00",
     "kind": "LIVE POLL",
     "name": "EYE \u00b7 FEED POLL",
     "role": "tick-driven evaluator \u00b7 5s in stream window",
@@ -58,8 +58,8 @@
    }
   ],
   "audit_counts": {
-   "audit_total": 23819,
-   "blocked_gate": 15110,
+   "audit_total": 23827,
+   "blocked_gate": 15118,
    "informational": 8709
   },
   "bias": {
@@ -746,7 +746,7 @@
      "t": 1798686000
     },
     {
-     "c": 27602.6,
+     "c": 27599.6,
      "h": 27613.1,
      "l": 27597.0,
      "o": 27609.5,
@@ -849,7 +849,7 @@
     27566.52,
     27577.07,
     27581.86,
-    27585.05
+    27584.59
    ],
    "ema25": [
     27840.3,
@@ -947,7 +947,7 @@
     27571.61,
     27576.49,
     27578.93,
-    27580.75
+    27580.52
    ],
    "fvgs": [
     {
@@ -1840,22 +1840,22 @@
    ]
   },
   "feed": {
-   "ask": 27604.0,
-   "bid": 27601.2,
+   "ask": 27601.0,
+   "bid": 27598.2,
    "cadence": "tick-driven eval 5s in stream window (~52s on / ~8s reconnect) \u00b7 publish \u226430s",
-   "last_poll_at": "2026-12-31T03:19:35.506445+00:00",
+   "last_poll_at": "2026-12-31T03:20:35.541025+00:00",
    "latest_5m": {
-    "close": 27602.6,
-    "high": 27613.1,
-    "low": 27597.0,
-    "open": 27609.5,
-    "raw_timestamp": 1798686900,
-    "start_brisbane": "2026-12-31T13:15:00+10:00"
+    "close": 27599.6,
+    "high": 27601.4,
+    "low": 27598.199999999997,
+    "open": 27600.1,
+    "raw_timestamp": 1798687200,
+    "start_brisbane": "2026-12-31T13:20:00+10:00"
    },
    "poll_status": "OK",
    "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
    "spread": 2.8,
-   "written_at_brisbane": "2026-12-31T13:19:35.506445+10:00"
+   "written_at_brisbane": "2026-12-31T13:20:35.541025+10:00"
   },
   "leaderboard": [
    {
@@ -2185,12 +2185,75 @@
   "thinking": [
    {
     "at": "2026-12-31T08:00:00+10:00",
-    "detail": "S/R direction waiting on established session bias: score 1 (ASIA 256m, votes {'drive': 0, 'vwap': 1, 'disp': 0, 'range': 0, 'struct': 0}); needs >=60m and |score|>=2 (London inherits Asia |score|>=4 first 60m); PD EQ 276",
+    "detail": "S/R direction waiting on established session bias: score 1 (ASIA 261m, votes {'drive': 0, 'vwap': 1, 'disp': 0, 'range': 0, 'struct': 0}); needs >=60m and |score|>=2 (London inherits Asia |score|>=4 first 60m); PD EQ 276",
     "direction": "LONG",
     "entry": 27678.28,
     "level": "PD EQ",
     "reason": "SR_BIAS_WAIT",
     "variant": "V2.1-G"
+   },
+   {
+    "at": "2026-12-31T03:15:00+00:00",
+    "detail": "",
+    "direction": "LONG",
+    "entry": 27607.75,
+    "level": "NYAM LOW",
+    "reason": "FVG_LIMIT_INVALIDATED",
+    "variant": "V2.1-F"
+   },
+   {
+    "at": "2026-12-31T08:00:00+10:00",
+    "detail": "S/R direction waiting on established session bias: score 1 (ASIA 261m, votes {'drive': 0, 'vwap': 1, 'disp': 0, 'range': 0, 'struct': 0}); needs >=60m and |score|>=2 (London inherits Asia |score|>=4 first 60m); PD EQ 276",
+    "direction": "LONG",
+    "entry": 27678.28,
+    "level": "PD EQ",
+    "reason": "SR_BIAS_WAIT",
+    "variant": "V2.1-F"
+   },
+   {
+    "at": "2026-12-31T08:00:00+10:00",
+    "detail": "S/R direction waiting on established session bias: score 1 (ASIA 261m, votes {'drive': 0, 'vwap': 1, 'disp': 0, 'range': 0, 'struct': 0}); needs >=60m and |score|>=2 (London inherits Asia |score|>=4 first 60m); PD EQ 276",
+    "direction": "LONG",
+    "entry": 27678.28,
+    "level": "PD EQ",
+    "reason": "SR_BIAS_WAIT",
+    "variant": "V2.1-E"
+   },
+   {
+    "at": "2026-12-31T08:00:00+10:00",
+    "detail": "S/R direction waiting on established session bias: score 1 (ASIA 261m, votes {'drive': 0, 'vwap': 1, 'disp': 0, 'range': 0, 'struct': 0}); needs >=60m and |score|>=2 (London inherits Asia |score|>=4 first 60m); PD EQ 276",
+    "direction": "LONG",
+    "entry": 27678.28,
+    "level": "PD EQ",
+    "reason": "SR_BIAS_WAIT",
+    "variant": "V2.1-D"
+   },
+   {
+    "at": "2026-12-31T08:00:00+10:00",
+    "detail": "S/R direction waiting on established session bias: score 1 (ASIA 261m, votes {'drive': 0, 'vwap': 1, 'disp': 0, 'range': 0, 'struct': 0}); needs >=60m and |score|>=2 (London inherits Asia |score|>=4 first 60m); PD EQ 276",
+    "direction": "LONG",
+    "entry": 27678.28,
+    "level": "PD EQ",
+    "reason": "SR_BIAS_WAIT",
+    "variant": "V2.1-B2"
+   },
+   {
+    "at": "2026-12-31T08:00:00+10:00",
+    "detail": "S/R direction waiting on established session bias: score 1 (ASIA 261m, votes {'drive': 0, 'vwap': 1, 'disp': 0, 'range': 0, 'struct': 0}); needs >=60m and |score|>=2 (London inherits Asia |score|>=4 first 60m); PD EQ 276",
+    "direction": "LONG",
+    "entry": 27678.28,
+    "level": "PD EQ",
+    "reason": "SR_BIAS_WAIT",
+    "variant": "V2.1-B"
+   },
+   {
+    "at": "2026-12-31T08:00:00+10:00",
+    "detail": "S/R direction waiting on established session bias: score 1 (ASIA 261m, votes {'drive': 0, 'vwap': 1, 'disp': 0, 'range': 0, 'struct': 0}); needs >=60m and |score|>=2 (London inherits Asia |score|>=4 first 60m); PD EQ 276",
+    "direction": "LONG",
+    "entry": 27678.28,
+    "level": "PD EQ",
+    "reason": "SR_BIAS_WAIT",
+    "variant": "V2.1-A"
    },
    {
     "at": "2026-12-31T03:15:00+00:00",
@@ -2203,60 +2266,6 @@
    },
    {
     "at": "2026-12-31T08:00:00+10:00",
-    "detail": "S/R direction waiting on established session bias: score 1 (ASIA 256m, votes {'drive': 0, 'vwap': 1, 'disp': 0, 'range': 0, 'struct': 0}); needs >=60m and |score|>=2 (London inherits Asia |score|>=4 first 60m); PD EQ 276",
-    "direction": "LONG",
-    "entry": 27678.28,
-    "level": "PD EQ",
-    "reason": "SR_BIAS_WAIT",
-    "variant": "V2.1-F"
-   },
-   {
-    "at": "2026-12-31T08:00:00+10:00",
-    "detail": "S/R direction waiting on established session bias: score 1 (ASIA 256m, votes {'drive': 0, 'vwap': 1, 'disp': 0, 'range': 0, 'struct': 0}); needs >=60m and |score|>=2 (London inherits Asia |score|>=4 first 60m); PD EQ 276",
-    "direction": "LONG",
-    "entry": 27678.28,
-    "level": "PD EQ",
-    "reason": "SR_BIAS_WAIT",
-    "variant": "V2.1-E"
-   },
-   {
-    "at": "2026-12-31T08:00:00+10:00",
-    "detail": "S/R direction waiting on established session bias: score 1 (ASIA 256m, votes {'drive': 0, 'vwap': 1, 'disp': 0, 'range': 0, 'struct': 0}); needs >=60m and |score|>=2 (London inherits Asia |score|>=4 first 60m); PD EQ 276",
-    "direction": "LONG",
-    "entry": 27678.28,
-    "level": "PD EQ",
-    "reason": "SR_BIAS_WAIT",
-    "variant": "V2.1-D"
-   },
-   {
-    "at": "2026-12-31T08:00:00+10:00",
-    "detail": "S/R direction waiting on established session bias: score 1 (ASIA 256m, votes {'drive': 0, 'vwap': 1, 'disp': 0, 'range': 0, 'struct': 0}); needs >=60m and |score|>=2 (London inherits Asia |score|>=4 first 60m); PD EQ 276",
-    "direction": "LONG",
-    "entry": 27678.28,
-    "level": "PD EQ",
-    "reason": "SR_BIAS_WAIT",
-    "variant": "V2.1-B2"
-   },
-   {
-    "at": "2026-12-31T08:00:00+10:00",
-    "detail": "S/R direction waiting on established session bias: score 1 (ASIA 256m, votes {'drive': 0, 'vwap': 1, 'disp': 0, 'range': 0, 'struct': 0}); needs >=60m and |score|>=2 (London inherits Asia |score|>=4 first 60m); PD EQ 276",
-    "direction": "LONG",
-    "entry": 27678.28,
-    "level": "PD EQ",
-    "reason": "SR_BIAS_WAIT",
-    "variant": "V2.1-B"
-   },
-   {
-    "at": "2026-12-31T08:00:00+10:00",
-    "detail": "S/R direction waiting on established session bias: score 1 (ASIA 256m, votes {'drive': 0, 'vwap': 1, 'disp': 0, 'range': 0, 'struct': 0}); needs >=60m and |score|>=2 (London inherits Asia |score|>=4 first 60m); PD EQ 276",
-    "direction": "LONG",
-    "entry": 27678.28,
-    "level": "PD EQ",
-    "reason": "SR_BIAS_WAIT",
-    "variant": "V2.1-A"
-   },
-   {
-    "at": "2026-12-31T08:00:00+10:00",
     "detail": "S/R limit resting at NYPM LOW 27395.95, bias-direction (score 3), stop 42pts, target PDH 27960.60, session ASIA, session bias score 3",
     "direction": "LONG",
     "entry": 27395.95,
@@ -2297,15 +2306,6 @@
     "direction": "LONG",
     "entry": 27500.0,
     "level": "ROUND 27,500",
-    "reason": "SR_LIMIT_PENDING",
-    "variant": "V2.1-F"
-   },
-   {
-    "at": "2026-12-31T08:00:00+10:00",
-    "detail": "S/R limit resting at NYAM LOW 27607.75, bias-direction (score 3), stop 42pts, target PDH 27960.60, session ASIA, session bias score 3, stacked ['NYPM HIGH']",
-    "direction": "LONG",
-    "entry": 27607.75,
-    "level": "NYAM LOW",
     "reason": "SR_LIMIT_PENDING",
     "variant": "V2.1-F"
    }
@@ -3005,14 +3005,14 @@
    }
   }
  },
- "generated_at": "2026-12-31T03:19:35.506445+00:00",
- "last_poll_at": "2026-12-31T03:19:35.506445+00:00",
+ "generated_at": "2026-12-31T03:20:35.541025+00:00",
+ "last_poll_at": "2026-12-31T03:20:35.541025+00:00",
  "live_price": {
-  "ask": 27604.0,
-  "bid": 27601.2,
+  "ask": 27601.0,
+  "bid": 27598.2,
   "source": "OANDA US100 CFD (practice, via custom.oanda helper)",
   "spread": 2.7999999999992724,
-  "utc_time": "2026-12-31T03:15:00+00:00"
+  "utc_time": "2026-12-31T03:20:00+00:00"
  },
  "near_miss_counts": {
   "BIAS_COUNTER_WEAK": 703,
@@ -3030,7 +3030,7 @@
   "OUT_OF_SESSION": 265,
   "RR_FLOOR": 1265,
   "SHORT_RR_BAR": 401,
-  "SR_BIAS_WAIT": 896,
+  "SR_BIAS_WAIT": 903,
   "SR_LIMIT_PENDING": 6864,
   "STALE_TRIGGER": 3290,
   "STOP_TOO_WIDE": 5165,
